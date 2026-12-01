@@ -58,4 +58,19 @@ public sealed class SessionStore(AppDbContext db, TimeProvider clock)
         session.Revoke(clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Encerra todas as sessões do usuário (troca de senha, suspeita de invasão).</summary>
+    public async Task<int> RevokeAllAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var active = await db.UserSessions.Where(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var session in active)
+        {
+            session.Revoke(now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return active.Count;
+    }
 }

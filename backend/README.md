@@ -37,6 +37,18 @@ Fluxo do frontend:
 4. `GET /api/v1/auth/me` diz quem está logado (401 se ninguém).
 5. `POST /api/v1/auth/logout`.
 
+Conta nova precisa confirmar o e-mail antes de entrar (403 até confirmar). Rotas de recuperação:
+
+| Rota | O que faz |
+| --- | --- |
+| `POST /auth/confirm-email` | `{ userId, token }` do link `/confirmar-email` |
+| `POST /auth/resend-confirmation` | `{ email }` — sempre 202 |
+| `POST /auth/forgot-password` | `{ email }` — sempre 202, não revela se a conta existe |
+| `POST /auth/reset-password` | `{ userId, token, newPassword }` — encerra todas as sessões abertas |
+
+O link de confirmação vale 24 horas; o de nova senha, 2 horas e uma única vez. As chaves que assinam cookies e
+links ficam no banco (tabela `DataProtectionKeys`), então continuam valendo depois de reiniciar a API.
+
 Regras: senha com pelo menos 10 caracteres; 5 senhas erradas bloqueiam a conta por 15 minutos (423);
 e-mail desconhecido e senha errada recebem a mesma resposta. Cadastro, login, falhas e logout ficam na tabela de auditoria.
 
@@ -57,6 +69,10 @@ em produção, variáveis de ambiente ou o cofre de segredos da cloud.
 | `Storage__Bucket` | sim | Bucket dos documentos (padrão `documentos`) |
 | `Storage__AccessKey` / `Storage__SecretKey` | sim | Credenciais S3 |
 | `Storage__HealthUrl` | não | URL de saúde do storage (SeaweedFS: `/healthz`) |
+| `Email__Host`, `Email__Port`, `Email__UseTls` | sim (host) | Servidor SMTP. Em produção use TLS. |
+| `Email__UserName` / `Email__Password` | não | Credenciais SMTP |
+| `Email__FromAddress` | sim | Remetente dos e-mails |
+| `App__FrontendBaseUrl` | sim | Endereço do app web, usado nos links de e-mail |
 | `Database__ApplyMigrationsOnStartup` | não | `true` aplica migrations ao iniciar (só desenvolvimento) |
 
 Exemplo com user-secrets:

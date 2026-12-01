@@ -12,6 +12,11 @@ x-dotnet-env: &dotnet-env
   Storage__Bucket: "${S3_BUCKET}"
   Storage__AccessKey: "${S3_ACCESS_KEY}"
   Storage__SecretKey: "${S3_SECRET_KEY}"
+  Email__Host: "mailpit"
+  Email__Port: "1025"
+  Email__UseTls: "false"
+  Email__FromAddress: "nao-responda@localhost"
+  App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:5173}"
 
 services:
   sqlserver:
@@ -75,6 +80,13 @@ services:
       timeout: 3s
       retries: 10
       start_period: 15s
+
+  # Caixa de e-mail falsa para desenvolvimento: todo e-mail enviado aparece em http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    networks: [dados, publica]
 
   api:
     build:

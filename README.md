@@ -27,6 +27,7 @@ docker compose up --build
 | Serviço | Endereço |
 | --- | --- |
 | API | http://127.0.0.1:8080 (Swagger em `/swagger`, saúde em `/health/ready`) |
+| E-mails enviados (Mailpit) | http://127.0.0.1:8025 |
 | SQL Server, Redis, RabbitMQ, storage | só na rede interna `dados`, sem porta publicada |
 
 Os serviços de dados e o worker ficam numa rede interna sem acesso à internet. A API aplica as migrations ao subir no ambiente de desenvolvimento.

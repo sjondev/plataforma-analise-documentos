@@ -2,7 +2,9 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using AnaliseDocumentos.Application.Common.Email;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.MsSql;
 using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
@@ -28,6 +30,8 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8333).ForPath("/healthz")))
         .Build();
 
+    public CapturingEmailSender Emails { get; } = new();
+
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_sql.StartAsync(), _redis.StartAsync(), _rabbit.StartAsync(), _storage.StartAsync());
@@ -51,7 +55,15 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Storage:AccessKey", StorageAccessKey);
         builder.UseSetting("Storage:SecretKey", StorageSecretKey);
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
-        builder.ConfigureServices(services => services.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, TestEndpoints>());
+        builder.UseSetting("Email:Host", "smtp.invalido");
+        builder.UseSetting("Email:FromAddress", "nao-responda@exemplo.com");
+        builder.UseSetting("App:FrontendBaseUrl", "https://app.exemplo.com");
+        builder.ConfigureServices(services =>
+        {
+            services.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, TestEndpoints>();
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+        });
     }
 }
 

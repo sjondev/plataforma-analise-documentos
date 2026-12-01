@@ -1,4 +1,7 @@
 using AnaliseDocumentos.Application.Common.Auditing;
+using AnaliseDocumentos.Application.Common.Email;
+using AnaliseDocumentos.Infrastructure.Email;
+using Microsoft.AspNetCore.DataProtection;
 using AnaliseDocumentos.Infrastructure.Auditing;
 using AnaliseDocumentos.Infrastructure.Configuration;
 using AnaliseDocumentos.Infrastructure.Identity;
@@ -31,6 +34,16 @@ public static class DependencyInjection
                     sql.MigrationsHistoryTable("__EFMigrationsHistory", "app");
                 }));
 
+        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.Section))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<AppUrlOptions>().Bind(configuration.GetSection(AppUrlOptions.Section))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
+
+        services.AddDataProtection()
+            .SetApplicationName("AnaliseDocumentos")
+            .PersistKeysToDbContext<AppDbContext>();
+
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<SessionStore>();
 
@@ -47,11 +60,22 @@ public static class DependencyInjection
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.SignIn.RequireConfirmedEmail = true;
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName);
+
+        // Link de confirmação de e-mail vale 24 h; link de redefinir senha vale 2 h.
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(24));
+        services.Configure<PasswordResetTokenProviderOptions>(o =>
+        {
+            o.Name = PasswordResetTokenProvider.ProviderName;
+            o.TokenLifespan = TimeSpan.FromHours(2);
+        });
 
         return services;
     }

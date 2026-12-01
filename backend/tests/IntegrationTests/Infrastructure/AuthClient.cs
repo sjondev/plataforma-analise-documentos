@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AnaliseDocumentos.IntegrationTests.Infrastructure;
 
 /// <summary>Cliente que se comporta como o frontend: busca o token CSRF e o envia no cabeçalho.</summary>
-internal sealed class AuthClient(HttpClient http)
+internal sealed class AuthClient(HttpClient http, CapturingEmailSender? emails = null)
 {
     public HttpClient Http { get; } = http;
 
@@ -19,6 +19,21 @@ internal sealed class AuthClient(HttpClient http)
     {
         await RefreshCsrfAsync();
         return await Http.PostAsJsonAsync("/api/v1/auth/register", new { email, password, displayName = name });
+    }
+
+    /// <summary>Cadastra e confirma o e-mail pelo link recebido, como um usuário real.</summary>
+    public async Task RegisterConfirmedAsync(string email, string password = "senha-forte-123", string name = "Maria")
+    {
+        (await RegisterAsync(email, password, name)).EnsureSuccessStatusCode();
+        var (userId, token, _) = emails!.LastLink(email, "Confirme seu e-mail");
+        await RefreshCsrfAsync();
+        (await Http.PostAsJsonAsync("/api/v1/auth/confirm-email", new { userId, token })).EnsureSuccessStatusCode();
+    }
+
+    public async Task<HttpResponseMessage> PostAsync(string url, object body)
+    {
+        await RefreshCsrfAsync();
+        return await Http.PostAsJsonAsync(url, body);
     }
 
     public async Task<HttpResponseMessage> LoginAsync(string email, string password = "senha-forte-123")

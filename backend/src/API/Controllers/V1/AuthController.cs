@@ -1,14 +1,19 @@
 using System.Security.Claims;
+using System.Text;
 using AnaliseDocumentos.Api.Security;
 using AnaliseDocumentos.Application.Auth;
 using AnaliseDocumentos.Application.Common.Auditing;
+using AnaliseDocumentos.Application.Common.Email;
 using AnaliseDocumentos.Application.Common.Errors;
+using AnaliseDocumentos.Infrastructure.Configuration;
 using AnaliseDocumentos.Infrastructure.Identity;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Options;
 
 namespace AnaliseDocumentos.Api.Controllers.V1;
 
@@ -16,12 +21,15 @@ namespace AnaliseDocumentos.Api.Controllers.V1;
 [ApiController]
 [ApiVersion(1.0)]
 [Route("api/v{version:apiVersion}/auth")]
-public sealed class AuthController(
+public sealed partial class AuthController(
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
     SessionStore sessions,
     IAuditLog audit,
     IAntiforgery antiforgery,
+    IEmailSender email,
+    IOptions<AppUrlOptions> urls,
+    ILogger<AuthController> logger,
     TimeProvider clock) : ControllerBase
 {
     /// <summary>
@@ -38,7 +46,7 @@ public sealed class AuthController(
         return Ok(new CsrfTokenResponse(tokens.RequestToken!, AuthenticationSetup.CsrfHeader));
     }
 
-    /// <summary>Cria uma conta. Não faz login automaticamente.</summary>
+    /// <summary>Cria uma conta e envia o e-mail de confirmação. Não faz login automaticamente.</summary>
     [HttpPost("register")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -72,6 +80,7 @@ public sealed class AuthController(
         }
 
         await audit.RecordAsync(AuditEventTypes.UserRegistered, user.Id, cancellationToken: cancellationToken);
+        await SendConfirmationAsync(user, cancellationToken);
         return StatusCode(StatusCodes.Status201Created);
     }
 
@@ -99,6 +108,23 @@ public sealed class AuthController(
                 title: "Conta bloqueada temporariamente",
                 detail: "Muitas tentativas de login erradas. Tente de novo em alguns minutos.",
                 statusCode: StatusCodes.Status423Locked);
+        }
+
+        if (check.IsNotAllowed)
+        {
+            // O Identity checa a confirmação antes da senha. Conferimos a senha para não revelar
+            // a quem não sabe a senha que a conta existe.
+            if (!await users.CheckPasswordAsync(user, request.Password))
+            {
+                await users.AccessFailedAsync(user);
+                await audit.RecordAsync(AuditEventTypes.LoginFailed, user.Id, details: new Dictionary<string, string?> { ["reason"] = "wrong_password" }, cancellationToken: cancellationToken);
+                return InvalidCredentials();
+            }
+
+            return Problem(
+                title: "E-mail não confirmado",
+                detail: "Confirme seu e-mail pelo link que enviamos antes de entrar. Você pode pedir um novo link.",
+                statusCode: StatusCodes.Status403Forbidden);
         }
 
         if (!check.Succeeded)
@@ -131,6 +157,103 @@ public sealed class AuthController(
         return NoContent();
     }
 
+    /// <summary>Confirma o e-mail com o link recebido.</summary>
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByIdAsync(request.UserId.ToString());
+        if (user is null || DecodeToken(request.Token) is not { } token
+            || !(await users.ConfirmEmailAsync(user, token)).Succeeded)
+        {
+            throw InvalidLink();
+        }
+
+        await audit.RecordAsync(AuditEventTypes.EmailConfirmed, user.Id, cancellationToken: cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Reenvia o link de confirmação. Sempre responde 202, exista ou não a conta.</summary>
+    [HttpPost("resend-confirmation")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ResendConfirmation(EmailOnlyRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        if (user is not null && !user.EmailConfirmed)
+        {
+            await SendConfirmationAsync(user, cancellationToken);
+        }
+
+        return Accepted();
+    }
+
+    /// <summary>Envia o link para criar nova senha. Sempre responde 202, exista ou não a conta.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ForgotPassword(EmailOnlyRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        if (user is not null)
+        {
+            var token = await users.GeneratePasswordResetTokenAsync(user);
+            var link = BuildLink("redefinir-senha", user.Id, token);
+            await TrySendAsync(AccountEmails.PasswordReset(user.Email!, user.DisplayName, link), cancellationToken);
+            await audit.RecordAsync(AuditEventTypes.PasswordResetRequested, user.Id, cancellationToken: cancellationToken);
+        }
+
+        return Accepted();
+    }
+
+    /// <summary>Cria a nova senha com o link recebido e encerra todas as sessões abertas.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByIdAsync(request.UserId.ToString());
+        if (user is null || DecodeToken(request.Token) is not { } token)
+        {
+            throw InvalidLink();
+        }
+
+        var result = await users.ResetPasswordAsync(user, token, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == "InvalidToken"))
+            {
+                throw InvalidLink();
+            }
+
+            throw new ValidationFailedException(new Dictionary<string, string[]>
+            {
+                ["newPassword"] = result.Errors.Select(TranslateIdentityError).Distinct().ToArray(),
+            });
+        }
+
+        // Quem tinha a senha antiga (ou um cookie roubado) perde o acesso.
+        await sessions.RevokeAllAsync(user.Id, cancellationToken);
+        await users.ResetAccessFailedCountAsync(user);
+        await users.SetLockoutEndDateAsync(user, null);
+        // Quem consegue abrir o link recebeu o e-mail: isso também confirma o endereço.
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await users.UpdateAsync(user);
+        }
+
+        await audit.RecordAsync(AuditEventTypes.PasswordReset, user.Id, cancellationToken: cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Usuário logado. Responde 401 se não houver sessão válida.</summary>
     [HttpGet("me")]
     [Authorize]
@@ -141,6 +264,57 @@ public sealed class AuthController(
         var user = await users.GetUserAsync(User);
         return user is null ? Unauthorized() : Ok(await ToResponseAsync(user));
     }
+
+    private async Task SendConfirmationAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        var token = await users.GenerateEmailConfirmationTokenAsync(user);
+        var link = BuildLink("confirmar-email", user.Id, token);
+        await TrySendAsync(AccountEmails.Confirmation(user.Email!, user.DisplayName, link), cancellationToken);
+    }
+
+    /// <summary>Falha de e-mail não derruba o cadastro: o usuário pode pedir o reenvio. O erro fica no log.</summary>
+    private async Task TrySendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await email.SendAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogEmailFailed(logger, ex, message.Subject);
+        }
+    }
+
+    private Uri BuildLink(string path, Guid userId, string token)
+    {
+        var encoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+        var baseUrl = urls.Value.FrontendBaseUrl.TrimEnd('/');
+        return new Uri(QueryHelpers.AddQueryString($"{baseUrl}/{path}", new Dictionary<string, string?>
+        {
+            ["userId"] = userId.ToString(),
+            ["token"] = encoded,
+        }));
+    }
+
+    private static string? DecodeToken(string encoded)
+    {
+        try
+        {
+            return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encoded));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static ValidationFailedException InvalidLink() => new(new Dictionary<string, string[]>
+    {
+        ["token"] = ["Este link é inválido ou expirou. Peça um novo."],
+    });
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Falha ao enviar e-mail '{Subject}'")]
+    private static partial void LogEmailFailed(ILogger logger, Exception exception, string subject);
 
     private ObjectResult InvalidCredentials() => Problem(
         title: "Não foi possível entrar",

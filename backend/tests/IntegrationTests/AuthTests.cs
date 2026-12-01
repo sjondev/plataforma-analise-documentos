@@ -13,7 +13,7 @@ namespace AnaliseDocumentos.IntegrationTests;
 [Collection(PlatformTestGroup.Name)]
 public sealed class AuthTests(PlatformFactory factory)
 {
-    private AuthClient NewClient() => new(factory.CreateClient());
+    private AuthClient NewClient() => new(factory.CreateClient(), factory.Emails);
 
     [Fact]
     public async Task Register_login_me_and_logout_work_end_to_end()
@@ -21,7 +21,7 @@ public sealed class AuthTests(PlatformFactory factory)
         var client = NewClient();
         var email = AuthClient.NewEmail();
 
-        (await client.RegisterAsync(email, name: "Jonatas")).StatusCode.Should().Be(HttpStatusCode.Created);
+        await client.RegisterConfirmedAsync(email, name: "Jonatas");
 
         var login = await client.LoginAsync(email);
         login.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -38,7 +38,7 @@ public sealed class AuthTests(PlatformFactory factory)
     {
         var client = NewClient();
         var email = AuthClient.NewEmail();
-        await client.RegisterAsync(email);
+        await client.RegisterConfirmedAsync(email);
         var login = await client.LoginAsync(email);
 
         var cookie = login.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("ad_session=", StringComparison.Ordinal));
@@ -60,7 +60,7 @@ public sealed class AuthTests(PlatformFactory factory)
     {
         var client = NewClient();
         var email = AuthClient.NewEmail();
-        await client.RegisterAsync(email);
+        await client.RegisterConfirmedAsync(email);
         var login = await client.LoginAsync(email);
         var sessionCookie = login.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("ad_session=", StringComparison.Ordinal)).Split(';')[0];
 
@@ -98,7 +98,7 @@ public sealed class AuthTests(PlatformFactory factory)
     {
         var client = NewClient();
         var email = AuthClient.NewEmail();
-        await client.RegisterAsync(email);
+        await client.RegisterConfirmedAsync(email);
 
         var wrong = await client.LoginAsync(email, "senha-errada-000");
         var unknown = await client.LoginAsync(AuthClient.NewEmail(), "senha-errada-000");
@@ -115,7 +115,7 @@ public sealed class AuthTests(PlatformFactory factory)
     {
         var client = NewClient();
         var email = AuthClient.NewEmail();
-        await client.RegisterAsync(email);
+        await client.RegisterConfirmedAsync(email);
 
         for (var i = 0; i < 4; i++)
         {
@@ -131,7 +131,7 @@ public sealed class AuthTests(PlatformFactory factory)
     {
         var client = NewClient();
         var email = AuthClient.NewEmail();
-        await client.RegisterAsync(email);
+        await client.RegisterConfirmedAsync(email);
         await client.LoginAsync(email, "senha-errada-000");
         await client.LoginAsync(email);
         await client.Http.PostAsync("/api/v1/auth/logout", null);

@@ -20,4 +20,7 @@ public static class AuditEventTypes
     public const string LoginFailed = "auth.login_failed";
     public const string AccountLockedOut = "auth.account_locked_out";
     public const string LoggedOut = "auth.logged_out";
+    public const string EmailConfirmed = "auth.email_confirmed";
+    public const string PasswordResetRequested = "auth.password_reset_requested";
+    public const string PasswordReset = "auth.password_reset";
 }

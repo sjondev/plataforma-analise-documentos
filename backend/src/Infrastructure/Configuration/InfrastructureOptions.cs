@@ -46,3 +46,13 @@ public sealed class DatabaseOptions
     /// <summary>Aplica migrations ao iniciar. Ligado só em desenvolvimento e testes; em produção roda como etapa do deploy.</summary>
     public bool ApplyMigrationsOnStartup { get; set; }
 }
+
+/// <summary>Endereços públicos usados para montar links enviados por e-mail.</summary>
+public sealed class AppUrlOptions
+{
+    public const string Section = "App";
+
+    [Required(ErrorMessage = "App:FrontendBaseUrl não configurado.")]
+    [Url]
+    public string FrontendBaseUrl { get; set; } = string.Empty;
+}

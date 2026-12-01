@@ -24,6 +24,22 @@ Em desenvolvimento o Swagger fica em `http://localhost:<porta>/swagger`.
 | `GET /health/ready` | Verifica SQL Server, Redis, RabbitMQ e storage que estiverem configurados. |
 | `GET /api/v1/system/info` | Versão do backend e ambiente. |
 
+## Autenticação (app web)
+
+Login por cookie `ad_session` (HttpOnly, SameSite=Lax, Secure fora do desenvolvimento): o JavaScript nunca lê a credencial.
+Cada login cria uma sessão no banco; logout encerra a sessão no servidor e o cookie antigo deixa de valer.
+
+Fluxo do frontend:
+
+1. `GET /api/v1/auth/csrf` ao abrir o app → guarda `token`.
+2. Envia o token no cabeçalho `X-XSRF-TOKEN` em todo POST, PUT, PATCH e DELETE (sem ele: 400).
+3. `POST /api/v1/auth/register` → `POST /api/v1/auth/login` → busca um novo token em `/auth/csrf`.
+4. `GET /api/v1/auth/me` diz quem está logado (401 se ninguém).
+5. `POST /api/v1/auth/logout`.
+
+Regras: senha com pelo menos 10 caracteres; 5 senhas erradas bloqueiam a conta por 15 minutos (423);
+e-mail desconhecido e senha errada recebem a mesma resposta. Cadastro, login, falhas e logout ficam na tabela de auditoria.
+
 Erros sempre voltam como Problem Details (`application/problem+json`) com `traceId`, que aparece também nos logs.
 
 ## Configuração

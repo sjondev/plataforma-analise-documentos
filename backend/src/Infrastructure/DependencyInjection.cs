@@ -1,4 +1,8 @@
+using AnaliseDocumentos.Application.Common.Auditing;
+using AnaliseDocumentos.Infrastructure.Auditing;
 using AnaliseDocumentos.Infrastructure.Configuration;
+using AnaliseDocumentos.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using AnaliseDocumentos.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -26,6 +30,28 @@ public static class DependencyInjection
                     sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
                     sql.MigrationsHistoryTable("__EFMigrationsHistory", "app");
                 }));
+
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<SessionStore>();
+
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                // Comprimento vale mais que regras de complexidade (recomendação NIST 800-63B).
+                options.Password.RequiredLength = 10;
+                options.Password.RequiredUniqueChars = 4;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.User.RequireUniqueEmail = true;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
 
         return services;
     }

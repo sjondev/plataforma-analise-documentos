@@ -1,6 +1,10 @@
 using AnaliseDocumentos.Api.Configuration;
 using AnaliseDocumentos.Api.Errors;
 using AnaliseDocumentos.Api.Health;
+using AnaliseDocumentos.Api.Security;
+using AnaliseDocumentos.Api.Validation;
+using AnaliseDocumentos.Application.Auth;
+using FluentValidation;
 using AnaliseDocumentos.Infrastructure;
 using AnaliseDocumentos.Infrastructure.Persistence;
 using System.Globalization;
@@ -31,7 +35,13 @@ try
         }
     });
 
-    builder.Services.AddControllers();
+    builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<ValidationFilter>();
+        // Toda requisição que altera dados exige o token antiforgery (proteção CSRF para o cookie de sessão).
+        options.Filters.Add<ValidateAntiforgeryFilter>();
+    });
+    builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
     builder.Services.AddProblemDetails(options =>
         options.CustomizeProblemDetails = ctx =>
         {
@@ -60,6 +70,7 @@ try
 
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddPlatformHealthChecks(builder.Configuration);
+    builder.Services.AddPlatformAuthentication(builder.Environment);
 
     var app = builder.Build();
 
@@ -80,6 +91,9 @@ try
             }
         });
     }
+
+    app.UseAuthentication();
+    app.UseAuthorization();
 
     app.MapControllers();
     app.MapPlatformHealthChecks();

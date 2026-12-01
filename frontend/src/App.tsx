@@ -1,4 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { FullPageLoader } from './components/FullPageLoader';
+import { AuthenticatedShell } from './features/documents/AuthenticatedShell';
+import { LibraryPage } from './pages/LibraryPage';
 import { AppLayout } from './layouts/AppLayout';
 import { RedirectIfAuthenticated, RequireAuth } from './features/auth/RequireAuth';
 import { LoginPage } from './pages/LoginPage';
@@ -10,6 +14,9 @@ import { HomePage } from './pages/HomePage';
 import { AccountPage } from './pages/AccountPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OfflineBanner } from './components/OfflineBanner';
+
+// O leitor (com o pdf.js) é carregado só quando um documento é aberto.
+const ReaderPage = lazy(() => import('./pages/ReaderPage').then((m) => ({ default: m.ReaderPage })));
 
 // Os endereços estão em português porque são os que aparecem nos links enviados por e-mail.
 export function App() {
@@ -39,12 +46,24 @@ export function App() {
         <Route
           element={
             <RequireAuth>
-              <AppLayout />
+              <AuthenticatedShell />
             </RequireAuth>
           }
         >
-          <Route index element={<HomePage />} />
-          <Route path="conta" element={<AccountPage />} />
+          <Route element={<AppLayout />}>
+            <Route index element={<HomePage />} />
+            <Route path="biblioteca" element={<LibraryPage />} />
+            <Route path="conta" element={<AccountPage />} />
+          </Route>
+          {/* O leitor ocupa a tela toda, sem a navegação do app. */}
+          <Route
+            path="documentos/:id"
+            element={
+              <Suspense fallback={<FullPageLoader />}>
+                <ReaderPage />
+              </Suspense>
+            }
+          />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

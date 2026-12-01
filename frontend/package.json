@@ -18,8 +18,11 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.1.1",
+    "@microsoft/signalr": "^8.0.29",
     "@tanstack/react-query": "^5.62.11",
+    "@tanstack/react-virtual": "^3.14.31",
     "openapi-fetch": "^0.13.4",
+    "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.7"

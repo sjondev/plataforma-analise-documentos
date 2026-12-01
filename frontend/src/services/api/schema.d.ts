@@ -1996,16 +1996,10 @@ export interface components {
             /** Format: int32 */
             totalCount: number;
         };
-        /**
-         * Format: int32
-         * @enum {integer}
-         */
-        DocumentSort: 0 | 1 | 2 | 3 | 4;
-        /**
-         * Format: int32
-         * @enum {integer}
-         */
-        DocumentStatus: 0 | 1 | 2 | 3 | 4;
+        /** @enum {string} */
+        DocumentSort: "Recent" | "Title" | "Created" | "Size" | "LastOpened";
+        /** @enum {string} */
+        DocumentStatus: "Uploaded" | "Queued" | "Processing" | "Ready" | "Failed";
         EmailOnlyRequest: {
             email: string;
         };

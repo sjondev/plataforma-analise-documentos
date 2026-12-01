@@ -23,12 +23,17 @@ async function fetchCsrfToken(): Promise<string> {
   return csrfRequest;
 }
 
+/** Token atual (busca se ainda não tiver). Usado pelo upload, que usa XMLHttpRequest para ter progresso. */
+export async function getCsrfToken(): Promise<string> {
+  return csrfToken ?? (await fetchCsrfToken());
+}
+
 /** O token muda quando a pessoa entra ou sai da conta: chame depois de login e logout. */
 export function resetCsrfToken() {
   csrfToken = null;
 }
 
-async function readProblem(response: Response): Promise<ProblemDetails> {
+export async function readProblem(response: Response): Promise<ProblemDetails> {
   try {
     return (await response.clone().json()) as ProblemDetails;
   } catch {

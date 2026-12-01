@@ -6,6 +6,7 @@ import styles from './AppLayout.module.css';
 
 const nav: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Início', icon: 'home' },
+  { to: '/biblioteca', label: 'Biblioteca', icon: 'library' },
   { to: '/conta', label: 'Conta', icon: 'user' },
 ];
 

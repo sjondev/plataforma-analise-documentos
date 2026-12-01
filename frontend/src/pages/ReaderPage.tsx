@@ -1,0 +1,379 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { Icon, type IconName } from '../components/Icon';
+import { ProgressBar } from '../components/ProgressBar';
+import { Spinner } from '../components/Spinner';
+import { DocumentActions } from '../features/documents/DocumentActions';
+import { documentFileUrl, getProgress, saveProgress } from '../features/documents/api';
+import { statusInfo } from '../features/documents/format';
+import { documentKeys, useDocument } from '../features/documents/hooks';
+import { ListenBar } from '../features/reader/ListenBar';
+import { openPdf } from '../features/reader/pdf';
+import { PdfViewer, type PdfViewerHandle } from '../features/reader/PdfViewer';
+import { BookmarksPanel, SearchPanel, ThumbnailsPanel } from '../features/reader/ReaderPanels';
+import { useListening } from '../features/reader/useListening';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { ApiError, errorMessage } from '../services/api/errors';
+import styles from './ReaderPage.module.css';
+
+type Panel = 'thumbs' | 'search' | 'bookmarks' | null;
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+
+export function ReaderPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const doc = useDocument(id);
+  const progress = useQuery({ queryKey: documentKeys.progress(id), queryFn: () => getProgress(id), staleTime: Infinity });
+
+  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pageWidth, setPageWidth] = useState<number | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [page, setPage] = useState(1);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [listenOpen, setListenOpen] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [pageInput, setPageInput] = useState('');
+  const mobile = useMediaQuery('(max-width: 899px)');
+
+  const viewer = useRef<PdfViewerHandle>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+  const sentenceRef = useRef<number | null>(null);
+  const savedPage = useRef<number | null>(null);
+
+  // Abre o PDF uma vez por documento.
+  useEffect(() => {
+    let alive = true;
+    let opened: PDFDocumentProxy | null = null;
+    setPdf(null);
+    setPdfError(null);
+    openPdf(documentFileUrl(id))
+      .then(async (loaded) => {
+        opened = loaded;
+        const first = await loaded.getPage(1);
+        if (!alive) return;
+        setPageWidth(first.getViewport({ scale: 1 }).width);
+        setPdf(loaded);
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        const name = error instanceof Error ? error.name : '';
+        setPdfError(
+          name === 'PasswordException'
+            ? 'Este PDF é protegido por senha.'
+            : name === 'InvalidPDFException'
+              ? 'O arquivo parece corrompido e não pôde ser aberto.'
+              : 'Não foi possível abrir o PDF. Verifique a conexão e tente de novo.',
+        );
+      });
+    return () => {
+      alive = false;
+      void opened?.destroy();
+    };
+  }, [id]);
+
+  // Largura disponível para "ajustar à largura".
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setContainerWidth(entry!.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [pdf]);
+
+  const fitScale = pageWidth && containerWidth ? Math.min(containerWidth - 16, 920) / pageWidth : 1;
+  const scale = Math.max(0.25, fitScale * zoom);
+  const pageCount = pdf?.numPages ?? doc.data?.pageCount ?? 0;
+
+  // Volta para onde a pessoa parou.
+  useEffect(() => {
+    if (!pdf || !progress.data || !containerWidth || restored.current) return;
+    restored.current = true;
+    sentenceRef.current = progress.data.listeningSentence ?? null;
+    savedPage.current = progress.data.currentPage;
+    const target = Math.min(progress.data.currentPage, pdf.numPages);
+    requestAnimationFrame(() => viewer.current?.goToPage(target));
+  }, [pdf, progress.data, containerWidth]);
+
+  // Ao mudar o zoom, mantém a página atual na tela.
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  useEffect(() => {
+    if (restored.current) requestAnimationFrame(() => viewer.current?.goToPage(pageRef.current));
+  }, [scale]);
+
+  // Salva a posição (página e frase do "Ouvir") sem chamar a API a cada rolagem.
+  useEffect(() => {
+    if (!restored.current) return;
+    const sentence = savedPage.current === page ? sentenceRef.current : null;
+    const timer = setTimeout(() => void saveProgress(id, page, sentence).catch(() => undefined), 1500);
+    return () => clearTimeout(timer);
+  }, [id, page]);
+
+  const onListenPosition = useCallback(
+    (p: { page: number; sentence: number }) => {
+      sentenceRef.current = p.sentence;
+      savedPage.current = p.page;
+      if (p.page !== pageRef.current) viewer.current?.goToPage(p.page, 'smooth');
+      void saveProgress(id, p.page, p.sentence).catch(() => undefined);
+    },
+    [id],
+  );
+  const listening = useListening(id, pageCount, onListenPosition);
+
+  const goTo = (target: number) => {
+    const clamped = Math.min(Math.max(1, target), pageCount || 1);
+    viewer.current?.goToPage(clamped);
+    if (mobile) setPanel(null);
+  };
+
+  const togglePanel = (next: Panel) => setPanel((current) => (current === next ? null : next));
+
+  const startListening = () => {
+    setListenOpen(true);
+    // Continua de onde parou se ainda está na mesma página; senão começa no início da página na tela.
+    if (listening.status !== 'idle' && listening.position.page === page) listening.play();
+    else listening.play({ page, sentence: savedPage.current === page ? (sentenceRef.current ?? 0) : 0 });
+  };
+
+  const canFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void root.current?.requestFullscreen?.();
+  };
+
+  const ready = doc.data?.status === 'Ready';
+  const info = doc.data ? statusInfo(doc.data) : null;
+
+  // Painéis e "Ouvir": na barra de cima no computador; numa barra embaixo (alcance do polegar) no celular.
+  const secondary = (
+    <>
+      <div className={styles.group}>
+        <ToolButton icon="grid" label="Miniaturas" pressed={panel === 'thumbs'} onClick={() => togglePanel('thumbs')} disabled={!pdf} />
+        <ToolButton
+          icon="search"
+          label="Buscar no texto"
+          pressed={panel === 'search'}
+          onClick={() => togglePanel('search')}
+          disabled={!ready}
+        />
+        <ToolButton icon="bookmark" label="Marcadores" pressed={panel === 'bookmarks'} onClick={() => togglePanel('bookmarks')} />
+        {canFullscreen ? (
+          <ToolButton icon="expand" label="Tela cheia" onClick={toggleFullscreen} />
+        ) : (
+          <ToolButton icon="expand" label={focus ? 'Sair do modo foco' : 'Modo foco'} pressed={focus} onClick={() => setFocus((f) => !f)} />
+        )}
+      </div>
+
+      <Button
+        className={styles.listen}
+        icon={<Icon name="headphones" size={18} />}
+        onClick={startListening}
+        disabled={!ready || !listening.supported}
+        title={
+          !listening.supported
+            ? 'Seu navegador não tem leitura em voz alta'
+            : !ready
+              ? 'Disponível quando o texto terminar de ser extraído'
+              : undefined
+        }
+      >
+        Ouvir
+      </Button>
+    </>
+  );
+
+  if (doc.isError) {
+    const notFound = doc.error instanceof ApiError && doc.error.status === 404;
+    return (
+      <div className={styles.center}>
+        <EmptyState
+          icon={<Icon name={notFound ? 'doc' : 'alert'} size={26} />}
+          title={notFound ? 'Documento não encontrado' : 'Não foi possível abrir'}
+          action={
+            <Button variant="secondary" onClick={() => navigate('/biblioteca')}>
+              Voltar para a biblioteca
+            </Button>
+          }
+        >
+          {notFound ? 'Ele pode ter sido excluído.' : errorMessage(doc.error)}
+        </EmptyState>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={root} className={`${styles.reader} ${focus ? styles.focus : ''} ${listenOpen ? styles.listening : ''}`}>
+      <header className={styles.top}>
+        <div className={styles.titleRow}>
+          <Link to="/biblioteca" className={styles.back} aria-label="Voltar para a biblioteca">
+            <Icon name="arrowLeft" />
+          </Link>
+          <h1 className={styles.title}>{doc.data?.title ?? ' '}</h1>
+          {focus && <ToolButton icon="x" label="Sair do modo foco" onClick={() => setFocus(false)} />}
+          {doc.data && <DocumentActions doc={doc.data} afterDelete={() => navigate('/biblioteca', { replace: true })} />}
+        </div>
+
+        <div className={styles.tools} role="toolbar" aria-label="Ferramentas do leitor">
+          <div className={styles.group}>
+            <ToolButton icon="chevronLeft" label="Página anterior" onClick={() => goTo(page - 1)} disabled={page <= 1} />
+            <form
+              className={styles.pageBox}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = Number(pageInput);
+                if (n) goTo(n);
+                setPageInput('');
+                (document.activeElement as HTMLElement | null)?.blur();
+              }}
+            >
+              <label>
+                <span className="sr-only">Página atual</span>
+                <input
+                  inputMode="numeric"
+                  value={pageInput}
+                  placeholder={String(page)}
+                  onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ''))}
+                  aria-label={`Página ${page} de ${pageCount}. Digite um número para ir`}
+                />
+              </label>
+              <span>/ {pageCount || '–'}</span>
+            </form>
+            <ToolButton icon="chevronRight" label="Próxima página" onClick={() => goTo(page + 1)} disabled={page >= pageCount} />
+          </div>
+
+          <div className={styles.group}>
+            <ToolButton
+              icon="minus"
+              label="Diminuir zoom"
+              onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)] ?? z)}
+              disabled={zoom <= ZOOMS[0]!}
+            />
+            <button type="button" className={styles.zoomLabel} onClick={() => setZoom(1)} title="Ajustar à largura">
+              {Math.round(zoom * 100)}%
+            </button>
+            <ToolButton
+              icon="plus"
+              label="Aumentar zoom"
+              onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)] ?? z)}
+              disabled={zoom >= ZOOMS[ZOOMS.length - 1]!}
+            />
+          </div>
+
+          {!mobile && secondary}
+        </div>
+
+        {doc.data && !ready && info && (
+          <div className={styles.banner}>
+            {doc.data.status === 'Failed' ? (
+              <Alert tone="danger" title="Não foi possível extrair o texto">
+                {doc.data.failureReason} Você ainda pode tentar ler o PDF abaixo.
+              </Alert>
+            ) : (
+              <div className={styles.processing}>
+                <span>{info.label} O &quot;Ouvir&quot; e a busca ficam disponíveis ao terminar.</span>
+                <ProgressBar
+                  value={doc.data.status === 'Processing' && doc.data.pageCount ? doc.data.progressPercent : undefined}
+                  label={info.label}
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {ready && doc.data!.pagesWithoutText > 0 && listenOpen && (
+          <p className={styles.hint}>
+            {doc.data!.pagesWithoutText === 1
+              ? '1 página sem texto (imagem) será pulada.'
+              : `${doc.data!.pagesWithoutText} páginas sem texto (imagem) serão puladas.`}{' '}
+            O OCR chega numa próxima versão.
+          </p>
+        )}
+      </header>
+
+      <div className={styles.body}>
+        {panel && (
+          <aside className={styles.panel} aria-label={panel === 'thumbs' ? 'Miniaturas' : panel === 'search' ? 'Buscar' : 'Marcadores'}>
+            <div className={styles.panelHeader}>
+              <h2>{panel === 'thumbs' ? 'Páginas' : panel === 'search' ? 'Buscar no texto' : 'Marcadores'}</h2>
+              <ToolButton icon="x" label="Fechar painel" onClick={() => setPanel(null)} />
+            </div>
+            <div className={styles.panelContent}>
+              {panel === 'thumbs' && pdf && <ThumbnailsPanel pdf={pdf} current={page} onSelect={goTo} />}
+              {panel === 'search' && <SearchPanel documentId={id} pageCount={pageCount} onSelect={goTo} />}
+              {panel === 'bookmarks' && <BookmarksPanel documentId={id} current={page} onSelect={goTo} />}
+            </div>
+          </aside>
+        )}
+
+        <div className={styles.scroller} ref={scroller}>
+          {pdfError ? (
+            <div className={styles.center}>
+              <Alert tone="danger" title="Não foi possível mostrar o PDF">
+                {pdfError}
+              </Alert>
+            </div>
+          ) : pdf ? (
+            <PdfViewer ref={viewer} pdf={pdf} scale={scale} onPageChange={setPage} />
+          ) : (
+            <div className={styles.center} role="status">
+              <Spinner size={28} />
+              <span>Abrindo o PDF…</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {mobile && !listenOpen && !focus && (
+        <nav className={styles.bottom} aria-label="Ferramentas do leitor">
+          {secondary}
+        </nav>
+      )}
+
+      {listenOpen && (
+        <ListenBar
+          listening={listening}
+          onClose={() => {
+            listening.stop();
+            setListenOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ToolButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+  pressed,
+}: {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.tool}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+    >
+      <Icon name={icon} size={20} />
+    </button>
+  );
+}

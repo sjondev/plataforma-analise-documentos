@@ -2862,25 +2862,23 @@
       },
       "DocumentSort": {
         "enum": [
-          0,
-          1,
-          2,
-          3,
-          4
+          "Recent",
+          "Title",
+          "Created",
+          "Size",
+          "LastOpened"
         ],
-        "type": "integer",
-        "format": "int32"
+        "type": "string"
       },
       "DocumentStatus": {
         "enum": [
-          0,
-          1,
-          2,
-          3,
-          4
+          "Uploaded",
+          "Queued",
+          "Processing",
+          "Ready",
+          "Failed"
         ],
-        "type": "integer",
-        "format": "int32"
+        "type": "string"
       },
       "EmailOnlyRequest": {
         "required": [

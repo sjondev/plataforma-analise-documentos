@@ -46,7 +46,9 @@ try
         options.Filters.Add<ValidationFilter>();
         // Toda requisição que altera dados exige o token antiforgery (proteção CSRF para o cookie de sessão).
         options.Filters.Add<ValidateAntiforgeryFilter>();
-    });
+    }).AddJsonOptions(options =>
+        // Enums como texto ("Ready", "Title"), legíveis no contrato e no frontend.
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
     builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
     builder.Services.AddProblemDetails(options =>
         options.CustomizeProblemDetails = ctx =>

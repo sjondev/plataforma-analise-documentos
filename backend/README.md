@@ -69,6 +69,50 @@ e-mail desconhecido e senha errada recebem a mesma resposta. Cadastro, login, fa
 
 Erros sempre voltam como Problem Details (`application/problem+json`) com `traceId`, que aparece também nos logs.
 
+## Documentos, biblioteca e leitor
+
+Todas as rotas exigem login. Documento, pasta ou marcador de outra pessoa responde **404**, igual a um id que não existe.
+Rotas que alteram dados exigem o cabeçalho `X-XSRF-TOKEN`.
+
+### Fluxo de envio e processamento
+
+1. `POST /api/v1/documents` (multipart, campo `file`, `folderId` opcional). A API copia o arquivo para um temporário privado,
+   confere o tamanho (`Documents__MaxFileSizeBytes`, padrão 100 MB → **413**/**422**), passa no **ClamAV** (vírus → **422**;
+   antivírus fora do ar → **503**, falha fechada), confere a assinatura `%PDF` (**422**), calcula o SHA-256 e procura duplicado
+   do mesmo usuário (**409** com `code: "duplicate"` e `existingDocumentId`; `?allowDuplicate=true` envia mesmo assim).
+2. O arquivo vai para o storage em `users/{usuario}/documents/{documento}.pdf`. O registro e a mensagem `ProcessDocument`
+   são gravados **na mesma transação** (outbox do MassTransit no SQL Server); a resposta é **201** com status `Queued`.
+3. O **worker** consome a fila `process-document`: baixa o PDF, conta as páginas (limite `Documents__MaxPages`) e extrai o texto
+   página a página com PdfPig, salvando cada página. Se cair no meio, a nova tentativa pula as páginas prontas.
+   Página sem texto vira `NoText` com a explicação de que o OCR chega na fase 3.
+4. A cada página o worker publica `DocumentProgressChanged`; a API repassa pelo **SignalR** (`/api/hubs/documents`,
+   evento `documentProgress`) só para o dono. O backplane Redis faz funcionar com várias instâncias da API.
+5. Falhas: arquivo ruim (corrompido, com senha, páginas demais, tempo esgotado) falha na hora, com motivo em português.
+   Falha de infraestrutura repete 3 vezes (5 s, 30 s, 2 min) e depois vai para a fila `process-document_error`;
+   o documento fica `Failed` e pode ser reenviado para a fila com `POST /documents/{id}/reprocess`.
+
+### Rotas
+
+| Método e rota | O que faz | Respostas principais |
+| --- | --- | --- |
+| `POST /api/v1/documents` | Envia um PDF (ver fluxo acima) | 201, 400, 409, 413, 422, 503 |
+| `GET /api/v1/documents` | Lista com `Search` (título, nome e texto), `FolderId`, `Unfiled`, `Tag`, `Favorite`, `Status`, `Sort` (`Recent`, `Title`, `Created`, `Size`, `LastOpened`), `Page`, `PageSize` (até 100) | 200, 400 |
+| `GET /api/v1/documents/recent?take=5` | Abertos recentemente ("Continuar lendo") | 200 |
+| `GET /api/v1/documents/{id}` | Detalhes, situação e progresso | 200, 404 |
+| `PUT /api/v1/documents/{id}/title` | Renomeia (`{ title }`) | 200, 400, 404 |
+| `PUT /api/v1/documents/{id}/folder` | Move (`{ folderId }`, nulo = sem pasta) | 200, 404 |
+| `PUT /api/v1/documents/{id}/favorite` | Favorita (`{ isFavorite }`) | 200, 404 |
+| `PUT /api/v1/documents/{id}/tags` | Substitui as etiquetas (`{ tags: [] }`, até 20; cria as novas) | 200, 400, 404 |
+| `DELETE /api/v1/documents/{id}` | Exclui registro, texto, marcadores e progresso; o arquivo é apagado pelo worker (fila `delete-stored-file`, com novas tentativas) | 204, 404 |
+| `POST /api/v1/documents/{id}/reprocess` | Recoloca na fila um documento com falha | 202, 404, 409 |
+| `GET /api/v1/documents/{id}/pages?from=1&to=50` | Texto extraído (até 50 páginas por chamada) | 200, 404 |
+| `GET /api/v1/documents/{id}/file` | PDF original, com suporte a `Range` | 200, 206, 404, 416 |
+| `GET/PUT /api/v1/documents/{id}/progress` | Página atual e frase do "Ouvir"; o PUT marca o documento como aberto | 200, 400, 404 |
+| `GET/POST /api/v1/documents/{id}/bookmarks` | Lista e cria marcadores (`{ page, label }`) | 200, 201, 400, 404 |
+| `DELETE /api/v1/documents/{id}/bookmarks/{bookmarkId}` | Remove marcador | 204, 404 |
+| `GET/POST /api/v1/folders`, `PUT/DELETE /api/v1/folders/{id}` | Pastas (um nível de subpasta). Apagar pasta não apaga documentos | 200, 201, 204, 404, 409 |
+| `GET /api/v1/tags` | Etiquetas com contagem | 200 |
+
 ## Configuração
 
 A API **não inicia** se faltar alguma configuração obrigatória; a mensagem de erro diz qual.
@@ -92,6 +136,11 @@ em produção, variáveis de ambiente ou o cofre de segredos da cloud.
 | `Security__RequestsPerMinute` | não | Limite geral por usuário/IP (padrão 300) |
 | `Security__AuthAttemptsPerMinute` | não | Limite por IP em login, cadastro e senha (padrão 10) |
 | `Database__ApplyMigrationsOnStartup` | não | `true` aplica migrations ao iniciar (só desenvolvimento) |
+| `MalwareScan__Host` / `MalwareScan__Port` | sim (API) | Endereço do clamd (padrão porta 3310) |
+| `Documents__MaxFileSizeBytes` | não | Tamanho máximo de upload (padrão 104857600 = 100 MB) |
+| `Documents__MaxPages` | não | Máximo de páginas por PDF (padrão 3000) |
+| `Worker__ConcurrentDocuments` | não | Documentos processados ao mesmo tempo por worker (padrão 2) |
+| `Worker__DocumentTimeout` | não | Tempo máximo por documento (padrão `00:10:00`) |
 
 Exemplo com user-secrets:
 
@@ -110,7 +159,9 @@ dotnet tool restore
 dotnet ef migrations add <Nome> -p src/Infrastructure -s src/API -o Persistence/Migrations
 ```
 
-Entidades editáveis usam `rowversion` para detectar edições simultâneas (erro 409 para o cliente).
+Sessões usam `rowversion`. `Documents` não usa de propósito: usuário (título, pasta, favorito) e worker (situação, progresso) alteram colunas diferentes e o EF grava só as colunas alteradas.
+
+O EF Core está na versão 9 (compatível com .NET 8), exigida pelo MassTransit.
 
 ## Testes
 
@@ -119,8 +170,16 @@ cd backend
 dotnet test
 ```
 
-Os testes de integração sobem SQL Server, Redis, RabbitMQ e SeaweedFS reais com Testcontainers,
-então o Docker precisa estar rodando. A primeira execução baixa as imagens e demora mais.
+Os testes de integração sobem SQL Server, Redis, RabbitMQ, SeaweedFS e ClamAV reais com Testcontainers, e rodam o
+worker de verdade no mesmo processo; então o Docker precisa estar rodando. Incluem acesso de outro usuário (IDOR),
+o arquivo de teste de vírus EICAR, arquivo acima do limite, PDF corrompido, retomada e o canal em tempo real.
+
+Para atualizar o contrato da API e os tipos do frontend:
+
+```bash
+OPENAPI_EXPORT=$PWD/../docs/api/openapi-v1.json dotnet test tests/IntegrationTests --filter Swagger_document
+cd ../frontend && npm run api:types
+``` A primeira execução baixa as imagens e demora mais.
 
 ## Problemas comuns
 

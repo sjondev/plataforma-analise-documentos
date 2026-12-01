@@ -1,11 +1,23 @@
 version: 2
+# Atualizações agrupadas e semanais, para não encher o repositório de PRs.
 updates:
   - package-ecosystem: nuget
     directory: /backend
     schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups:
+      nuget-menores:
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups:
+      npm-menores:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ['*']

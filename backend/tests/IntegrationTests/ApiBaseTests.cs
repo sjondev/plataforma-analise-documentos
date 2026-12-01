@@ -25,7 +25,8 @@ public sealed class ApiBaseTests(PlatformFactory factory)
         var response = await _client.GetAsync("/health/ready");
         var text = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.OK, text);
-        var body = JsonDocument.Parse(text).RootElement;
+        using var document = JsonDocument.Parse(text);
+        var body = document.RootElement;
         body.GetProperty("status").GetString().Should().Be("Healthy");
         body.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString())
             .Should().BeEquivalentTo("self", "sqlserver", "redis", "rabbitmq", "storage");
@@ -58,7 +59,8 @@ public sealed class ApiBaseTests(PlatformFactory factory)
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         var text = await response.Content.ReadAsStringAsync();
         text.Should().NotContain("segredo123");
-        var body = JsonDocument.Parse(text).RootElement;
+        using var document = JsonDocument.Parse(text);
+        var body = document.RootElement;
         body.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
     }
 

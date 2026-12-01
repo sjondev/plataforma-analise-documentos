@@ -21,27 +21,27 @@ Com o Vite, configure `FRONTEND_URL=http://localhost:5173` no `.env` para os lin
 
 ## Comandos
 
-| Comando | O que faz |
-| --- | --- |
-| `npm run dev` | Servidor de desenvolvimento |
-| `npm test` | Testes (Vitest + Testing Library) |
-| `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
-| `npm run format` | Formata com Prettier |
-| `npm run build` | Build de produção em `dist/` (com service worker) |
-| `npm run api:types` | Regenera os tipos da API a partir de `docs/api/openapi-v1.json` |
-| `npm run icons` | Gera os PNGs de instalação a partir de `public/icons/favicon.svg` |
+| Comando                              | O que faz                                                         |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| `npm run dev`                        | Servidor de desenvolvimento                                       |
+| `npm test`                           | Testes (Vitest + Testing Library)                                 |
+| `npm run lint` / `npm run typecheck` | ESLint / TypeScript                                               |
+| `npm run format`                     | Formata com Prettier                                              |
+| `npm run build`                      | Build de produção em `dist/` (com service worker)                 |
+| `npm run api:types`                  | Regenera os tipos da API a partir de `docs/api/openapi-v1.json`   |
+| `npm run icons`                      | Gera os PNGs de instalação a partir de `public/icons/favicon.svg` |
 
 ## Estrutura
 
-| Pasta | Conteúdo |
-| --- | --- |
-| `src/components` | Componentes reutilizáveis (Button, TextField, Alert, Card, Skeleton, EmptyState...) |
-| `src/features/auth` | Sessão, login, cadastro, validação e proteção de rotas |
-| `src/pages` | Telas |
-| `src/layouts` | Estrutura das telas (conta e área logada) |
-| `src/hooks` | Tema, status de conexão |
-| `src/services/api` | Cliente HTTP tipado (gerado do OpenAPI), CSRF e erros |
-| `src/styles` | Tokens de design e estilos globais |
+| Pasta               | Conteúdo                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `src/components`    | Componentes reutilizáveis (Button, TextField, Alert, Card, Skeleton, EmptyState...) |
+| `src/features/auth` | Sessão, login, cadastro, validação e proteção de rotas                              |
+| `src/pages`         | Telas                                                                               |
+| `src/layouts`       | Estrutura das telas (conta e área logada)                                           |
+| `src/hooks`         | Tema, status de conexão                                                             |
+| `src/services/api`  | Cliente HTTP tipado (gerado do OpenAPI), CSRF e erros                               |
+| `src/styles`        | Tokens de design e estilos globais                                                  |
 
 ## Decisões
 
@@ -54,10 +54,10 @@ Com o Vite, configure `FRONTEND_URL=http://localhost:5173` no `.env` para os lin
 
 ## O que funciona offline
 
-| Funciona sem internet | Precisa de internet |
-| --- | --- |
+| Funciona sem internet                                | Precisa de internet                                    |
+| ---------------------------------------------------- | ------------------------------------------------------ |
 | Abrir o app instalado e ver o aviso de "sem conexão" | Entrar, criar conta, confirmar e-mail, redefinir senha |
-| Trocar o tema | Qualquer dado da conta |
+| Trocar o tema                                        | Qualquer dado da conta                                 |
 
 ## Problemas comuns
 

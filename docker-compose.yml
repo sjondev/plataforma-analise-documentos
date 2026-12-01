@@ -17,6 +17,7 @@ x-dotnet-env: &dotnet-env
   Email__UseTls: "false"
   Email__FromAddress: "nao-responda@localhost"
   App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:5173}"
+  Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:5173}"
 
 services:
   sqlserver:

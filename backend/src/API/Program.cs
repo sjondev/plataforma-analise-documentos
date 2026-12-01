@@ -74,6 +74,7 @@ try
     builder.Services.AddPlatformHealthChecks(builder.Configuration);
     builder.Services.AddPlatformAuthentication(builder.Environment);
     builder.Services.AddPlatformAuthorization();
+    builder.Services.AddHttpSecurity(builder.Configuration);
 
     var app = builder.Build();
 
@@ -85,6 +86,7 @@ try
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();
+    app.UseHttpSecurity();
 
     if (app.Environment.IsDevelopment())
     {
@@ -99,6 +101,7 @@ try
     }
 
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseAuthorization();
 
     app.MapControllers();

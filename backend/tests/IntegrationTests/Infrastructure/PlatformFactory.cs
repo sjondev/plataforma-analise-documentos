@@ -58,6 +58,10 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Email:Host", "smtp.invalido");
         builder.UseSetting("Email:FromAddress", "nao-responda@exemplo.com");
         builder.UseSetting("App:FrontendBaseUrl", "https://app.exemplo.com");
+        builder.UseSetting("Security:AllowedOrigins:0", "https://app.exemplo.com");
+        // Limites altos para os testes comuns; o teste de rate limit sobe uma instância com limite baixo.
+        builder.UseSetting("Security:RequestsPerMinute", "100000");
+        builder.UseSetting("Security:AuthAttemptsPerMinute", "10000");
         builder.ConfigureServices(services =>
         {
             services.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, TestEndpoints>();

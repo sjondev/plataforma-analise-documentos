@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
@@ -49,6 +50,7 @@ public sealed partial class AuthController(
 
     /// <summary>Cria uma conta e envia o e-mail de confirmação. Não faz login automaticamente.</summary>
     [HttpPost("register")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -88,6 +90,7 @@ public sealed partial class AuthController(
 
     /// <summary>Entra na conta e cria uma sessão. Depois do login, peça um novo token em /auth/csrf.</summary>
     [HttpPost("login")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
     [AllowAnonymous]
     [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -161,6 +164,7 @@ public sealed partial class AuthController(
 
     /// <summary>Confirma o e-mail com o link recebido.</summary>
     [HttpPost("confirm-email")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -180,6 +184,7 @@ public sealed partial class AuthController(
 
     /// <summary>Reenvia o link de confirmação. Sempre responde 202, exista ou não a conta.</summary>
     [HttpPost("resend-confirmation")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> ResendConfirmation(EmailOnlyRequest request, CancellationToken cancellationToken)
@@ -196,6 +201,7 @@ public sealed partial class AuthController(
 
     /// <summary>Envia o link para criar nova senha. Sempre responde 202, exista ou não a conta.</summary>
     [HttpPost("forgot-password")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> ForgotPassword(EmailOnlyRequest request, CancellationToken cancellationToken)
@@ -215,6 +221,7 @@ public sealed partial class AuthController(
 
     /// <summary>Cria a nova senha com o link recebido e encerra todas as sessões abertas.</summary>
     [HttpPost("reset-password")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

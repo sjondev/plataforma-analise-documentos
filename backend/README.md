@@ -52,6 +52,13 @@ links ficam no banco (tabela `DataProtectionKeys`), então continuam valendo dep
 Regras: senha com pelo menos 10 caracteres; 5 senhas erradas bloqueiam a conta por 15 minutos (423);
 e-mail desconhecido e senha errada recebem a mesma resposta. Cadastro, login, falhas e logout ficam na tabela de auditoria.
 
+## Proteções HTTP
+
+- Rate limiting: 300 requisições/minuto por usuário (ou IP) e 10/minuto por IP nas rotas de senha. Estouro → 429 com `Retry-After`.
+  O limite é por instância da API; com várias instâncias, o total multiplica (limite distribuído via Redis fica para a fase 5).
+- CORS só para as origens configuradas, com cookie.
+- Cabeçalhos: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'` e HSTS fora do desenvolvimento.
+
 ## Autorização
 
 - **Fechado por padrão**: toda rota exige login, a não ser que tenha `[AllowAnonymous]`. Esquecer o atributo fecha a rota.
@@ -81,6 +88,9 @@ em produção, variáveis de ambiente ou o cofre de segredos da cloud.
 | `Email__UserName` / `Email__Password` | não | Credenciais SMTP |
 | `Email__FromAddress` | sim | Remetente dos e-mails |
 | `App__FrontendBaseUrl` | sim | Endereço do app web, usado nos links de e-mail |
+| `Security__AllowedOrigins__0` (`__1`...) | sim | Origens do frontend liberadas no CORS |
+| `Security__RequestsPerMinute` | não | Limite geral por usuário/IP (padrão 300) |
+| `Security__AuthAttemptsPerMinute` | não | Limite por IP em login, cadastro e senha (padrão 10) |
 | `Database__ApplyMigrationsOnStartup` | não | `true` aplica migrations ao iniciar (só desenvolvimento) |
 
 Exemplo com user-secrets:

@@ -1,0 +1,126 @@
+/*
+ * Tokens de design. Toda cor, espaço, raio e tipografia vem daqui.
+ * Tema: segue o sistema; [data-theme] no <html> força claro ou escuro.
+ */
+:root {
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Tipografia fluida: cresce suavemente do celular ao desktop. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: clamp(1.125rem, 1rem + 0.4vw, 1.25rem);
+  --text-xl: clamp(1.5rem, 1.25rem + 1vw, 1.875rem);
+  --text-2xl: clamp(1.875rem, 1.5rem + 1.6vw, 2.5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --tap: 44px; /* área mínima de toque (Apple HIG) */
+  --sidebar-width: 248px;
+  --tabbar-height: 64px;
+  --content-max: 960px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration: 160ms;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  color-scheme: light dark;
+}
+
+/* Claro */
+:root,
+:root[data-theme='light'] {
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f1f2f4;
+  --border: #e3e5e9;
+  --border-strong: #cfd3da;
+  --text: #0f1115;
+  --text-muted: #5b6270;
+  --text-subtle: #8a909c;
+  --accent: #2f5bea;
+  --accent-hover: #2449c7;
+  --accent-text: #ffffff;
+  --accent-soft: #e8eeff;
+  --danger: #c4321f;
+  --danger-soft: #fdecea;
+  --success: #1c7c4a;
+  --success-soft: #e6f5ec;
+  --warning: #8a5a00;
+  --warning-soft: #fff4dc;
+  --focus: #2f5bea;
+  --shadow: 0 1px 2px rgb(15 17 21 / 0.06), 0 4px 16px rgb(15 17 21 / 0.05);
+  --skeleton: #eceef1;
+}
+
+/* Escuro */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0b0d12;
+    --surface: #13161d;
+    --surface-2: #1a1e27;
+    --border: #252a35;
+    --border-strong: #353b48;
+    --text: #eef0f4;
+    --text-muted: #a3aab7;
+    --text-subtle: #737b89;
+    --accent: #5b8cff;
+    --accent-hover: #7aa2ff;
+    --accent-text: #0b0d12;
+    --accent-soft: #1a2540;
+    --danger: #ff7a66;
+    --danger-soft: #3a1a16;
+    --success: #4cc787;
+    --success-soft: #12301f;
+    --warning: #f0b44c;
+    --warning-soft: #33270f;
+    --focus: #7aa2ff;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.25);
+    --skeleton: #1f242e;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b0d12;
+  --surface: #13161d;
+  --surface-2: #1a1e27;
+  --border: #252a35;
+  --border-strong: #353b48;
+  --text: #eef0f4;
+  --text-muted: #a3aab7;
+  --text-subtle: #737b89;
+  --accent: #5b8cff;
+  --accent-hover: #7aa2ff;
+  --accent-text: #0b0d12;
+  --accent-soft: #1a2540;
+  --danger: #ff7a66;
+  --danger-soft: #3a1a16;
+  --success: #4cc787;
+  --success-soft: #12301f;
+  --warning: #f0b44c;
+  --warning-soft: #33270f;
+  --focus: #7aa2ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.25);
+  --skeleton: #1f242e;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}

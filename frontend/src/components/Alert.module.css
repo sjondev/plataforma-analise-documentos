@@ -1,0 +1,37 @@
+.alert {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  border: 1px solid transparent;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.body {
+  color: inherit;
+  opacity: 0.92;
+}
+
+.info {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

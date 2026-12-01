@@ -20,11 +20,10 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
     private const string StorageAccessKey = "teste";
     private const string StorageSecretKey = "teste-segredo";
 
-    private readonly MsSqlContainer _sql = new MsSqlBuilder().WithImage("mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04").Build();
-    private readonly RedisContainer _redis = new RedisBuilder().WithImage("redis:7.4-alpine").Build();
-    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder().WithImage("rabbitmq:3.13-management-alpine").Build();
-    private readonly IContainer _storage = new ContainerBuilder()
-        .WithImage("chrislusf/seaweedfs:3.80")
+    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04").Build();
+    private readonly RedisContainer _redis = new RedisBuilder("redis:7.4-alpine").Build();
+    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:3.13-management-alpine").Build();
+    private readonly IContainer _storage = new ContainerBuilder("chrislusf/seaweedfs:3.80")
         .WithCommand("server", "-s3", "-dir=/data")
         .WithPortBinding(8333, true)
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8333).ForPath("/healthz")))

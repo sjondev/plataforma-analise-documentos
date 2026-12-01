@@ -20,6 +20,10 @@ public sealed class SwaggerSetup(IApiVersionDescriptionProvider provider) : ICon
             });
         }
 
+        // Propriedades não anuláveis no C# viram obrigatórias no contrato: o cliente TypeScript não precisa checar null à toa.
+        options.SupportNonNullableReferenceTypes();
+        options.NonNullableReferenceTypesAsRequired();
+
         var xml = Path.Combine(AppContext.BaseDirectory, "AnaliseDocumentos.Api.xml");
         if (File.Exists(xml))
         {

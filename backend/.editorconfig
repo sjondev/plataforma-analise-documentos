@@ -1,0 +1,9 @@
+root = true
+[*.cs]
+# Testes usam nomes descritivos com sublinhado.
+dotnet_diagnostic.CA1707.severity = none
+[tests/**.cs]
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA2234.severity = none
+dotnet_diagnostic.CA1062.severity = none

@@ -28,12 +28,39 @@ Erros sempre voltam como Problem Details (`application/problem+json`) com `trace
 
 ## Configuração
 
-| Chave | Descrição |
-| --- | --- |
-| `ConnectionStrings__SqlServer` | Conexão do SQL Server |
-| `ConnectionStrings__Redis` | Conexão do Redis |
-| `ConnectionStrings__RabbitMq` | URI `amqp://` do RabbitMQ |
-| `Storage__HealthUrl` | URL de saúde do storage (MinIO: `/minio/health/live`) |
+A API **não inicia** se faltar alguma configuração obrigatória; a mensagem de erro diz qual.
+Nenhum segredo fica no repositório: no desenvolvimento use `dotnet user-secrets` ou o `.env` do Docker Compose;
+em produção, variáveis de ambiente ou o cofre de segredos da cloud.
+
+| Chave (variável de ambiente) | Obrigatória | Descrição |
+| --- | --- | --- |
+| `ConnectionStrings__SqlServer` | sim | Conexão do SQL Server |
+| `ConnectionStrings__Redis` | sim | Conexão do Redis (`host:porta`) |
+| `ConnectionStrings__RabbitMq` | sim | URI `amqp://usuario:senha@host:5672/` |
+| `Storage__ServiceUrl` | sim | URL do serviço S3 compatível |
+| `Storage__Bucket` | sim | Bucket dos documentos (padrão `documentos`) |
+| `Storage__AccessKey` / `Storage__SecretKey` | sim | Credenciais S3 |
+| `Storage__HealthUrl` | não | URL de saúde do storage (SeaweedFS: `/healthz`) |
+| `Database__ApplyMigrationsOnStartup` | não | `true` aplica migrations ao iniciar (só desenvolvimento) |
+
+Exemplo com user-secrets:
+
+```bash
+cd backend/src/API
+dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=localhost,1433;Database=AnaliseDocumentos;User Id=sa;Password=<sua senha>;TrustServerCertificate=true"
+```
+
+## Banco de dados
+
+Migrations ficam em `src/Infrastructure/Persistence/Migrations`.
+
+```bash
+cd backend
+dotnet tool restore
+dotnet ef migrations add <Nome> -p src/Infrastructure -s src/API -o Persistence/Migrations
+```
+
+Entidades editáveis usam `rowversion` para detectar edições simultâneas (erro 409 para o cliente).
 
 ## Testes
 
@@ -42,6 +69,10 @@ cd backend
 dotnet test
 ```
 
+Os testes de integração sobem SQL Server, Redis, RabbitMQ e SeaweedFS reais com Testcontainers,
+então o Docker precisa estar rodando. A primeira execução baixa as imagens e demora mais.
+
 ## Problemas comuns
 
+- **Testes de integração falham com erro de Docker**: confirme que `docker ps` funciona para o seu usuário.
 - **Build falha com aviso de análise de código**: o projeto trata avisos como erro de propósito. Corrija o aviso em vez de desligá-lo.

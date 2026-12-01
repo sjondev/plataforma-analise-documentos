@@ -1,43 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using AnaliseDocumentos.Application.Common.Errors;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
+using AnaliseDocumentos.IntegrationTests.Infrastructure;
 
 namespace AnaliseDocumentos.IntegrationTests;
 
-public sealed class ApiBaseTests(ApiBaseTests.Factory factory) : IClassFixture<ApiBaseTests.Factory>
+[Collection(PlatformTestGroup.Name)]
+public sealed class ApiBaseTests(PlatformFactory factory)
 {
-    public sealed class Factory : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Development");
-            builder.ConfigureServices(services => services.AddTransient<IStartupFilter, FailingEndpoints>());
-        }
-    }
-
-    /// <summary>Rotas que só existem no teste, para provar o tratamento global de exceções.</summary>
-    private sealed class FailingEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            next(app);
-            app.UseEndpoints(e =>
-            {
-                e.MapGet("/test/boom", (Func<string>)(() => throw new InvalidOperationException("senha=segredo123")));
-                e.MapGet("/test/not-found", (Func<string>)(() => throw new NotFoundException("Documento não encontrado.")));
-                e.MapGet("/test/invalid", (Func<string>)(() => throw new ValidationFailedException(
-                    new Dictionary<string, string[]> { ["nome"] = ["O nome é obrigatório."] })));
-            });
-        };
-    }
-
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
@@ -50,11 +20,15 @@ public sealed class ApiBaseTests(ApiBaseTests.Factory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task Ready_health_check_responds_without_leaking_details()
+    public async Task Ready_health_check_verifies_every_real_dependency()
     {
         var response = await _client.GetAsync("/health/ready");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var text = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, text);
+        var body = JsonDocument.Parse(text).RootElement;
+        body.GetProperty("status").GetString().Should().Be("Healthy");
+        body.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString())
+            .Should().BeEquivalentTo("self", "sqlserver", "redis", "rabbitmq", "storage");
         text.Should().NotContain("exception", because: "detalhes internos não podem vazar");
     }
 

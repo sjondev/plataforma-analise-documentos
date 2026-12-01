@@ -48,7 +48,7 @@ dependência e uma camada de indireção sem ganho real.
 | SQL Server | Dados relacionais (usuários, documentos, páginas, resumos, conversas, auditoria) |
 | Redis | Cache, estado temporário, backplane do SignalR, rate limiting distribuído |
 | RabbitMQ | Fila de processamento, com retry e fila de mensagens mortas |
-| MinIO / S3 | PDFs originais e imagens de páginas |
+| SeaweedFS (dev) / S3 (produção) | PDFs originais e imagens de páginas (ver ADR-0002) |
 | Qdrant | Índice vetorial (decisão detalhada em ADR próprio na fase 3) |
 
 ### Comunicação

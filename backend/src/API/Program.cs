@@ -1,6 +1,8 @@
 using AnaliseDocumentos.Api.Configuration;
 using AnaliseDocumentos.Api.Errors;
 using AnaliseDocumentos.Api.Health;
+using AnaliseDocumentos.Infrastructure;
+using AnaliseDocumentos.Infrastructure.Persistence;
 using System.Globalization;
 using Asp.Versioning;
 using Serilog;
@@ -56,9 +58,12 @@ try
     builder.Services.AddSwaggerGen();
     builder.Services.ConfigureOptions<SwaggerSetup>();
 
+    builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddPlatformHealthChecks(builder.Configuration);
 
     var app = builder.Build();
+
+    await app.Services.ApplyMigrationsIfEnabledAsync();
 
     app.UseExceptionHandler();
     app.UseStatusCodePages();

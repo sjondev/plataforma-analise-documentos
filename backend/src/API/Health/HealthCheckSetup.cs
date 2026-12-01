@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AnaliseDocumentos.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -16,27 +17,33 @@ public static class HealthCheckSetup
 
     public static IServiceCollection AddPlatformHealthChecks(this IServiceCollection services, IConfiguration configuration)
     {
+        var connections = configuration.GetSection(ConnectionStringsOptions.Section).Get<ConnectionStringsOptions>() ?? new();
+        var storage = configuration.GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new();
+        var timeout = TimeSpan.FromSeconds(5);
+
+        // As conexões já são validadas na inicialização (ValidateOnStart); aqui só registramos as verificações.
         var checks = services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"]);
 
-        if (configuration.GetConnectionString("SqlServer") is { Length: > 0 } sql)
+        if (!string.IsNullOrWhiteSpace(connections.SqlServer))
         {
-            checks.AddSqlServer(sql, name: "sqlserver", tags: [ReadyTag], timeout: TimeSpan.FromSeconds(5));
+            checks.AddSqlServer(connections.SqlServer, name: "sqlserver", tags: [ReadyTag], timeout: timeout);
         }
 
-        if (configuration.GetConnectionString("Redis") is { Length: > 0 } redis)
+        if (!string.IsNullOrWhiteSpace(connections.Redis))
         {
-            checks.AddRedis(redis, name: "redis", tags: [ReadyTag], timeout: TimeSpan.FromSeconds(5));
+            checks.AddRedis(connections.Redis, name: "redis", tags: [ReadyTag], timeout: timeout);
         }
 
-        if (configuration.GetConnectionString("RabbitMq") is { Length: > 0 } rabbit)
+        if (Uri.TryCreate(connections.RabbitMq, UriKind.Absolute, out var rabbit))
         {
-            checks.AddRabbitMQ(new Uri(rabbit), name: "rabbitmq", tags: [ReadyTag], timeout: TimeSpan.FromSeconds(5));
+            checks.AddRabbitMQ(rabbit, name: "rabbitmq", tags: [ReadyTag], timeout: timeout);
         }
 
-        if (configuration["Storage:HealthUrl"] is { Length: > 0 } storage)
+        var storageHealth = string.IsNullOrWhiteSpace(storage.HealthUrl) ? storage.ServiceUrl : storage.HealthUrl;
+        if (Uri.TryCreate(storageHealth, UriKind.Absolute, out var storageUri))
         {
-            checks.AddUrlGroup(new Uri(storage), name: "storage", tags: [ReadyTag], timeout: TimeSpan.FromSeconds(5));
+            checks.AddUrlGroup(storageUri, name: "storage", tags: [ReadyTag], timeout: timeout);
         }
 
         return services;

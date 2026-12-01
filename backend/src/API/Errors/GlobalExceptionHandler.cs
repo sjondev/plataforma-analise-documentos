@@ -27,8 +27,15 @@ public sealed partial class GlobalExceptionHandler(
                 new ValidationProblemDetails(v.Errors.ToDictionary(e => e.Key, e => e.Value)) { Title = v.Title, Detail = v.Message }),
             NotFoundException e => (StatusCodes.Status404NotFound, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ConflictException e => (StatusCodes.Status409Conflict, new ProblemDetails { Title = e.Title, Detail = e.Message }),
+            RejectedFileException e => (StatusCodes.Status422UnprocessableEntity, new ProblemDetails { Title = e.Title, Detail = e.Message }),
+            ServiceUnavailableException e => (StatusCodes.Status503ServiceUnavailable, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ForbiddenException e => (StatusCodes.Status403Forbidden, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, new ProblemDetails { Title = "Login necessário", Detail = "Entre na sua conta para continuar." }),
+            InvalidDataException e when e.Message.Contains("length limit", StringComparison.OrdinalIgnoreCase) =>
+                (StatusCodes.Status413PayloadTooLarge, new ProblemDetails { Title = "Arquivo grande demais", Detail = "O arquivo passa do tamanho máximo permitido." }),
+            InvalidDataException => (StatusCodes.Status400BadRequest, new ProblemDetails { Title = "Requisição inválida", Detail = "O envio não pôde ser lido." }),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } =>
+                (StatusCodes.Status413PayloadTooLarge, new ProblemDetails { Title = "Arquivo grande demais", Detail = "O arquivo passa do tamanho máximo permitido." }),
             BadHttpRequestException e => (e.StatusCode, new ProblemDetails { Title = "Requisição inválida", Detail = "A requisição não pôde ser lida." }),
             _ => (StatusCodes.Status500InternalServerError, new ProblemDetails
             {
@@ -40,6 +47,14 @@ public sealed partial class GlobalExceptionHandler(
         if (status >= 500)
         {
             LogUnhandled(logger, exception, httpContext.Request.Method, httpContext.Request.Path);
+        }
+
+        if (exception is AppException app)
+        {
+            foreach (var (key, value) in app.Extensions)
+            {
+                problem.Extensions[key] = value;
+            }
         }
 
         problem.Status = status;

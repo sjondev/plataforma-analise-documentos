@@ -1,19 +1,34 @@
+using AnaliseDocumentos.Application.Common.Persistence;
 using AnaliseDocumentos.Domain.Auditing;
+using AnaliseDocumentos.Domain.Documents;
 using AnaliseDocumentos.Domain.Users;
 using AnaliseDocumentos.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnaliseDocumentos.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext, IAppDbContext
 {
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    public DbSet<Document> Documents => Set<Document>();
+
+    public DbSet<DocumentPage> DocumentPages => Set<DocumentPage>();
+
+    public DbSet<Folder> Folders => Set<Folder>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
+
+    public DbSet<Bookmark> Bookmarks => Set<Bookmark>();
 
     /// <summary>Chaves que protegem cookies e tokens. Ficam no banco para sobreviver a reinícios e funcionar com várias instâncias.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -24,5 +39,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         base.OnModelCreating(builder);
         builder.HasDefaultSchema("app");
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // Outbox/inbox do MassTransit: mensagens saem na mesma transação dos dados e chegam uma vez só.
+        builder.AddInboxStateEntity();
+        builder.AddOutboxMessageEntity();
+        builder.AddOutboxStateEntity();
     }
 }

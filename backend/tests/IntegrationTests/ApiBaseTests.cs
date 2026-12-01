@@ -29,7 +29,7 @@ public sealed class ApiBaseTests(PlatformFactory factory)
         var body = document.RootElement;
         body.GetProperty("status").GetString().Should().Be("Healthy");
         body.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString())
-            .Should().BeEquivalentTo("self", "sqlserver", "redis", "rabbitmq", "storage");
+            .Should().BeEquivalentTo("self", "sqlserver", "redis", "masstransit-bus", "storage", "antivirus");
         text.Should().NotContain("exception", because: "detalhes internos não podem vazar");
     }
 
@@ -89,6 +89,20 @@ public sealed class ApiBaseTests(PlatformFactory factory)
         var response = await _client.GetAsync("/swagger/v1/swagger.json");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var text = await response.Content.ReadAsStringAsync();
-        text.Should().Contain("/api/v1/system/info");
+        text.Should().Contain("/api/v1/system/info").And.Contain("/api/v1/documents/{id}/file").And.Contain("/api/v1/folders");
+
+        // OPENAPI_EXPORT=caminho grava o contrato (usado para gerar os tipos do frontend: npm run api:types).
+        var export = Environment.GetEnvironmentVariable("OPENAPI_EXPORT");
+        if (!string.IsNullOrWhiteSpace(export))
+        {
+            using var parsed = JsonDocument.Parse(text);
+            await File.WriteAllTextAsync(export, JsonSerializer.Serialize(parsed.RootElement, ExportOptions) + "\n");
+        }
     }
+
+    private static readonly JsonSerializerOptions ExportOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 }

@@ -1,9 +1,10 @@
 using System.Globalization;
+using AnaliseDocumentos.Workers.Processing;
 using Serilog;
 using Serilog.Formatting.Compact;
 
-// Processo separado da API que vai consumir a fila de processamento de documentos.
-// Os consumidores são registrados a partir da tarefa F2.06; por enquanto o host só sobe com logs e configuração.
+// Processo separado da API que consome a fila de processamento de documentos.
+// Roda sem acesso à internet, sem root e com limite de CPU/memória (ver docker-compose.yml).
 Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: CultureInfo.InvariantCulture).CreateBootstrapLogger();
 
 try
@@ -24,6 +25,8 @@ try
             logger.WriteTo.Console(new RenderedCompactJsonFormatter());
         }
     });
+
+    builder.Services.AddDocumentWorker(builder.Configuration);
 
     var host = builder.Build();
     await host.RunAsync();

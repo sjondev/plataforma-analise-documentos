@@ -1,4 +1,11 @@
+using Amazon.Runtime;
+using Amazon.S3;
 using AnaliseDocumentos.Application.Common.Auditing;
+using AnaliseDocumentos.Application.Common.Persistence;
+using AnaliseDocumentos.Application.Common.Storage;
+using AnaliseDocumentos.Infrastructure.Security;
+using AnaliseDocumentos.Infrastructure.Storage;
+using Microsoft.Extensions.Options;
 using AnaliseDocumentos.Application.Common.Email;
 using AnaliseDocumentos.Infrastructure.Email;
 using Microsoft.AspNetCore.DataProtection;
@@ -15,7 +22,15 @@ namespace AnaliseDocumentos.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>Tudo da API: núcleo + identidade, sessões, e-mail, auditoria e antivírus.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddInfrastructureCore(configuration);
+        return services.AddIdentityServices(configuration);
+    }
+
+    /// <summary>Núcleo compartilhado com o worker: banco, armazenamento de arquivos e relógio.</summary>
+    public static IServiceCollection AddInfrastructureCore(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<ConnectionStringsOptions>().Bind(configuration.GetSection(ConnectionStringsOptions.Section))
             .ValidateDataAnnotations().ValidateOnStart();
@@ -33,6 +48,36 @@ public static class DependencyInjection
                     sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
                     sql.MigrationsHistoryTable("__EFMigrationsHistory", "app");
                 }));
+
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        services.AddSingleton<IAmazonS3>(sp =>
+        {
+            var storage = sp.GetRequiredService<IOptions<StorageOptions>>().Value;
+            return new AmazonS3Client(
+                new BasicAWSCredentials(storage.AccessKey, storage.SecretKey),
+                new AmazonS3Config
+                {
+                    ServiceURL = storage.ServiceUrl,
+                    ForcePathStyle = true,
+                    AuthenticationRegion = "us-east-1",
+                    Timeout = TimeSpan.FromMinutes(5),
+                    // Sem checksum em "trailer"/chunked: nem todo S3 compatível (ex.: SeaweedFS) entende esse formato.
+                    RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+                    ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
+                });
+        });
+        services.AddScoped<IObjectStorage, S3ObjectStorage>();
+        services.AddSingleton<StorageBucketInitializer>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<MalwareScanOptions>().Bind(configuration.GetSection(MalwareScanOptions.Section))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IMalwareScanner, ClamAvScanner>();
 
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.Section))
             .ValidateDataAnnotations().ValidateOnStart();

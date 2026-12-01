@@ -4,7 +4,11 @@ using AnaliseDocumentos.Api.Errors;
 using AnaliseDocumentos.Api.Health;
 using AnaliseDocumentos.Api.Security;
 using AnaliseDocumentos.Api.Validation;
+using AnaliseDocumentos.Api.Realtime;
+using AnaliseDocumentos.Application;
 using AnaliseDocumentos.Application.Auth;
+using AnaliseDocumentos.Infrastructure.Messaging;
+using AnaliseDocumentos.Infrastructure.Storage;
 using FluentValidation;
 using AnaliseDocumentos.Infrastructure;
 using AnaliseDocumentos.Infrastructure.Identity;
@@ -70,7 +74,15 @@ try
     builder.Services.AddSwaggerGen();
     builder.Services.ConfigureOptions<SwaggerSetup>();
 
+    builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddPlatformMessaging(
+        builder.Configuration,
+        useOutbox: true,
+        consumers: x => x.AddConsumer<DocumentProgressConsumer>());
+    builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024)
+        .AddStackExchangeRedis(builder.Configuration.GetConnectionString("Redis") ?? string.Empty, options =>
+            options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal("analise-documentos"));
     builder.Services.AddPlatformHealthChecks(builder.Configuration);
     builder.Services.AddPlatformAuthentication(builder.Environment);
     builder.Services.AddPlatformAuthorization();
@@ -82,6 +94,7 @@ try
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IStartupValidator>().Validate();
     await app.Services.ApplyMigrationsIfEnabledAsync();
     await app.Services.EnsureRolesAsync();
+    await app.Services.GetRequiredService<StorageBucketInitializer>().EnsureBucketAsync(CancellationToken.None);
 
     app.UseExceptionHandler();
     app.UseStatusCodePages();
@@ -105,6 +118,8 @@ try
     app.UseAuthorization();
 
     app.MapControllers();
+    // Reconexão com estado: mensagens enviadas durante uma queda curta são reentregues ao voltar.
+    app.MapHub<DocumentsHub>(DocumentsHub.Path, options => options.AllowStatefulReconnects = true);
     app.MapPlatformHealthChecks();
 
     await app.RunAsync();

@@ -16,6 +16,8 @@ x-dotnet-env: &dotnet-env
   Email__Port: "1025"
   Email__UseTls: "false"
   Email__FromAddress: "nao-responda@localhost"
+  MalwareScan__Host: "clamav"
+  MalwareScan__Port: "3310"
   App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:3000}"
   Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:3000}"
 
@@ -82,6 +84,21 @@ services:
       retries: 10
       start_period: 15s
 
+  # Antivírus. Todo PDF passa por aqui antes de ser aceito. Fica também na rede "publica" só para baixar
+  # atualizações de assinaturas (freshclam); não publica porta e não recebe nada de fora.
+  clamav:
+    image: clamav/clamav:1.4
+    entrypoint: ["/bin/sh", "-c", "echo 'StreamMaxLength 110M' >> /etc/clamav/clamd.conf && exec /init"]
+    volumes:
+      - clamav-data:/var/lib/clamav
+    networks: [dados, publica]
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
   # Caixa de e-mail falsa para desenvolvimento: todo e-mail enviado aparece em http://127.0.0.1:8025
   mailpit:
     image: axllent/mailpit:v1.21
@@ -105,6 +122,7 @@ services:
       redis: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       storage: { condition: service_healthy }
+      clamav: { condition: service_healthy }
     restart: unless-stopped
 
   # App web (React) servido pelo nginx, que encaminha /api para a API na mesma origem.
@@ -126,7 +144,11 @@ services:
     environment:
       <<: *dotnet-env
       DOTNET_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
+    # Processa PDFs enviados por usuários: sem internet, sistema de arquivos somente leitura (só /tmp gravável), sem root.
     networks: [dados]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
     depends_on:
       api: { condition: service_healthy }
     deploy:
@@ -144,3 +166,4 @@ volumes:
   redis-data:
   rabbitmq-data:
   storage-data:
+  clamav-data:

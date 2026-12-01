@@ -1,5 +1,7 @@
 using System.Text.Json;
 using AnaliseDocumentos.Infrastructure.Configuration;
+using AnaliseDocumentos.Infrastructure.Security;
+using nClam;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -7,7 +9,7 @@ namespace AnaliseDocumentos.Api.Health;
 
 /// <summary>
 /// /health/live: o processo está de pé (sem checar dependências; usado para reiniciar o container).
-/// /health/ready: o processo consegue atender (checa SQL Server, Redis, RabbitMQ e storage configurados).
+/// /health/ready: o processo consegue atender (checa SQL Server, Redis, RabbitMQ, storage e antivírus configurados).
 /// </summary>
 public static class HealthCheckSetup
 {
@@ -35,15 +37,32 @@ public static class HealthCheckSetup
             checks.AddRedis(connections.Redis, name: "redis", tags: [ReadyTag], timeout: timeout);
         }
 
-        if (Uri.TryCreate(connections.RabbitMq, UriKind.Absolute, out var rabbit))
-        {
-            checks.AddRabbitMQ(rabbit, name: "rabbitmq", tags: [ReadyTag], timeout: timeout);
-        }
-
+        // RabbitMQ: o próprio MassTransit registra "masstransit-bus" (tag "ready"), que reflete a conexão real do barramento.
         var storageHealth = string.IsNullOrWhiteSpace(storage.HealthUrl) ? storage.ServiceUrl : storage.HealthUrl;
         if (Uri.TryCreate(storageHealth, UriKind.Absolute, out var storageUri))
         {
             checks.AddUrlGroup(storageUri, name: "storage", tags: [ReadyTag], timeout: timeout);
+        }
+
+        var malware = configuration.GetSection(MalwareScanOptions.Section).Get<MalwareScanOptions>() ?? new();
+        if (!string.IsNullOrWhiteSpace(malware.Host))
+        {
+            checks.AddAsyncCheck(
+                "antivirus",
+                async ct =>
+                {
+                    try
+                    {
+                        var ok = await new ClamClient(malware.Host, malware.Port).PingAsync(ct);
+                        return ok ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("clamd não respondeu ao PING.");
+                    }
+                    catch (Exception e) when (e is System.Net.Sockets.SocketException or IOException)
+                    {
+                        return HealthCheckResult.Unhealthy("clamd inacessível.");
+                    }
+                },
+                tags: [ReadyTag],
+                timeout: timeout);
         }
 
         return services;

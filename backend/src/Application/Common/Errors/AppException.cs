@@ -4,6 +4,9 @@ namespace AnaliseDocumentos.Application.Common.Errors;
 public abstract class AppException(string title, string detail) : Exception(detail)
 {
     public string Title { get; } = title;
+
+    /// <summary>Dados extras seguros para o cliente (ex.: id do documento já existente). Vão para o Problem Details.</summary>
+    public IDictionary<string, object?> Extensions { get; } = new Dictionary<string, object?>();
 }
 
 /// <summary>O recurso não existe ou não pertence ao usuário (nunca revelamos qual dos dois, para evitar IDOR).</summary>
@@ -21,3 +24,9 @@ public sealed class ValidationFailedException(IReadOnlyDictionary<string, string
 {
     public IReadOnlyDictionary<string, string[]> Errors { get; } = errors;
 }
+
+/// <summary>O arquivo enviado foi recusado (formato inválido, vazio, grande demais ou bloqueado pelo antivírus).</summary>
+public sealed class RejectedFileException(string detail) : AppException("Arquivo recusado", detail);
+
+/// <summary>Uma dependência necessária está fora do ar; a operação pode ser repetida mais tarde.</summary>
+public sealed class ServiceUnavailableException(string detail) : AppException("Serviço indisponível", detail);

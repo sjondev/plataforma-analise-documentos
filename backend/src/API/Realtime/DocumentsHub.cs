@@ -1,0 +1,45 @@
+using System.Security.Claims;
+using AnaliseDocumentos.Application.Documents;
+using MassTransit;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+
+namespace AnaliseDocumentos.Api.Realtime;
+
+/// <summary>
+/// Canal em tempo real (SignalR) em /api/hubs/documents. Só envia do servidor para o navegador:
+/// cada conexão entra no grupo do próprio usuário e recebe "documentProgress" dos documentos dele.
+/// </summary>
+[Authorize]
+public sealed class DocumentsHub : Hub
+{
+    public const string Path = "/api/hubs/documents";
+    public const string ProgressMethod = "documentProgress";
+
+    public static string GroupFor(Guid userId) => $"user:{userId:N}";
+
+    public override async Task OnConnectedAsync()
+    {
+        var id = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(id, out var userId))
+        {
+            Context.Abort();
+            return;
+        }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, GroupFor(userId));
+        await base.OnConnectedAsync();
+    }
+}
+
+/// <summary>Recebe o andamento publicado pelo worker e repassa ao dono. Com o backplane Redis, chega em qualquer instância da API.</summary>
+public sealed class DocumentProgressConsumer(IHubContext<DocumentsHub> hub) : IConsumer<DocumentProgressChanged>
+{
+    public Task Consume(ConsumeContext<DocumentProgressChanged> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var message = context.Message;
+        return hub.Clients.Group(DocumentsHub.GroupFor(message.OwnerId))
+            .SendAsync(DocumentsHub.ProgressMethod, message, context.CancellationToken);
+    }
+}

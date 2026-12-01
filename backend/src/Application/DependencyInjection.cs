@@ -1,0 +1,27 @@
+using AnaliseDocumentos.Application.Documents;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AnaliseDocumentos.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Casos de uso da API (dependem do usuário logado).</summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddDocumentOptions(configuration);
+        services.AddScoped<DocumentUploadService>();
+        services.AddScoped<LibraryService>();
+        services.AddScoped<FolderService>();
+        services.AddScoped<ReadingService>();
+        return services;
+    }
+
+    /// <summary>Só as opções de documentos (o worker usa isto, sem os casos de uso ligados ao usuário).</summary>
+    public static IServiceCollection AddDocumentOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<DocumentOptions>().Bind(configuration.GetSection(DocumentOptions.Section))
+            .ValidateDataAnnotations().ValidateOnStart();
+        return services;
+    }
+}

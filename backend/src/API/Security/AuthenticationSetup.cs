@@ -42,7 +42,6 @@ public static class AuthenticationSetup
             options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         });
 
-        services.AddAuthorization();
         return services;
     }
 

@@ -52,6 +52,14 @@ links ficam no banco (tabela `DataProtectionKeys`), então continuam valendo dep
 Regras: senha com pelo menos 10 caracteres; 5 senhas erradas bloqueiam a conta por 15 minutos (423);
 e-mail desconhecido e senha errada recebem a mesma resposta. Cadastro, login, falhas e logout ficam na tabela de auditoria.
 
+## Autorização
+
+- **Fechado por padrão**: toda rota exige login, a não ser que tenha `[AllowAnonymous]`. Esquecer o atributo fecha a rota.
+- Papéis: `Usuario` (todo cadastro) e `Administrador`. Policy `Admin` exige o papel de administrador.
+- Policy `ResourceOwner`: só o dono acessa um recurso (`IOwnedResource`). **Administrador não tem exceção**;
+  documentos são dados pessoais. Quem não é dono recebe 404, para não confirmar que o recurso existe.
+- Na camada Application, use `ICurrentUser` para saber quem está na requisição.
+
 Erros sempre voltam como Problem Details (`application/problem+json`) com `traceId`, que aparece também nos logs.
 
 ## Configuração

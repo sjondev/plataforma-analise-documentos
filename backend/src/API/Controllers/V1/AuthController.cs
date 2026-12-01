@@ -5,6 +5,7 @@ using AnaliseDocumentos.Application.Auth;
 using AnaliseDocumentos.Application.Common.Auditing;
 using AnaliseDocumentos.Application.Common.Email;
 using AnaliseDocumentos.Application.Common.Errors;
+using AnaliseDocumentos.Application.Common.Security;
 using AnaliseDocumentos.Infrastructure.Configuration;
 using AnaliseDocumentos.Infrastructure.Identity;
 using Asp.Versioning;
@@ -79,6 +80,7 @@ public sealed partial class AuthController(
             });
         }
 
+        await users.AddToRoleAsync(user, Roles.User);
         await audit.RecordAsync(AuditEventTypes.UserRegistered, user.Id, cancellationToken: cancellationToken);
         await SendConfirmationAsync(user, cancellationToken);
         return StatusCode(StatusCodes.Status201Created);

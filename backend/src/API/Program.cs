@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Api.Authorization;
 using AnaliseDocumentos.Api.Configuration;
 using AnaliseDocumentos.Api.Errors;
 using AnaliseDocumentos.Api.Health;
@@ -6,6 +7,7 @@ using AnaliseDocumentos.Api.Validation;
 using AnaliseDocumentos.Application.Auth;
 using FluentValidation;
 using AnaliseDocumentos.Infrastructure;
+using AnaliseDocumentos.Infrastructure.Identity;
 using AnaliseDocumentos.Infrastructure.Persistence;
 using System.Globalization;
 using Asp.Versioning;
@@ -71,10 +73,14 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddPlatformHealthChecks(builder.Configuration);
     builder.Services.AddPlatformAuthentication(builder.Environment);
+    builder.Services.AddPlatformAuthorization();
 
     var app = builder.Build();
 
+    // Valida a configuração antes de tocar no banco, para o erro dizer o que falta.
+    app.Services.GetRequiredService<Microsoft.Extensions.Options.IStartupValidator>().Validate();
     await app.Services.ApplyMigrationsIfEnabledAsync();
+    await app.Services.EnsureRolesAsync();
 
     app.UseExceptionHandler();
     app.UseStatusCodePages();

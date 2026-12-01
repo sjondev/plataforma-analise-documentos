@@ -1,5 +1,6 @@
 using System.Reflection;
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AnaliseDocumentos.Api.Controllers.V1;
@@ -12,6 +13,7 @@ public sealed class SystemController(IHostEnvironment environment) : ControllerB
 {
     /// <summary>Versão do backend e ambiente em execução.</summary>
     [HttpGet("info")]
+    [AllowAnonymous]
     [ProducesResponseType<SystemInfoResponse>(StatusCodes.Status200OK)]
     public ActionResult<SystemInfoResponse> GetInfo()
     {

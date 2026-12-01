@@ -28,6 +28,7 @@ public sealed partial class GlobalExceptionHandler(
             NotFoundException e => (StatusCodes.Status404NotFound, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ConflictException e => (StatusCodes.Status409Conflict, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ForbiddenException e => (StatusCodes.Status403Forbidden, new ProblemDetails { Title = e.Title, Detail = e.Message }),
+            UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, new ProblemDetails { Title = "Login necessário", Detail = "Entre na sua conta para continuar." }),
             BadHttpRequestException e => (e.StatusCode, new ProblemDetails { Title = "Requisição inválida", Detail = "A requisição não pôde ser lida." }),
             _ => (StatusCodes.Status500InternalServerError, new ProblemDetails
             {

@@ -55,12 +55,12 @@ public static class HealthCheckSetup
         {
             Predicate = c => c.Tags.Contains("live"),
             ResponseWriter = WriteAsync,
-        });
+        }).AllowAnonymous();
         app.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             Predicate = c => c.Tags.Contains(ReadyTag) || c.Tags.Contains("live"),
             ResponseWriter = WriteAsync,
-        });
+        }).AllowAnonymous();
         return app;
     }
 

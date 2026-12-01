@@ -45,8 +45,9 @@ public sealed class ApiBaseTests(PlatformFactory factory)
     [Fact]
     public async Task Unknown_api_version_is_rejected()
     {
+        // Sem login, rotas desconhecidas respondem 401 (não revelamos quais rotas existem).
         var response = await _client.GetAsync("/api/v9/system/info");
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class ApiBaseTests(PlatformFactory factory)
     public async Task Unknown_route_returns_problem_details()
     {
         var response = await _client.GetAsync("/nao-existe");
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "sem login, a regra padrão fecha qualquer rota");
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
     }
 

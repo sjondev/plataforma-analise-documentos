@@ -1,0 +1,58 @@
+import {
+  expect,
+  isMobile,
+  selectText,
+  signUpAndLogin,
+  test,
+  uploadPdf,
+} from "./helpers";
+
+test("destacar um trecho e anotar a página, e continuar lá depois de recarregar", async ({
+  page,
+}) => {
+  await signUpAndLogin(page);
+  const doc = await uploadPdf(page, "relatorio-de-vendas-2024.pdf");
+  await page.goto(`/documentos/${doc.id}`);
+
+  await selectText(page, 1, "Relatório de Vendas 2024");
+  await page.getByRole("button", { name: "Destacar em amarelo" }).click();
+  const overlay = page.locator('[data-page="1"] [aria-hidden="true"] span');
+  await expect(overlay.first()).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Destaques e anotações" })
+    .first()
+    .click();
+  await expect(page.getByText("Relatório de Vendas 2024").last()).toBeVisible();
+  await page.getByRole("button", { name: /Anotar a página/ }).click();
+  await page
+    .getByRole("textbox", { name: "Anotação" })
+    .fill("Conferir o crescimento do Nordeste");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(
+    page.getByText("Conferir o crescimento do Nordeste"),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(overlay.first()).toBeVisible();
+  await page.goto(`/documentos/${doc.id}?painel=notas`);
+  await expect(
+    page.getByText("Conferir o crescimento do Nordeste"),
+  ).toBeVisible();
+});
+
+test("marcador salvo continua lá depois de recarregar", async ({ page }) => {
+  await signUpAndLogin(page);
+  const doc = await uploadPdf(page, "politica-de-ferias.pdf");
+  await page.goto(`/documentos/${doc.id}`);
+  await expect(page.locator('[data-page="1"]')).toBeVisible();
+  if (isMobile(page))
+    await expect(page.getByRole("tab", { name: "PDF" })).toBeVisible();
+  await page.getByRole("button", { name: "Marcadores" }).first().click();
+  await page.getByLabel("Nome do marcador (opcional)").fill("Regras de férias");
+  await page.getByRole("button", { name: "Marcar", exact: true }).click();
+  await expect(page.getByText("Regras de férias")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Marcadores" }).first().click();
+  await expect(page.getByText("Regras de férias")).toBeVisible();
+});

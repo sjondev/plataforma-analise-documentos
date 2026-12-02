@@ -20,6 +20,8 @@ x-dotnet-env: &dotnet-env
   MalwareScan__Port: "3310"
   App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:3000}"
   Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:3000}"
+  # Tentativas de login/cadastro por minuto por IP. Só aumente em ambiente de teste (e2e).
+  Security__AuthAttemptsPerMinute: "${AUTH_ATTEMPTS_PER_MINUTE:-10}"
   Qdrant__Host: "qdrant"
   Qdrant__Port: "6334"
   Embeddings__Provider: "${EMBEDDINGS_PROVIDER:-Local}"

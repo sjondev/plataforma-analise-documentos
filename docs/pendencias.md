@@ -22,8 +22,8 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [x] **Histórico de estudos**: cada revisão de flashcard agora fica registrada (`FlashcardReviews`). O histórico
       mostra quantas a pessoa lembrou por dia, e há estatística de acerto em `GET /flashcards/stats` (tela Estudar).
       Revisões anteriores à fase 7 não têm nota guardada e ficam fora.
-- [ ] **PDF exportado** tem formatação simples: tabelas saem como linhas separadas por `|`, sem grade, e caracteres
-      fora da fonte (ex.: emoji) viram `?`.
+- [x] **PDF exportado**: tabelas em grade (largura por conteúdo, texto quebrado na célula, cabeçalho repetido) e
+      fonte de apoio para símbolos. Emoji comuns viram símbolo equivalente; os raros são omitidos (limite do PdfPig).
 - [ ] **Destaques em página escaneada**: sem camada de texto não dá para selecionar trecho, só anotar a página inteira.
       Opção: montar a camada de texto a partir das coordenadas do OCR.
 - [ ] **Modo offline no celular**: hoje o MP3 baixado toca sem internet, mas o "Ouvir" dentro do app precisa de

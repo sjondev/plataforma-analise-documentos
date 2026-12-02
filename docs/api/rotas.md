@@ -156,7 +156,7 @@ Links diretos: `/documentos/{id}?pagina=N`.
 | `GET /documents/{id}/analyses` | Histórico. |
 | `GET /documents/{id}/analyses/{analysisId}` | Resultado em Markdown, com páginas no formato `[p. N]`, modelo e versão do prompt. |
 | `DELETE /documents/{id}/analyses/{analysisId}` | Apaga do histórico. |
-| `GET /documents/{id}/analyses/{analysisId}/export?format=Md\|Pdf` | Baixa a análise em Markdown ou PDF (com documento, modo, data, modelo e versão do prompt). |
+| `GET /documents/{id}/analyses/{analysisId}/export?format=Md\|Pdf` | Baixa a análise em Markdown ou PDF (com documento, modo, data, modelo e versão do prompt). No PDF, tabelas saem em grade (cabeçalho repetido em cada página) e símbolos usam uma fonte de apoio; emoji comuns viram o símbolo equivalente e os outros são omitidos (o Markdown mantém tudo). |
 
 O modo `Study` (modo estudo) gera um material de estudo: visão geral, explicações por assunto, exemplos práticos,
 glossário, revisão por assunto com perguntas de autoavaliação numeradas (**P1.**, **P2.**…) e, por último, `## Gabarito`

@@ -91,7 +91,7 @@ public sealed class StudyTests
     }
 
     [Fact]
-    public void PDF_exportado_tem_acentos_tabelas_e_listas_e_troca_simbolos_que_a_fonte_nao_tem()
+    public void PDF_exportado_tem_acentos_tabelas_e_listas()
     {
         var markdown = """
             # Análise crítica
@@ -114,6 +114,35 @@ public sealed class StudyTests
         text.Should().Contain("Análise crítica").And.Contain("Inconsistências").And.Contain("Região").And.Contain("R$ 120 mil")
             .And.Contain("Prazo de 30 dias").And.NotContain("**").And.NotContain("|---");
         pdf.Information.Title.Should().Be("Análise");
+    }
+
+    [Fact]
+    public void PDF_exportado_desenha_tabela_em_grade_e_escreve_simbolos_sem_interrogacao()
+    {
+        var rows = string.Concat(Enumerable.Range(1, 60).Select(i => $"\n| Região {i} | R$ {i * 10} mil | Texto longo de observação que precisa quebrar dentro da célula para caber na coluna {i} |"));
+        var markdown = "# Tabela\n\n| Região | Receita | Observação |\n|---|---:|---|" + rows + """
+
+
+            Concluído ✅ · Atenção ⚠️ · Meta ★ · Erro ❌ · Seta → · ≥ 10 · Fixado 📌 · Sorriso 😀 · Pipe \| escapado
+            """;
+        var bytes = new PdfExporter().Render("Tabela", markdown);
+        if (Environment.GetEnvironmentVariable("PDF_AMOSTRA") is { Length: > 0 } sample)
+        {
+            File.WriteAllBytes(sample, bytes);
+        }
+
+        using var pdf = PdfDocument.Open(bytes);
+        pdf.NumberOfPages.Should().BeGreaterThan(1, "60 linhas não cabem numa página");
+        var pages = pdf.GetPages().ToList();
+        var text = string.Join(" ", pages.Select(p => p.Text));
+        text.Should().NotContain("?").And.NotContain("|  ").And.Contain("✔").And.Contain("⚠").And.Contain("★").And.Contain("✘").And.Contain("→").And.Contain("≥");
+
+        // Cabeçalho repetido no topo da segunda página e grade desenhada (retângulos das células).
+        string.Concat(pages[1].GetWords().Take(6).Select(w => w.Text)).Should().StartWith("RegiãoReceitaObservação");
+        pages[0].Paths.Should().HaveCountGreaterThan(30);
+
+        // A célula longa quebrou dentro da coluna: nenhuma palavra passa da margem direita.
+        pages.SelectMany(p => p.GetWords()).Where(w => w.BoundingBox.Bottom > 56).Should().OnlyContain(w => w.BoundingBox.Right <= 595 - 56 + 1);
     }
 
     [Fact]

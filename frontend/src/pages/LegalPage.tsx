@@ -24,23 +24,22 @@ export function TermsPage() {
         {review}
         <h2>1. O serviço</h2>
         <p>
-          A plataforma organiza, lê em voz alta e analisa documentos PDF enviados por você, com ajuda de inteligência
-          artificial. As respostas da IA podem conter erros: confira sempre a página de origem citada.
+          A plataforma organiza, lê em voz alta e analisa documentos PDF enviados por você, com ajuda de inteligência artificial. As
+          respostas da IA podem conter erros: confira sempre a página de origem citada.
         </p>
         <h2>2. Sua conta</h2>
         <p>
-          Você é responsável pela sua senha e por tudo o que é feito com a sua conta. Você pode encerrar a conta a
-          qualquer momento em Conta, Excluir conta.
+          Você é responsável pela sua senha e por tudo o que é feito com a sua conta. Você pode encerrar a conta a qualquer momento em
+          Conta, Excluir conta.
         </p>
         <h2>3. Seus documentos</h2>
         <p>
-          Os documentos continuam sendo seus. Envie apenas arquivos que você tem direito de usar. Não use o serviço
-          para conteúdo ilegal.
+          Os documentos continuam sendo seus. Envie apenas arquivos que você tem direito de usar. Não use o serviço para conteúdo ilegal.
         </p>
         <h2>4. Limites de uso</h2>
         <p>
-          Há limites de tamanho de arquivo, de requisições e de gasto mensal com IA por pessoa, para manter o serviço
-          estável. Quando um limite é atingido, a tela avisa.
+          Há limites de tamanho de arquivo, de requisições e de gasto mensal com IA por pessoa, para manter o serviço estável. Quando um
+          limite é atingido, a tela avisa.
         </p>
         <h2>5. Mudanças</h2>
         <p>Se estes termos mudarem, avisaremos na plataforma antes de a mudança valer.</p>
@@ -64,8 +63,8 @@ export function PrivacyPage() {
         </ul>
         <h2>Com quem compartilhamos</h2>
         <p>
-          Para gerar análises, respostas e resumos, trechos dos seus documentos são enviados ao provedor de IA
-          configurado (Anthropic ou OpenAI). Não vendemos seus dados e não os usamos para publicidade.
+          Para gerar análises, respostas e resumos, trechos dos seus documentos são enviados ao provedor de IA configurado (Anthropic ou
+          OpenAI). Não vendemos seus dados e não os usamos para publicidade.
         </p>
         <h2>Por quanto tempo</h2>
         <ul>
@@ -77,9 +76,9 @@ export function PrivacyPage() {
         </ul>
         <h2>Seus direitos (LGPD)</h2>
         <p>
-          Em Conta, Seus dados, você pode baixar uma cópia de tudo (acesso e portabilidade) e excluir a conta. A
-          exclusão apaga a conta, os documentos, os arquivos guardados e o índice de busca. Para corrigir seu nome ou
-          tirar dúvidas, fale com o responsável pelo tratamento dos dados.
+          Em Conta, Seus dados, você pode baixar uma cópia de tudo (acesso e portabilidade) e excluir a conta. A exclusão apaga a conta, os
+          documentos, os arquivos guardados e o índice de busca. Para corrigir seu nome ou tirar dúvidas, fale com o responsável pelo
+          tratamento dos dados.
         </p>
       </div>
     </AuthLayout>

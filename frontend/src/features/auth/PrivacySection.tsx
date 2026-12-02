@@ -35,8 +35,8 @@ export function PrivacySection() {
     <Card className={styles.block}>
       <h2>Seus dados</h2>
       <p className={styles.muted}>
-        Baixe uma cópia de tudo o que está na sua conta: documentos originais, texto das páginas, análises, conversas,
-        flashcards, anotações e histórico. Veja como tratamos seus dados na <Link to="/privacidade">política de privacidade</Link>.
+        Baixe uma cópia de tudo o que está na sua conta: documentos originais, texto das páginas, análises, conversas, flashcards, anotações
+        e histórico. Veja como tratamos seus dados na <Link to="/privacidade">política de privacidade</Link>.
       </p>
       {downloadError && <Alert tone="danger">{downloadError}</Alert>}
       <div className={styles.actions}>
@@ -92,8 +92,8 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     >
       <form id="delete-account" onSubmit={submit} className={styles.dialogForm}>
         <Alert tone="danger">
-          Isso apaga a conta e todos os documentos, análises, conversas, flashcards e anotações. Não dá para desfazer.
-          Se quiser guardar uma cópia, baixe seus dados antes.
+          Isso apaga a conta e todos os documentos, análises, conversas, flashcards e anotações. Não dá para desfazer. Se quiser guardar uma
+          cópia, baixe seus dados antes.
         </Alert>
         <TextField
           label="Digite sua senha para confirmar"

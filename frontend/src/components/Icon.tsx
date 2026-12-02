@@ -38,6 +38,13 @@ const paths = {
   arrowLeft: 'M19 12H5m6-6-6 6 6 6',
   library: 'M4 4h4v16H4zm6 0h4v16h-4zm5.5 1.5 3.8-1 3.7 14.5-3.8 1z',
   fit: 'M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3',
+  download: 'M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+  cards: 'M8 4h11a1 1 0 0 1 1 1v11M5 7h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z',
+  quiz: 'M9 6h11M9 12h11M9 18h11M4 5.5l1 1 2-2M4 11.5l1 1 2-2M4 17.5l1 1 2-2',
+  compare: 'M4 4h6v16H4zm10 0h6v16h-6zM12 2v20',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v4l3 2',
+  note: 'M5 4h14v11l-5 5H5zm9 16v-5h5M8 9h8M8 13h5',
+  highlight: 'M4 20h16M7 16l9.5-9.5a2.1 2.1 0 0 0-3-3L4 13v3zm6.5-10.5 3 3',
 } as const;
 
 export type IconName = keyof typeof paths;

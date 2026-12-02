@@ -12,7 +12,7 @@ namespace AnaliseDocumentos.Api.Controllers.V1;
 [Route("api/v{version:apiVersion}/documents/{documentId:guid}")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-public sealed class InsightsController(InsightsService insights) : ControllerBase
+public sealed class InsightsController(InsightsService insights, AnaliseDocumentos.Application.Export.ExportService export) : ControllerBase
 {
     /// <summary>Relatório de cobertura: situação de cada página (texto, OCR, análise visual) e o motivo de qualquer limitação.</summary>
     [HttpGet("coverage")]
@@ -55,7 +55,8 @@ public sealed class InsightsController(InsightsService insights) : ControllerBas
         Ok(await insights.ListAnalysesAsync(documentId, ct));
 
     /// <summary>
-    /// Pede uma análise: Quick (resumo rápido), Detailed, Executive, Technical, Critical ou Custom (com instruction).
+    /// Pede uma análise: Quick (resumo rápido), Detailed, Executive, Technical, Critical, Custom (com instruction) ou Study
+    /// (material de estudo: explicações, exemplos, glossário e revisão; instruction opcional = assunto).
     /// Roda em segundo plano; o andamento chega pelo SignalR (analysisProgress).
     /// </summary>
     [HttpPost("analyses")]
@@ -73,6 +74,20 @@ public sealed class InsightsController(InsightsService insights) : ControllerBas
     [ProducesResponseType<AnalysisResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<AnalysisResponse>> GetAnalysis(Guid documentId, Guid analysisId, CancellationToken ct) =>
         Ok(await insights.GetAnalysisAsync(documentId, analysisId, ct));
+
+    /// <summary>Baixa a análise em Markdown (format=md) ou PDF (format=pdf), com documento, modelo e versão do prompt.</summary>
+    [HttpGet("analyses/{analysisId:guid}/export")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "text/markdown", "application/pdf")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ExportAnalysis(
+        Guid documentId,
+        Guid analysisId,
+        [FromQuery] AnaliseDocumentos.Application.Export.ExportFormat format = AnaliseDocumentos.Application.Export.ExportFormat.Md,
+        CancellationToken ct = default)
+    {
+        var file = await export.ExportAnalysisAsync(documentId, analysisId, format, ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 
     /// <summary>Apaga uma análise do histórico.</summary>
     [HttpDelete("analyses/{analysisId:guid}")]

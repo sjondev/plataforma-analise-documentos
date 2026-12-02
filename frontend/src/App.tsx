@@ -12,6 +12,8 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { HomePage } from './pages/HomePage';
 import { AccountPage } from './pages/AccountPage';
+import { StudyPage } from './pages/StudyPage';
+import { ComparePage } from './pages/ComparePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OfflineBanner } from './components/OfflineBanner';
 
@@ -53,6 +55,8 @@ export function App() {
           <Route element={<AppLayout />}>
             <Route index element={<HomePage />} />
             <Route path="biblioteca" element={<LibraryPage />} />
+            <Route path="estudar" element={<StudyPage />} />
+            <Route path="comparar" element={<ComparePage />} />
             <Route path="conta" element={<AccountPage />} />
           </Route>
           {/* O leitor ocupa a tela toda, sem a navegação do app. */}

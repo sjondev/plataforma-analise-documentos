@@ -72,9 +72,28 @@ Os serviços de dados e o worker de PDF ficam numa rede interna sem acesso à in
 
 Para apagar todos os dados locais: `docker compose down -v`.
 
+### Monitoramento (opcional)
+
+```bash
+echo "OTLP_ENDPOINT=http://observabilidade:4317" >> .env
+docker compose --profile observabilidade up -d
+```
+
+Abra o Grafana em http://127.0.0.1:3001 → Dashboards → Plataforma. Lá estão o painel (envios, processamento, fila,
+erros e tempo da API, CPU, memória, IA) e os alertas (Alerting → Alert rules). Traces em Explore → Tempo, logs em
+Explore → Loki. Detalhes e limitações no [ADR-0007](docs/adr/0007-observabilidade.md).
+
 ## Qualidade
 
 Cada push roda o CI (`.github/workflows/ci.yml`): build com avisos como erro, testes do backend com containers reais,
-lint, tipos e testes do frontend, auditoria de dependências, build das imagens Docker e busca de segredos.
+lint, tipos e testes do frontend, auditoria de dependências, build das imagens Docker, busca de segredos, e os testes
+de ponta a ponta no Chrome, no Safari e no iPhone com o ambiente completo, seguidos de uma varredura do OWASP ZAP.
+
+| Pasta | O que tem |
+| --- | --- |
+| [`e2e/`](e2e/README.md) | Testes de ponta a ponta (Playwright). |
+| [`carga/`](carga/README.md) | Testes de carga (k6) e os últimos resultados. |
+| [`security/`](security/README.md) | Controles de segurança e resultado da última varredura. |
+| [`eval/`](eval/README.md) | Conjunto de avaliação da IA (precisa de chave). |
 
 Documentação da API: `docs/api/openapi-v1.json` (também em `/swagger` no ambiente de desenvolvimento).

@@ -16,6 +16,9 @@ using AnaliseDocumentos.Infrastructure.Identity;
 using AnaliseDocumentos.Infrastructure.Persistence;
 using System.Globalization;
 using Asp.Versioning;
+using AnaliseDocumentos.Infrastructure.Observability;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -30,7 +33,8 @@ try
         logger.ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
-            .Enrich.WithProperty("Application", "AnaliseDocumentos.Api");
+            .Enrich.WithProperty("Application", "AnaliseDocumentos.Api")
+            .WriteToOtlpIfEnabled(context.Configuration, "analise-documentos-api");
 
         if (context.HostingEnvironment.IsDevelopment())
         {
@@ -79,6 +83,11 @@ try
 
     builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddPlatformObservability(
+        builder.Configuration,
+        "analise-documentos-api",
+        tracing: t => t.AddAspNetCoreInstrumentation(o => o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal)),
+        metrics: m => m.AddAspNetCoreInstrumentation());
     builder.Services.AddAiInfrastructure(builder.Configuration);
     builder.Services.AddPlatformMessaging(
         builder.Configuration,

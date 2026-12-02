@@ -25,7 +25,7 @@ padrão 300/min). Com várias VUs numa conta só, o teste mediria o limitador, n
 | --- | --- | --- |
 | `biblioteca.js` | 30 usuários por 1 min, 4.565 requisições | 0% de erro. p95: painel 34 ms, lista 9 ms, páginas 8 ms, busca 7 ms. |
 | `envio.js` (PDF de 4 páginas com texto) | 5 usuários × 4 envios | 0 falhas. Envio p95 39 ms; pronto em p95 0,6 s. API viva p95 < 1 ms durante o processamento. |
-| `envio.js` (PDF escaneado, com OCR) | 5 usuários × 2 envios | 0 falhas. Pronto em p95 3,4 s. API viva p95 < 1 ms. |
+| `envio.js` (PDF escaneado) | 5 usuários × 2 envios | 0 falhas. Pronto em p95 3,4 s. API viva p95 < 1 ms. **Sem OCR**: a imagem local do worker não tem Tesseract, então a página ficou marcada como sem texto. O tempo com OCR não foi medido. |
 | `chat.js` | não executado | Precisa de chave de IA e gera custo. |
 
 ## Limitações
@@ -33,4 +33,5 @@ padrão 300/min). Com várias VUs numa conta só, o teste mediria o limitador, n
 - Os números são de uma única máquina de desenvolvimento, com todos os serviços juntos. Servem para comparar antes e
   depois de mudanças, não como capacidade de produção. Repita no servidor de produção antes de abrir para clientes.
 - Documentos grandes (mais de 1.000 páginas) são medidos à parte (F5.05).
+- O tempo de OCR sob carga não foi medido (imagem local sem Tesseract); medir com a imagem oficial do worker.
 - O chat não foi testado sob carga (sem chave de IA neste ambiente).

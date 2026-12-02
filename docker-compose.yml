@@ -29,6 +29,8 @@ x-dotnet-env: &dotnet-env
   Ai__Provider: "${AI_PROVIDER:-Anthropic}"
   Ai__MonthlyBudgetUsdPerUser: "${AI_MONTHLY_BUDGET_USD:-5}"
   Ai__AutoAnalyzeVisuals: "${AI_AUTO_ANALYZE_VISUALS:-true}"
+  # OpenTelemetry (traces, métricas e logs). Vazio = desligado. Com o perfil "observabilidade": http://observabilidade:4317
+  Observability__OtlpEndpoint: "${OTLP_ENDPOINT:-}"
 
 # Chaves de IA: só a API (chat) e o worker de IA recebem. O worker de PDF não tem chave nem internet.
 x-ai-keys: &ai-keys
@@ -230,6 +232,21 @@ services:
         limits: { cpus: "1", memory: 1g }
     restart: unless-stopped
 
+  # Observabilidade (opcional): docker compose --profile observabilidade up -d e OTLP_ENDPOINT=http://observabilidade:4317 no .env.
+  # Grafana com Prometheus (métricas), Tempo (traces) e Loki (logs) num container só, para desenvolvimento e servidor pequeno.
+  observabilidade:
+    image: grafana/otel-lgtm:0.41.2
+    profiles: [observabilidade]
+    volumes:
+      - ./docker/observabilidade/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./docker/observabilidade/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/plataforma.yaml:ro
+      - ./docker/observabilidade/painel-plataforma.json:/otel-lgtm/plataforma/dashboards/painel-plataforma.json:ro
+      - ./docker/observabilidade/alertas.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/plataforma.yaml:ro
+      - observabilidade-data:/data
+    networks: [dados, publica]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+
 networks:
   dados:
     internal: true
@@ -242,3 +259,4 @@ volumes:
   storage-data:
   clamav-data:
   qdrant-data:
+  observabilidade-data:

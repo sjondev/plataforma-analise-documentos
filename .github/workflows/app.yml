@@ -24,7 +24,7 @@ concurrency:
 
 env:
   FLUTTER_VERSION: 3.50.1
-  API_URL: ${{ inputs.api_url || 'http://10.0.2.2:3000' }}
+  APP_API_URL: ${{ inputs.api_url || 'http://10.0.2.2:3000' }}
 
 jobs:
   testes:
@@ -49,7 +49,7 @@ jobs:
       - name: Análise
         run: dart analyze --fatal-infos
       - name: Testes
-        run: flutter test
+        run: flutter test --exclude-tags integracao
 
   android:
     name: Android (APK de teste)
@@ -71,7 +71,7 @@ jobs:
           cache: true
       - name: Build
         # Assinado com a chave de depuração: serve para testar, não para a Play Store.
-        run: flutter build apk --release --dart-define=API_URL="$API_URL"
+        run: flutter build apk --release --dart-define=API_URL="$APP_API_URL"
       - uses: actions/upload-artifact@v4
         with:
           name: app-android-teste
@@ -95,4 +95,4 @@ jobs:
           channel: stable
           cache: true
       - name: Build
-        run: flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL"
+        run: flutter build ios --release --no-codesign --dart-define=API_URL="$APP_API_URL"

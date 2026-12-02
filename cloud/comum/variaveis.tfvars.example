@@ -1,0 +1,15 @@
+# Copie para cloud/comum/variaveis.tfvars (não vai para o repositório). Os mesmos valores servem para Azure e AWS.
+nome           = "plataforma"
+ambiente       = "producao"
+tamanho        = "medio"            # pequeno (2 vCPU, 8 GB), medio (4 vCPU, 16 GB) ou grande (8 vCPU, 32 GB)
+disco_dados_gb = 256
+ssh_public_key = "ssh-ed25519 AAAA... deploy"
+admin_cidr     = "203.0.113.10/32"  # seu IP: só ele entra por SSH
+repositorio    = "https://github.com/sjondev/plataforma-analise-documentos.git"
+
+# Só Azure
+azure_subscription_id = "00000000-0000-0000-0000-000000000000"
+azure_regiao          = "brazilsouth"
+
+# Só AWS
+aws_regiao = "sa-east-1"

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AnaliseDocumentos.Application.Common.Observability;
 using AnaliseDocumentos.Application.Analysis;
 using AnaliseDocumentos.Application.Common.Persistence;
 using AnaliseDocumentos.Application.Common.Storage;
@@ -45,6 +46,9 @@ public sealed partial class ProcessDocumentConsumer(
             return;
         }
 
+        using var activity = Telemetry.Source.StartActivity("Processar documento");
+        activity?.SetTag("documento.id", document.Id);
+        var started = Stopwatch.GetTimestamp();
         var tempPath = Path.Combine(Path.GetTempPath(), $"doc-{document.Id:N}-{Guid.NewGuid():N}.pdf");
         try
         {
@@ -65,6 +69,9 @@ public sealed partial class ProcessDocumentConsumer(
             document.StartIndexing(clock.GetUtcNow());
             await SaveAndReportAsync(context, document, force: true, ct);
 
+            RecordProcessed(document, "pronto", started);
+            activity?.SetTag("documento.paginas", document.PageCount);
+
             // Só depois de salvar: o worker de índice precisa ver o documento já pronto (o worker não usa outbox).
             await context.Publish(new IndexDocument(document.Id, document.OwnerId), ct);
             LogProcessed(logger, document.Id, document.PageCount ?? 0, document.ProcessingAttempts);
@@ -72,10 +79,14 @@ public sealed partial class ProcessDocumentConsumer(
         catch (PermanentProcessingException e)
         {
             await FailAsync(context, document, e.Message);
+            RecordProcessed(document, "falha", started);
+            activity?.SetStatus(ActivityStatusCode.Error, e.Message);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !context.CancellationToken.IsCancellationRequested)
         {
             await FailAsync(context, document, "O processamento demorou mais que o permitido. O arquivo pode ser grande ou complexo demais.");
+            RecordProcessed(document, "falha", started);
+            activity?.SetStatus(ActivityStatusCode.Error, "timeout");
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -246,6 +257,24 @@ public sealed partial class ProcessDocumentConsumer(
             await context.Publish(document.ToProgressMessage(), ct);
         }
     }
+
+    private static void RecordProcessed(Document document, string result, long started)
+    {
+        var resultTag = new KeyValuePair<string, object?>("resultado", result);
+        Telemetry.DocumentsProcessed.Add(1, resultTag);
+        Telemetry.ProcessingDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, resultTag);
+        foreach (var group in document.Pages.GroupBy(PageOrigin))
+        {
+            Telemetry.PagesProcessed.Add(group.Count(), new KeyValuePair<string, object?>("origem", group.Key));
+        }
+    }
+
+    private static string PageOrigin(DocumentPage page) => page.TextSource switch
+    {
+        TextSource.TextLayer => "texto",
+        TextSource.None => "sem_texto",
+        _ => "ocr",
+    };
 
     private async Task FailAsync(ConsumeContext context, Document document, string reason)
     {

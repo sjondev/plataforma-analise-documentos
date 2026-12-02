@@ -51,8 +51,9 @@ ANTHROPIC_API_KEY=sk-ant-...     # chave da API (console.anthropic.com), cobrada
 Cada usuário tem uma cota mensal (padrão US$ 5, `AI_MONTHLY_BUDGET_USD` no `.env`); o gasto aparece no chat.
 A qualidade da IA real é medida pelo [conjunto de avaliação](eval/README.md).
 
-A busca semântica usa um modelo de embeddings local (container `embeddings`). A imagem tem cerca de 20 GB
-descompactada (inclui PyTorch) e usa ~800 MB de RAM; a primeira subida demora para baixar.
+A busca semântica usa um modelo de embeddings local (container `embeddings`), numa imagem própria em ONNX só com
+CPU (`docker/embeddings`, ~1,5 GB, ~800 MB de RAM). A primeira subida constrói a imagem e baixa o modelo (precisa
+de internet); depois roda sem internet. Ver [a avaliação](docs/avaliacoes/embeddings-imagem-menor.md).
 
 ## Subir o ambiente completo com Docker
 

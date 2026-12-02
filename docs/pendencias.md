@@ -52,8 +52,9 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 
 - [ ] Índice de busca de PDF grande é lento com embeddings locais na CPU (1.500 páginas: ~10 min). Medir OCR de
       PDF grande escaneado com a imagem oficial do worker.
-- [ ] Imagem de embeddings local é grande (~20 GB descompactada, ~800 MB de RAM). Avaliar imagem menor ou
-      embeddings por API em produção (ADR-0005).
+- [x] Imagem de embeddings local menor: 1,5 GB em vez de 21 GB, mesmos vetores e mais rápida
+      ([avaliação](avaliacoes/embeddings-imagem-menor.md)). Testes de integração e CI ainda usam a imagem antiga.
+      Embeddings por API (pago) não avaliados.
 - [ ] Resolver o conflito entre o PR do áudio para baixar (#18) e o da fase 4 (#19) em `ReaderPage` e `docs/api/rotas.md`
       quando um dos dois for aceito.
 

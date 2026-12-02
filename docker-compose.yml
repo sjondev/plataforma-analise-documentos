@@ -22,6 +22,11 @@ x-dotnet-env: &dotnet-env
   Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:3000}"
   # Tentativas de login/cadastro por minuto por IP. Só aumente em ambiente de teste (e2e).
   Security__AuthAttemptsPerMinute: "${AUTH_ATTEMPTS_PER_MINUTE:-10}"
+  # O nginx do app web (e o Caddy em produção) ficam em redes privadas do Docker: a API confia no X-Forwarded-For
+  # deles para saber o IP real. A porta da API só escuta em 127.0.0.1, então ninguém de fora fala direto com ela.
+  Security__TrustedProxies__0: "172.16.0.0/12"
+  Security__TrustedProxies__1: "10.0.0.0/8"
+  Security__TrustedProxies__2: "192.168.0.0/16"
   Qdrant__Host: "qdrant"
   Qdrant__Port: "6334"
   Embeddings__Provider: "${EMBEDDINGS_PROVIDER:-Local}"

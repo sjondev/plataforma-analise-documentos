@@ -13,6 +13,7 @@ Rotas:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -29,11 +30,28 @@ VOICES_DIR = Path(os.environ.get("VOICES_DIR", "/voices"))
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_TEXT_CHARS = int(os.environ.get("MAX_TEXT_CHARS", "6000"))
 MAX_CONCURRENCY = int(os.environ.get("MAX_CONCURRENCY", "2"))
-MP3_KBPS = int(os.environ.get("MP3_KBPS", "48"))
-# Pausa entre frases (segundos): deixa a leitura mais natural do que as frases coladas.
-SENTENCE_SILENCE = float(os.environ.get("SENTENCE_SILENCE", "0.25"))
+MP3_KBPS = int(os.environ.get("MP3_KBPS", "64"))
+
+# --- Naturalidade -----------------------------------------------------------------------------------------------
+# Pausas (segundos) depois de cada frase, conforme a pontuação final. Leitores humanos param mais depois de
+# perguntas e exclamações, e menos depois de dois-pontos ou de uma frase cortada no meio.
+PAUSE_PERIOD = float(os.environ.get("PAUSE_PERIOD", "0.42"))
+PAUSE_QUESTION = float(os.environ.get("PAUSE_QUESTION", "0.55"))
+PAUSE_COLON = float(os.environ.get("PAUSE_COLON", "0.34"))
+PAUSE_OTHER = float(os.environ.get("PAUSE_OTHER", "0.28"))
 # Pausa entre parágrafos (o texto separa parágrafos com uma linha em branco, "\n\n") e depois de títulos.
-PARAGRAPH_SILENCE = float(os.environ.get("PARAGRAPH_SILENCE", "0.7"))
+PARAGRAPH_SILENCE = float(os.environ.get("PARAGRAPH_SILENCE", "0.85"))
+# Variação das pausas (+/- fração). Pausas todas iguais soam como máquina; a variação é sempre a mesma para o
+# mesmo texto, então o áudio gerado de novo sai idêntico.
+PAUSE_JITTER = float(os.environ.get("PAUSE_JITTER", "0.12"))
+# Ritmo: valores > 1 deixam a voz um pouco mais calma (vozes sintéticas soam melhor um pouco mais lentas).
+BASE_LENGTH_SCALE = float(os.environ.get("BASE_LENGTH_SCALE", "1.06"))
+# Variação de entonação e de duração dos sons (vazio = valor da própria voz).
+NOISE_SCALE = os.environ.get("NOISE_SCALE", "")
+NOISE_W = os.environ.get("NOISE_W", "")
+# Volume: todas as frases (e todas as partes do documento) saem no mesmo nível, em dBFS RMS da fala.
+TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
+CEILING = 10 ** (-1.0 / 20)  # pico máximo de -1 dBFS, sem estalos de saturação no MP3
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("tts")
@@ -74,33 +92,119 @@ def voice_info(key: str, voice: PiperVoice) -> dict:
     }
 
 
+def _trim(audio: np.ndarray, rate: int) -> np.ndarray:
+    """Corta o silêncio que a voz deixa no começo e no fim da frase (mantém 30 ms), para as pausas ficarem exatas."""
+    frame = max(1, rate // 100)  # 10 ms
+    n = len(audio) // frame
+    if n == 0:
+        return audio
+    energy = np.sqrt(np.mean(audio[: n * frame].reshape(n, frame) ** 2, axis=1))
+    active = np.flatnonzero(energy > max(energy.max() * 0.02, 1e-4))
+    if active.size == 0:
+        return audio[:0]
+    margin = 3
+    start = max(0, active[0] - margin) * frame
+    end = min(n, active[-1] + 1 + margin) * frame
+    return audio[start:end]
+
+
+def _fade(audio: np.ndarray, rate: int) -> np.ndarray:
+    """Rampa de 8 ms nas pontas: evita o clique entre a fala e o silêncio."""
+    size = min(len(audio) // 2, int(rate * 0.008))
+    if size > 0:
+        ramp = np.linspace(0.0, 1.0, size, dtype=np.float32)
+        audio[:size] *= ramp
+        audio[-size:] *= ramp[::-1]
+    return audio
+
+
+def _pause_after(phonemes: list[str]) -> float:
+    last = next((p for p in reversed(phonemes) if p.strip()), "")
+    if last in ("?", "!"):
+        return PAUSE_QUESTION
+    if last in (".", "…"):
+        return PAUSE_PERIOD
+    if last in (":", ";"):
+        return PAUSE_COLON
+    return PAUSE_OTHER
+
+
+def _speech_level(audio: np.ndarray, rate: int) -> float:
+    """RMS só dos trechos com fala (ignora os silêncios), para medir o volume percebido."""
+    frame = max(1, rate // 50)  # 20 ms
+    n = len(audio) // frame
+    if n == 0:
+        return 0.0
+    energy = np.sqrt(np.mean(audio[: n * frame].reshape(n, frame) ** 2, axis=1))
+    voiced = energy[energy > max(energy.max() * 0.1, 1e-4)]
+    return float(np.sqrt(np.mean(voiced**2))) if voiced.size else 0.0
+
+
+def _limit(audio: np.ndarray) -> np.ndarray:
+    """Limitador suave: o que passa de 80% do teto é comprimido até o teto, sem cortar a onda."""
+    knee = CEILING * 0.8
+    over = np.abs(audio) > knee
+    if over.any():
+        excess = (np.abs(audio[over]) - knee) / (CEILING - knee)
+        audio[over] = np.sign(audio[over]) * (knee + (CEILING - knee) * np.tanh(excess))
+    return audio
+
+
+def render(text: str, voice: PiperVoice, speed: float) -> np.ndarray:
+    """Texto -> áudio float32 (mono), já com pausas e volume tratados."""
+    rate = voice.config.sample_rate
+    config = SynthesisConfig(
+        # length_scale > 1 deixa a fala mais lenta; a velocidade pedida é o inverso.
+        length_scale=BASE_LENGTH_SCALE / speed,
+        noise_scale=float(NOISE_SCALE) if NOISE_SCALE else None,
+        noise_w_scale=float(NOISE_W) if NOISE_W else None,
+        # Sem normalizar frase a frase: isso fazia cada frase sair num volume diferente.
+        normalize_audio=False,
+    )
+    rng = np.random.default_rng(int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "little"))
+
+    def silence(seconds: float) -> np.ndarray:
+        jitter = 1.0 + rng.uniform(-PAUSE_JITTER, PAUSE_JITTER)
+        # Em velocidade maior as pausas encurtam junto, mas menos que a fala (fica mais natural).
+        return np.zeros(int(rate * seconds * jitter / speed**0.5), dtype=np.float32)
+
+    pieces: list[np.ndarray] = []
+    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    for index, paragraph in enumerate(paragraphs):
+        sentences = list(voice.synthesize(paragraph, syn_config=config))
+        for position, chunk in enumerate(sentences):
+            audio = chunk.audio_float_array.astype(np.float32)
+            audio = _fade(_trim(audio - audio.mean(), rate), rate)
+            if audio.size == 0:
+                continue
+            pieces.append(audio)
+            last_of_paragraph = position == len(sentences) - 1
+            if not last_of_paragraph:
+                pieces.append(silence(_pause_after(chunk.phonemes)))
+        if index < len(paragraphs) - 1:
+            pieces.append(silence(PARAGRAPH_SILENCE))
+    # Pausa final curta: as partes de um documento longo são emendadas uma depois da outra.
+    pieces.append(silence(PAUSE_PERIOD))
+
+    audio = np.concatenate(pieces) if pieces else np.zeros(0, dtype=np.float32)
+    level = _speech_level(audio, rate)
+    if level > 0:
+        audio = audio * (10 ** (TARGET_DBFS / 20) / level)
+    return _limit(audio)
+
+
 def synthesize_mp3(text: str, voice: PiperVoice, speed: float) -> tuple[bytes, float]:
     """Gera o MP3 do texto. Devolve os bytes e a duração em segundos."""
     rate = voice.config.sample_rate
+    audio = render(text, voice, speed)
     encoder = lameenc.Encoder()
     encoder.set_bit_rate(MP3_KBPS)
     encoder.set_in_sample_rate(rate)
     encoder.set_channels(1)
-    encoder.set_quality(5)  # 2 = melhor, 7 = mais rápido; 5 é bom para voz
-
-    # length_scale > 1 deixa a fala mais lenta; a velocidade pedida é o inverso.
-    config = SynthesisConfig(length_scale=1.0 / speed)
-    sentence_pause = np.zeros(int(rate * SENTENCE_SILENCE), dtype=np.int16).tobytes()
-    paragraph_pause = np.zeros(int(rate * max(0.0, PARAGRAPH_SILENCE - SENTENCE_SILENCE)), dtype=np.int16).tobytes()
-    out = bytearray()
-    samples = 0
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
-    for index, paragraph in enumerate(paragraphs):
-        for chunk in voice.synthesize(paragraph, syn_config=config):
-            pcm = chunk.audio_int16_bytes
-            out += encoder.encode(pcm)
-            out += encoder.encode(sentence_pause)
-            samples += (len(pcm) + len(sentence_pause)) // 2
-        if index < len(paragraphs) - 1:
-            out += encoder.encode(paragraph_pause)
-            samples += len(paragraph_pause) // 2
-    out += encoder.flush()
-    return bytes(out), samples / rate
+    encoder.set_quality(2)  # 2 = melhor qualidade do LAME; a voz é leve, o custo extra é pequeno
+    pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16).tobytes()
+    out = encoder.encode(pcm) + encoder.flush()
+    return bytes(out), len(audio) / rate
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -26,7 +26,7 @@ projeto, sem misturar os dois códigos.
   o código da plataforma não o incorpora.
 - Desempenho medido: ~9 s de fala em ~0,5 s de CPU (≈ 15× mais rápido que o tempo real). Um livro de 300 páginas
   (~10 h de fala) leva por volta de 40 minutos num núcleo.
-- MP3 mono 48 kbps: ~22 MB por hora de fala.
+- MP3 mono 64 kbps: ~29 MB por hora de fala.
 
 ### Fluxo
 
@@ -64,7 +64,12 @@ milhares, porcentagem, ordinais (1º, 2ª), incisos em romano e siglas (CPF, INS
 | Intervalos "10-20" | "10 a 20" (não mexe em CEP, telefone, códigos) |
 | Links | "endereço gov.br" em vez de letra por letra |
 | Travessão | Pausa curta (vírgula) |
-| Fim de frase e de parágrafo | Pausa de 0,25 s entre frases e 0,7 s entre parágrafos (no serviço de voz) |
+| Pausas todas iguais (soa como máquina) | Pausa conforme a pontuação: ~0,3 s (vírgula, frase cortada), ~0,35 s (dois-pontos), ~0,4 s (ponto), ~0,55 s (pergunta, exclamação) e ~0,85 s entre parágrafos, com uma pequena variação (sempre a mesma para o mesmo texto) |
+| Fala apressada | Ritmo 6% mais calmo que o padrão da voz (`BASE_LENGTH_SCALE`); em velocidade maior as pausas encurtam menos que a fala |
+| Volume que muda de frase para frase e de uma parte do documento para outra | A voz não normaliza frase a frase; o texto todo é levado ao mesmo nível de fala (-19 dBFS), com limitador suave (pico -1 dBFS) |
+| Silêncios desiguais e estalos entre frases | Silêncio das pontas de cada frase cortado e rampa de 8 ms, então só fica a pausa escolhida |
+
+Os valores das pausas, do ritmo e do volume são variáveis de ambiente do container `tts` (`docker/tts/server.py`).
 
 O "Ouvir" ao vivo (voz do aparelho) não passa por essa preparação: as vozes do iPhone e do Android já tratam
 a maior parte desses casos. Se precisar, a mesma lógica pode ser levada para o frontend.

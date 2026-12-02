@@ -223,7 +223,7 @@ services:
     networks: [dados]
     read_only: true
     tmpfs:
-      # Além das páginas, guarda o MP3 enquanto o áudio é gerado (~22 MB por hora de fala; limite de ~17 h por áudio).
+      # Além das páginas, guarda o MP3 enquanto o áudio é gerado (~29 MB por hora de fala; limite de ~17 h por áudio).
       - /tmp:size=1g
     depends_on:
       api: { condition: service_healthy }

@@ -167,7 +167,7 @@ public sealed class PromptTests
         var system = PromptLibrary.AnalysisSystem(mode);
         system.Should().Contain(marker).And.Contain("REGRAS DE SEGURANÇA");
         system.Should().NotContain("## mode:");
-        PromptLibrary.Analysis.Id.Should().Be("analysis@2");
+        PromptLibrary.Analysis.Id.Should().Be("analysis@3");
     }
 
     [Fact]

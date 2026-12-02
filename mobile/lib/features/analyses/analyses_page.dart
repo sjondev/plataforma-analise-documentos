@@ -245,6 +245,8 @@ class AnalysisPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final analysis = ref.watch(analysesProvider(documentId)).value?.value.where((a) => a.id == analysisId).firstOrNull;
+    final result = analysis?.result ?? '';
+    final answerKey = analysis?.mode.toJson() == 'Study' ? splitAnswerKey(result) : (body: result, answerKey: null);
     return Scaffold(
       appBar: AppBar(title: Text(analysis == null ? 'Análise' : modeLabel(analysis.mode))),
       body: analysis == null
@@ -252,13 +254,8 @@ class AnalysisPage extends ConsumerWidget {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                GptMarkdown(
-                  linkPages(analysis.result ?? ''),
-                  onLinkTap: (url, _) {
-                    final page = int.tryParse(url.replaceFirst('pagina:', ''));
-                    if (page != null) context.push('/documentos/$documentId/ler?pagina=$page');
-                  },
-                ),
+                _Markdown(text: answerKey.body, documentId: documentId),
+                if (answerKey.answerKey != null) _AnswerKey(text: answerKey.answerKey!, documentId: documentId),
                 const SizedBox(height: 16),
                 Text(
                   'Gerada ${formatWhen(analysis.createdAt)} · ${analysis.model ?? ''} · prompt ${analysis.promptVersion ?? ''}',
@@ -268,6 +265,62 @@ class AnalysisPage extends ConsumerWidget {
             ),
     );
   }
+}
+
+class _Markdown extends StatelessWidget {
+  const _Markdown({required this.text, required this.documentId});
+
+  final String text;
+  final String documentId;
+
+  @override
+  Widget build(BuildContext context) => GptMarkdown(
+    linkPages(text),
+    onLinkTap: (url, _) {
+      final page = int.tryParse(url.replaceFirst('pagina:', ''));
+      if (page != null) context.push('/documentos/$documentId/ler?pagina=$page');
+    },
+  );
+}
+
+/// Gabarito do material de estudo, escondido até a pessoa pedir (para tentar responder antes).
+class _AnswerKey extends StatefulWidget {
+  const _AnswerKey({required this.text, required this.documentId});
+
+  final String text;
+  final String documentId;
+
+  @override
+  State<_AnswerKey> createState() => _AnswerKeyState();
+}
+
+class _AnswerKeyState extends State<_AnswerKey> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 12),
+      OutlinedButton(onPressed: () => setState(() => _open = !_open), child: Text(_open ? 'Esconder gabarito' : 'Mostrar gabarito')),
+      if (_open) ...[
+        const SizedBox(height: 12),
+        Text('Gabarito', style: Theme.of(context).textTheme.titleLarge),
+        _Markdown(text: widget.text, documentId: widget.documentId),
+      ],
+    ],
+  );
+}
+
+/// O material de estudo (analysis@3) termina com "## Gabarito". Material antigo não tem: devolve o texto inteiro.
+({String body, String? answerKey}) splitAnswerKey(String text) {
+  final match = RegExp(r'^##\s+Gabarito\s*$', multiLine: true, caseSensitive: false).firstMatch(text);
+  if (match == null) return (body: text, answerKey: null);
+  final after = text.substring(match.end);
+  final next = RegExp(r'^##\s+\S', multiLine: true).firstMatch(after);
+  final key = (next == null ? after : after.substring(0, next.start)).trim();
+  final body = (text.substring(0, match.start) + (next == null ? '' : after.substring(next.start))).trim();
+  return (body: body, answerKey: key.isEmpty ? null : key);
 }
 
 /// "[p. 12]" e "[p. 12–14]" viram links internos "pagina:12".

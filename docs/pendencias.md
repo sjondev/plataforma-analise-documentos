@@ -17,8 +17,8 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 
 - [ ] **Busca no conteúdo** é literal (contém o texto), sem ranking por relevância nem sinônimos.
       Opções: full-text search do SQL Server ou reaproveitar a busca híbrida do chat (ADR-0005).
-- [ ] **Perguntas de autoavaliação do modo estudo** não têm resposta nem correção. A correção existe só nos
-      questionários. Opção: gerar gabarito comentado ou transformar em questionário com um clique.
+- [x] **Perguntas de autoavaliação do modo estudo**: o material agora termina com um gabarito comentado (resposta,
+      porquê e página), escondido na web e no app até a pessoa pedir. Prompt `analysis@3`; falta validar com IA real.
 - [x] **Histórico de estudos**: cada revisão de flashcard agora fica registrada (`FlashcardReviews`). O histórico
       mostra quantas a pessoa lembrou por dia, e há estatística de acerto em `GET /flashcards/stats` (tela Estudar).
       Revisões anteriores à fase 7 não têm nota guardada e ficam fora.

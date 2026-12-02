@@ -37,7 +37,8 @@ e cada limitação fica documentada.
 
 - Geração de flashcards, questionários, modo estudo e comparação só foram validados com a IA simulada dos testes;
   falta validar com uma chave real (Anthropic ou OpenAI).
-- As perguntas de autoavaliação do modo estudo não têm resposta nem correção; correção existe só nos questionários.
+- As perguntas de autoavaliação do modo estudo ganharam gabarito comentado na fase 7 (`analysis@3`, seção `## Gabarito`,
+  escondida até a pessoa pedir). Não há correção automática da resposta escrita; correção existe só nos questionários.
 - Busca no conteúdo é literal (contém o texto), sem ranking por relevância nem sinônimos.
 - Histórico: revisões de flashcards e destaques aparecem agrupados por dia e documento, e só a revisão mais recente
   de cada flashcard conta, porque não guardamos cada revisão individual.

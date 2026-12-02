@@ -21,7 +21,7 @@ public static class PromptLibrary
     public static readonly Prompt Visual = Load("visual", 1);
     public static readonly Prompt Chat = Load("chat", 1);
     public static readonly Prompt SummarizePart = Load("summarize-part", 1);
-    public static readonly Prompt Analysis = Load("analysis", 2);
+    public static readonly Prompt Analysis = Load("analysis", 3);
     public static readonly Prompt Flashcards = Load("flashcards", 1);
     public static readonly Prompt Quiz = Load("quiz", 1);
     public static readonly Prompt Compare = Load("compare", 1);

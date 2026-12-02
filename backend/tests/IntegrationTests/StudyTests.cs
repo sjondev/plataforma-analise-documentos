@@ -37,16 +37,18 @@ public sealed class StudyTests(PlatformFactory factory)
         var analysis = await WaitAsync(client, $"/api/v1/documents/{id}/analyses/{analysisId}", a => a.GetProperty("status").GetString() is "Done" or "Failed");
         analysis.GetProperty("status").GetString().Should().Be("Done", analysis.ToString());
         analysis.GetProperty("instruction").GetString().Should().Be("receita");
-        analysis.GetProperty("promptVersion").GetString().Should().Be("analysis@2");
+        analysis.GetProperty("promptVersion").GetString().Should().Be("analysis@3");
         analysis.GetProperty("result").GetString().Should().Contain("Glossário");
         factory.Ai.Requests.Should().Contain(r => r.System.Contains("MATERIAL DE ESTUDO", StringComparison.Ordinal) && r.User.Contains("<assunto>\nreceita", StringComparison.Ordinal));
+        factory.Ai.Requests.Should().Contain(r => r.System.Contains("\"## Gabarito\"", StringComparison.Ordinal), "o modo estudo pede o gabarito das perguntas de autoavaliação");
+        analysis.GetProperty("result").GetString().Should().Contain("## Gabarito");
 
         var md = await client.Http.GetAsync($"/api/v1/documents/{id}/analyses/{analysisId}/export?format=Md");
         md.StatusCode.Should().Be(HttpStatusCode.OK);
         md.Content.Headers.ContentType!.MediaType.Should().Be("text/markdown");
         md.Content.Headers.ContentDisposition!.FileNameStar.Should().EndWith(".md");
         var markdown = await md.Content.ReadAsStringAsync();
-        markdown.Should().Contain("# Material de estudo: relatorio").And.Contain("- Assunto: receita").And.Contain("analysis@2").And.Contain("## Glossário");
+        markdown.Should().Contain("# Material de estudo: relatorio").And.Contain("- Assunto: receita").And.Contain("analysis@3").And.Contain("## Glossário");
 
         var pdf = await client.Http.GetAsync($"/api/v1/documents/{id}/analyses/{analysisId}/export?format=Pdf");
         pdf.StatusCode.Should().Be(HttpStatusCode.OK);

@@ -138,7 +138,7 @@ public sealed class IntelligenceTests(PlatformFactory factory)
         var first = await RunAnalysisAsync(client, id, new { mode = "Quick" });
         first.GetProperty("status").GetString().Should().Be("Done", first.ToString());
         first.GetProperty("result").GetString().Should().Contain("[p. 1]");
-        first.GetProperty("promptVersion").GetString().Should().Contain("analysis@2");
+        first.GetProperty("promptVersion").GetString().Should().Contain("analysis@3");
         first.GetProperty("fromCache").GetBoolean().Should().BeFalse();
 
         var again = await RunAnalysisAsync(client, id, new { mode = "Quick" });

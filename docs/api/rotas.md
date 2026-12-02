@@ -152,8 +152,10 @@ Links diretos: `/documentos/{id}?pagina=N`.
 | `GET /documents/{id}/analyses/{analysisId}/export?format=Md\|Pdf` | Baixa a análise em Markdown ou PDF (com documento, modo, data, modelo e versão do prompt). |
 
 O modo `Study` (modo estudo) gera um material de estudo: visão geral, explicações por assunto, exemplos práticos,
-glossário e revisão por assunto com perguntas de autoavaliação, sempre com `[p. N]`. Aceita `instruction` opcional como assunto
-(ex.: "só o capítulo 3").
+glossário, revisão por assunto com perguntas de autoavaliação numeradas (**P1.**, **P2.**…) e, por último, `## Gabarito`
+com a resposta de cada pergunta, o porquê e a página (prompt `analysis@3`), sempre com `[p. N]`. A web e o app escondem o
+gabarito até a pessoa tocar em "Mostrar gabarito". Materiais gerados antes (`analysis@2`) não têm gabarito. Aceita
+`instruction` opcional como assunto (ex.: "só o capítulo 3").
 
 **Fluxo:** a API valida (dono, documento pronto, IA configurada, cota) e põe na fila. O worker de IA lê o
 documento inteiro: se cabe numa chamada, analisa direto; se não, resume por partes (cada resumo parcial fica salvo

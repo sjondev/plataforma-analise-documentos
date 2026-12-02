@@ -55,7 +55,7 @@ public sealed class FakeAiChatClient : IChatClient
         }
         else if (system.Contains("MATERIAL DE ESTUDO", StringComparison.Ordinal))
         {
-            text = "## Visão geral\nO documento trata de receita [p. 1].\n\n## Glossário\n- **Receita**: valor vendido [p. 1].";
+            text = "## Visão geral\nO documento trata de receita [p. 1].\n\n## Glossário\n- **Receita**: valor vendido [p. 1].\n\n## Revisão por assunto\n- **P1.** O que é receita?\n\n## Gabarito\n- **P1.** É o valor vendido [p. 1].";
         }
         else if (system.Contains("resume uma parte", StringComparison.Ordinal))
         {

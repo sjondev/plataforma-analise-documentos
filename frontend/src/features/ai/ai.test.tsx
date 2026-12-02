@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { parseSse } from './api';
 import { toBlocks } from './markdown';
 import { RichText } from './RichText';
+import { splitAnswerKey } from './answerKey';
+import { StudyMaterial } from './AnalysisView';
 
 describe('parseSse', () => {
   it('separa eventos completos e guarda o que ainda está chegando', () => {
@@ -52,5 +54,26 @@ describe('RichText', () => {
   it('destaca conhecimento externo', () => {
     render(<RichText text={'Conhecimento externo: isso vem de fora do documento.'} />);
     expect(screen.getByText(/Conhecimento externo/).className).toMatch(/external/);
+  });
+});
+
+describe('gabarito do material de estudo', () => {
+  const material = '## Revisão por assunto\n- **P1.** O que é receita?\n\n## Gabarito\n- **P1.** É o valor vendido [p. 1].';
+
+  it('separa o gabarito do resto e mantém material antigo inteiro', () => {
+    expect(splitAnswerKey(material)).toEqual({
+      body: '## Revisão por assunto\n- **P1.** O que é receita?',
+      answerKey: '- **P1.** É o valor vendido [p. 1].',
+    });
+    expect(splitAnswerKey('## Glossário\n- x')).toEqual({ body: '## Glossário\n- x', answerKey: null });
+    expect(splitAnswerKey('## Gabarito\n- a\n\n## Depois\n- b')).toEqual({ body: '## Depois\n- b', answerKey: '- a' });
+  });
+
+  it('esconde o gabarito até a pessoa pedir', async () => {
+    render(<StudyMaterial text={material} onOpenPage={() => {}} />);
+    expect(screen.queryByText(/É o valor vendido/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar gabarito' }));
+    expect(screen.getByText(/É o valor vendido/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Esconder gabarito' })).toHaveAttribute('aria-expanded', 'true');
   });
 });

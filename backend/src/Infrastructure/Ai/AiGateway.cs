@@ -286,8 +286,10 @@ public sealed class AiChatClientHolder
         if (!o.IsConfigured)
         {
             Status = new AiStatus(false, ProviderName, Model, o.Provider == AiProvider.None
-                ? "A IA está desligada nesta instalação."
-                : "Falta a chave de API do provedor de IA.");
+                ? "A IA está desligada nesta instalação (Ai__Provider=None)."
+                : o.Provider == AiProvider.OpenAI
+                    ? "Falta a chave da OpenAI: defina OPENAI_API_KEY e OPENAI_MODEL no arquivo .env e reinicie a API e o worker de IA."
+                    : "Falta a chave da Anthropic (Claude): defina ANTHROPIC_API_KEY no arquivo .env e reinicie a API e o worker de IA.");
             return;
         }
 

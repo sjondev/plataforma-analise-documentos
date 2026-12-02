@@ -10,6 +10,7 @@
         "tags": [
           "Ai"
         ],
+        "summary": "Se a IA está configurada (e por que não), provedor, modelo e quanto o usuário gastou da cota do mês.",
         "responses": {
           "401": {
             "description": "Unauthorized",

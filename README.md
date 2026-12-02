@@ -13,15 +13,39 @@ Plataforma para ler, ouvir, interpretar e estudar documentos PDF em português c
 | `scripts/` | Automação de desenvolvimento |
 | `security/` | Políticas e verificações de segurança |
 
-Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md). Contrato da API: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
+Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md).
+Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Contrato: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
 
 ## O que já funciona
 
 - Conta: cadastro, confirmação de e-mail, login, sessões, recuperação de senha.
 - Biblioteca: enviar PDFs (até 100 MB) com verificação antivírus, aviso de duplicado, pastas, etiquetas, favoritos, busca no título e no texto.
-- Processamento em segundo plano com progresso em tempo real; páginas sem texto (escaneadas) ficam marcadas para o OCR da fase 3.
+- Processamento em segundo plano com progresso em tempo real, estrutura da página e OCR (Tesseract, português) nas páginas escaneadas.
 - Leitor: rolagem contínua, zoom, miniaturas, busca no texto, marcadores, continuar de onde parou.
-- Ouvir: leitura em voz alta em português, frase a frase, com velocidade e voz ajustáveis.
+- Ouvir: leitura em voz alta em português, frase a frase, com velocidade e voz ajustáveis (inclui o texto do OCR).
+- Assistente no leitor (precisa de chave de IA):
+  - chat com referências clicáveis que abrem a página;
+  - análises rápida, detalhada, executiva, técnica, crítica e personalizada;
+  - interpretação de gráficos e tabelas;
+  - relatório de cobertura de cada página.
+
+## Inteligência artificial
+
+O provedor padrão é o **Claude** (Anthropic, modelo `claude-opus-5-5`); a OpenAI também é suportada. Sem chave, tudo
+o que não depende de IA funciona (OCR, busca por palavras, leitor), e as telas explicam o que falta.
+
+```bash
+# no .env
+ANTHROPIC_API_KEY=sk-ant-...     # chave da API (console.anthropic.com), cobrada à parte do plano do Claude
+# ANTHROPIC_MODEL=claude-sonnet-5-5   # opcional: modelo mais barato
+# AI_MONTHLY_BUDGET_USD=5 (cota por usuário); AI_PROVIDER=OpenAI com OPENAI_API_KEY / OPENAI_MODEL para usar a OpenAI
+```
+
+Cada usuário tem uma cota mensal (padrão US$ 5, `AI_MONTHLY_BUDGET_USD` no `.env`); o gasto aparece no chat.
+A qualidade da IA real é medida pelo [conjunto de avaliação](eval/README.md).
+
+A busca semântica usa um modelo de embeddings local (container `embeddings`). A imagem tem cerca de 20 GB
+descompactada (inclui PyTorch) e usa ~800 MB de RAM; a primeira subida demora para baixar.
 
 ## Subir o ambiente completo com Docker
 
@@ -37,9 +61,9 @@ docker compose up --build
 | App web | http://127.0.0.1:3000 |
 | API | http://127.0.0.1:8080 (Swagger em `/swagger`, saúde em `/health/ready`) |
 | E-mails enviados (Mailpit) | http://127.0.0.1:8025 |
-| SQL Server, Redis, RabbitMQ, storage, antivírus | só na rede interna `dados`, sem porta publicada |
+| SQL Server, Redis, RabbitMQ, storage, antivírus, Qdrant, embeddings | só na rede interna `dados`, sem porta publicada |
 
-Os serviços de dados e o worker ficam numa rede interna sem acesso à internet (o worker ainda roda com sistema de arquivos somente leitura). O ClamAV também acessa a internet, só para atualizar as assinaturas; na primeira subida ele leva 1 a 3 minutos para ficar pronto. A API aplica as migrations ao subir no ambiente de desenvolvimento.
+Os serviços de dados e o worker de PDF ficam numa rede interna sem acesso à internet (o worker ainda roda com sistema de arquivos somente leitura). O `worker-ai` é o único worker com internet e com as chaves de IA, e só lê as imagens das páginas, nunca o PDF. O ClamAV também acessa a internet, só para atualizar as assinaturas; na primeira subida ele leva 1 a 3 minutos para ficar pronto. A API aplica as migrations ao subir no ambiente de desenvolvimento.
 
 Para apagar todos os dados locais: `docker compose down -v`.
 

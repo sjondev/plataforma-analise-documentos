@@ -245,7 +245,9 @@ public sealed class Document : Entity, IOwnedResource
         else if (relevant.All(p => p.VisualStatus == PageVisualStatus.Unavailable))
         {
             VisualStatus = VisualAnalysisStatus.Unavailable;
-            VisualStatusReason = relevant[0].VisualLimitation;
+            VisualStatusReason = relevant.Count == 1
+                ? relevant[0].VisualLimitation
+                : Truncate($"Nenhuma das {relevant.Count} páginas com gráficos, tabelas ou imagens foi interpretada. Motivo: {relevant[0].VisualLimitation}");
         }
         else
         {
@@ -277,4 +279,7 @@ public sealed class Document : Entity, IOwnedResource
     }
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
+
+    private static string Truncate(string text) =>
+        text.Length <= DocumentPage.MaxLimitationLength ? text : text[..(DocumentPage.MaxLimitationLength - 1)] + "…";
 }

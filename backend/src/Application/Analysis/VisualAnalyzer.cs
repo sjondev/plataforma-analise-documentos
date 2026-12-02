@@ -46,7 +46,7 @@ public sealed class VisualAnalyzer(IAppDbContext db, IAiGateway ai, IObjectStora
         {
             foreach (var page in pending)
             {
-                page.VisualUnavailable("Gráficos, tabelas e imagens desta página não foram interpretados porque a IA não está configurada.");
+                page.VisualUnavailable("Gráficos, tabelas e imagens não foram interpretados porque a IA não está configurada.");
             }
 
             pending.Clear();

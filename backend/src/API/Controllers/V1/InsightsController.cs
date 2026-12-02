@@ -91,6 +91,7 @@ public sealed class InsightsController(InsightsService insights) : ControllerBas
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 public sealed class AiController(InsightsService insights) : ControllerBase
 {
+    /// <summary>Se a IA está configurada (e por que não), provedor, modelo e quanto o usuário gastou da cota do mês.</summary>
     [HttpGet("status")]
     [ProducesResponseType<AiStatusResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<AiStatusResponse>> Status(CancellationToken ct) => Ok(await insights.GetAiStatusAsync(ct));

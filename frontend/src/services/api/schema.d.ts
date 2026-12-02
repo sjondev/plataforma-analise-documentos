@@ -11,6 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Se a IA está configurada (e por que não), provedor, modelo e quanto o usuário gastou da cota do mês. */
         get: {
             parameters: {
                 query?: never;

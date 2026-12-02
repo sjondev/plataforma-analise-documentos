@@ -490,3 +490,6 @@ $RECYCLE.BIN/
 # Frontend
 node_modules/
 dist/
+
+# Resultados do conjunto de avaliação (podem conter respostas da IA)
+eval/resultados/

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { Alert } from '../components/Alert';
@@ -8,6 +8,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Icon, type IconName } from '../components/Icon';
 import { ProgressBar } from '../components/ProgressBar';
 import { Spinner } from '../components/Spinner';
+import { AssistantPanel } from '../features/ai/AssistantPanel';
 import { DocumentActions } from '../features/documents/DocumentActions';
 import { documentFileUrl, getProgress, saveProgress } from '../features/documents/api';
 import { statusInfo } from '../features/documents/format';
@@ -27,6 +28,7 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 export function ReaderPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const doc = useDocument(id);
   const progress = useQuery({ queryKey: documentKeys.progress(id), queryFn: () => getProgress(id), staleTime: Infinity });
 
@@ -39,6 +41,8 @@ export function ReaderPage() {
   const [panel, setPanel] = useState<Panel>(null);
   const [listenOpen, setListenOpen] = useState(false);
   const [focus, setFocus] = useState(false);
+  // Assistente (chat, análises, cobertura): ao lado do PDF no computador, em aba no celular.
+  const [assistant, setAssistant] = useState(params.get('assistente') === '1');
   const [pageInput, setPageInput] = useState('');
   const mobile = useMediaQuery('(max-width: 899px)');
 
@@ -99,8 +103,11 @@ export function ReaderPage() {
     restored.current = true;
     sentenceRef.current = progress.data.listeningSentence ?? null;
     savedPage.current = progress.data.currentPage;
-    const target = Math.min(progress.data.currentPage, pdf.numPages);
+    // Links com ?pagina=N (ex.: referência de outra tela) têm prioridade sobre onde a pessoa parou.
+    const requested = Number(params.get('pagina'));
+    const target = Math.min(requested >= 1 ? requested : progress.data.currentPage, pdf.numPages);
     requestAnimationFrame(() => viewer.current?.goToPage(target));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na primeira abertura
   }, [pdf, progress.data, containerWidth]);
 
   // Ao mudar o zoom, mantém a página atual na tela.
@@ -135,6 +142,23 @@ export function ReaderPage() {
     if (mobile) setPanel(null);
   };
 
+  /** Abre uma página citada pelo assistente. No celular, volta para a aba do PDF. */
+  const openCitedPage = useCallback(
+    (target: number) => {
+      viewer.current?.goToPage(Math.min(Math.max(1, target), pageCount || 1));
+      if (mobile) setAssistant(false);
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.set('pagina', String(target));
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [mobile, pageCount, setParams],
+  );
+
   const togglePanel = (next: Panel) => setPanel((current) => (current === next ? null : next));
 
   const startListening = () => {
@@ -166,6 +190,7 @@ export function ReaderPage() {
           disabled={!ready}
         />
         <ToolButton icon="bookmark" label="Marcadores" pressed={panel === 'bookmarks'} onClick={() => togglePanel('bookmarks')} />
+        {!mobile && <ToolButton icon="sparkle" label="Assistente" pressed={assistant} onClick={() => setAssistant((a) => !a)} />}
         {canFullscreen ? (
           <ToolButton icon="expand" label="Tela cheia" onClick={toggleFullscreen} />
         ) : (
@@ -271,6 +296,17 @@ export function ReaderPage() {
           {!mobile && secondary}
         </div>
 
+        {mobile && !focus && (
+          <div className={styles.viewTabs} role="tablist" aria-label="Visualização">
+            <button type="button" role="tab" aria-selected={!assistant} onClick={() => setAssistant(false)}>
+              PDF
+            </button>
+            <button type="button" role="tab" aria-selected={assistant} onClick={() => setAssistant(true)}>
+              Assistente
+            </button>
+          </div>
+        )}
+
         {doc.data && !ready && info && (
           <div className={styles.banner}>
             {doc.data.status === 'Failed' ? (
@@ -291,9 +327,9 @@ export function ReaderPage() {
         {ready && doc.data!.pagesWithoutText > 0 && listenOpen && (
           <p className={styles.hint}>
             {doc.data!.pagesWithoutText === 1
-              ? '1 página sem texto (imagem) será pulada.'
-              : `${doc.data!.pagesWithoutText} páginas sem texto (imagem) serão puladas.`}{' '}
-            O OCR chega numa próxima versão.
+              ? '1 página sem texto reconhecível será pulada.'
+              : `${doc.data!.pagesWithoutText} páginas sem texto reconhecível serão puladas.`}{' '}
+            Veja o motivo de cada uma em Assistente › Cobertura.
           </p>
         )}
       </header>
@@ -329,9 +365,15 @@ export function ReaderPage() {
             </div>
           )}
         </div>
+
+        {assistant && doc.data && (
+          <aside className={mobile ? styles.assistantMobile : styles.assistant} aria-label="Assistente do documento">
+            <AssistantPanel doc={doc.data} onOpenPage={openCitedPage} />
+          </aside>
+        )}
       </div>
 
-      {mobile && !listenOpen && !focus && (
+      {mobile && !listenOpen && !focus && !assistant && (
         <nav className={styles.bottom} aria-label="Ferramentas do leitor">
           {secondary}
         </nav>

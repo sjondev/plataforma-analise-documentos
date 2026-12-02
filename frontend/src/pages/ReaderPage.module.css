@@ -240,3 +240,46 @@
   border-right: 0;
   padding-right: 0;
 }
+
+/* Assistente: coluna à direita no computador (PDF lado a lado). */
+.assistant {
+  flex: none;
+  width: clamp(340px, 34vw, 480px);
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+
+/* No celular, o assistente é uma aba: cobre o PDF, que continua montado (mantém a posição e o zoom). */
+.assistantMobile {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  min-height: 0;
+}
+
+.viewTabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.viewTabs button {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.viewTabs button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}

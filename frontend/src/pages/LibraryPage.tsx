@@ -16,6 +16,7 @@ import { CategoriesDialog, CategoryDot } from '../features/documents/CategoryDia
 import { ContentSearchResults } from '../features/documents/ContentSearchResults';
 import { useCategories, useDocumentList, useFolders, useTags } from '../features/documents/hooks';
 import { uploads } from '../features/documents/upload';
+import { OfflineDocuments } from '../features/offline/OfflineDocuments';
 import { useDebounced } from '../hooks/useDebounced';
 import { errorMessage } from '../services/api/errors';
 import styles from './LibraryPage.module.css';
@@ -215,12 +216,15 @@ export function LibraryPage() {
       {list.isPending && <ListSkeleton />}
 
       {list.isError && (
-        <Alert tone="danger" title="Não foi possível carregar a biblioteca">
-          {errorMessage(list.error)}{' '}
-          <Button variant="secondary" onClick={() => void list.refetch()}>
-            Tentar de novo
-          </Button>
-        </Alert>
+        <>
+          <Alert tone="danger" title="Não foi possível carregar a biblioteca">
+            {errorMessage(list.error)}{' '}
+            <Button variant="secondary" onClick={() => void list.refetch()}>
+              Tentar de novo
+            </Button>
+          </Alert>
+          <OfflineDocuments compact />
+        </>
       )}
 
       {list.isSuccess &&

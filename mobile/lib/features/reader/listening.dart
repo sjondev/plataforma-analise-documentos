@@ -5,6 +5,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../core/api/generated/api_client.dart';
 import '../../core/cache/cached.dart';
+import '../../core/cache/json_cache.dart';
 import '../../core/providers.dart';
 import '../../core/sync/pending_sync.dart';
 import 'sentences.dart';
@@ -65,16 +66,19 @@ class PageTexts {
     return splitSentences(match?.text ?? '');
   }
 
-  Future<List<PageResponse>> _load(int from) async {
-    final result = await fetchCached(
-      cache: _ref.read(cacheProvider),
-      key: 'pages:$documentId:$from',
-      fetch: () => _ref.read(apiProvider).documents.getApiV1DocumentsByIdPages(id: documentId, from: from, to: from + blockSize - 1),
-      toJson: (v) => v.map((p) => p.toJson()).toList(),
-      fromJson: (j) => (j! as List).map((p) => PageResponse.fromJson(p as Map<String, Object?>)).toList(),
-    );
-    return result.value;
-  }
+  Future<List<PageResponse>> _load(int from) => loadPageBlock(_ref.read(cacheProvider), _ref.read(apiProvider), documentId, from);
+}
+
+/// Um bloco de 50 páginas de texto, da API ou (sem internet) do que ficou guardado no aparelho.
+Future<List<PageResponse>> loadPageBlock(JsonCache cache, ApiClient api, String documentId, int from) async {
+  final result = await fetchCached(
+    cache: cache,
+    key: 'pages:$documentId:$from',
+    fetch: () => api.documents.getApiV1DocumentsByIdPages(id: documentId, from: from, to: from + PageTexts.blockSize - 1),
+    toJson: (v) => v.map((p) => p.toJson()).toList(),
+    fromJson: (j) => (j! as List).map((p) => PageResponse.fromJson(p as Map<String, Object?>)).toList(),
+  );
+  return result.value;
 }
 
 /// "Ouvir": lê o texto do documento em voz alta com a voz do próprio aparelho (português do Brasil),

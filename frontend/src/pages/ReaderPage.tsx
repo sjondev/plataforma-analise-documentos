@@ -14,7 +14,8 @@ import { documentFileUrl, getOcrLayout, getProgress, saveProgress } from '../fea
 import { statusInfo } from '../features/documents/format';
 import { documentKeys, useDocument } from '../features/documents/hooks';
 import { ListenBar } from '../features/reader/ListenBar';
-import { openPdf } from '../features/reader/pdf';
+import { openPdf, openPdfData } from '../features/reader/pdf';
+import { offlinePdf } from '../features/offline/offlineStore';
 import { PdfViewer, type PdfViewerHandle } from '../features/reader/PdfViewer';
 import { BookmarksPanel, SearchPanel, ThumbnailsPanel } from '../features/reader/ReaderPanels';
 import type { TextSelection } from '../features/reader/selection';
@@ -82,7 +83,10 @@ export function ReaderPage() {
     let opened: PDFDocumentProxy | null = null;
     setPdf(null);
     setPdfError(null);
-    openPdf(documentFileUrl(id))
+    // Guardado no aparelho: abre a cópia local (funciona sem internet e não baixa de novo).
+    offlinePdf(id)
+      .catch(() => null)
+      .then((saved) => (saved ? openPdfData(saved) : openPdf(documentFileUrl(id))))
       .then(async (loaded) => {
         opened = loaded;
         const first = await loaded.getPage(1);

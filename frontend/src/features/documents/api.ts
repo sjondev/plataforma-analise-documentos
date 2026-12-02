@@ -1,5 +1,6 @@
 import { api } from '../../services/api/client';
 import type { components, paths } from '../../services/api/schema';
+import { offlineDocument, offlinePages, withOffline } from '../offline/offlineStore';
 
 export type DocumentItem = components['schemas']['DocumentResponse'];
 export type DocumentPage = components['schemas']['PageResponse'];
@@ -26,8 +27,10 @@ export async function recentDocuments(take = 5) {
 }
 
 export async function getDocument(id: string) {
-  const { data } = await api.GET('/api/v1/documents/{id}', { params: { path: { id } } });
-  return data!;
+  return withOffline(
+    async () => (await api.GET('/api/v1/documents/{id}', { params: { path: { id } } })).data!,
+    () => offlineDocument(id),
+  );
 }
 
 export async function renameDocument(id: string, title: string) {
@@ -68,8 +71,10 @@ export async function getOcrLayout(id: string, page: number) {
 }
 
 export async function getPages(id: string, from: number, to: number) {
-  const { data } = await api.GET('/api/v1/documents/{id}/pages', { params: { path: { id }, query: { from, to } } });
-  return data!;
+  return withOffline(
+    async () => (await api.GET('/api/v1/documents/{id}/pages', { params: { path: { id }, query: { from, to } } })).data!,
+    () => offlinePages(id, from, to),
+  );
 }
 
 export async function listFolders() {

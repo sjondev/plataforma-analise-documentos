@@ -28,9 +28,9 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
       texto invisível sobre a imagem (teste de ponta a ponta com um ofício digitalizado). Limites: páginas digitalizadas
       processadas antes da fase 7 não têm as posições (só voltando a processar o documento); a precisão depende do
       OCR; o app do celular ainda não tem destaques.
-- [ ] **Modo offline no celular**: hoje o MP3 baixado toca sem internet, mas o "Ouvir" dentro do app precisa de
-      conexão. Ideia: o app (PWA) guardar documentos escolhidos e o áudio deles no aparelho (cache do service worker
-      e IndexedDB) para ler e ouvir sem conexão, com limite de espaço e opção de remover.
+- [x] **Modo offline**: "Guardar no aparelho" na web (Cache Storage) e no app (PDF fixado e texto das páginas), para
+      ler e ouvir sem internet; apagado ao sair da conta (ADR-0011). Testado sem internet no navegador (Chromium).
+      Falta conferir no Safari do iPhone instalado como app e no emulador Android.
 - [ ] **Modo sigiloso** para documentos confidenciais (ex.: de advogado): uma área privada no app e na web em que
       o PDF abre só no aparelho, sem ser enviado nem salvo no servidor, e funciona offline. Nesse modo ficam
       bloqueados o MP3 para baixar, a exportação e o envio para a IA. Os termos e a tela avisam que, se o documento

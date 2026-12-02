@@ -87,6 +87,9 @@ Estado com Riverpod. O cliente da API é gerado com `swagger_parser` (Dio, model
   em segundo plano; ouvir com a tela bloqueada não foi testado.
 - Destaques e anotações, comparação de documentos, pastas, categorias, painel e histórico ainda só no app web.
 - Confirmar e-mail e criar nova senha abrem o link no navegador (o app não captura esses links).
+- "Guardar no aparelho" (tela do documento) baixa o PDF e o texto das páginas para ler e ouvir sem internet;
+  fica fora da limpeza automática do cache e é apagado ao sair da conta (ADR-0011). Os arquivos não têm
+  criptografia própria, só a do sistema. Ainda não testado no emulador.
 - Revisão de flashcard feita sem internet: o servidor calcula a próxima data na hora em que recebe, não na hora
   da revisão.
 - A pasta `web/` existe só para os testes de tela no navegador; o app web oficial é o `frontend/`.

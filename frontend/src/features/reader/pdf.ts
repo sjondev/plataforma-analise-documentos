@@ -30,5 +30,11 @@ export async function openPdf(url: string): Promise<PDFDocumentProxy> {
   }).promise;
 }
 
+/** Abre um PDF já guardado no aparelho (modo offline), sem rede. */
+export async function openPdfData(data: ArrayBuffer): Promise<PDFDocumentProxy> {
+  const pdfjs = await loadPdfJs();
+  return pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+}
+
 /** iOS limita o tamanho de cada canvas; acima disso a página sai em branco. */
 export const MAX_CANVAS_PIXELS = 16_000_000;

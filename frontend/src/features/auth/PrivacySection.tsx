@@ -10,6 +10,7 @@ import { Icon } from '../../components/Icon';
 import { ApiError, errorMessage } from '../../services/api/errors';
 import { downloadFile } from '../study/api';
 import { deleteAccount, exportDataUrl } from './api';
+import { clearOffline } from '../offline/offlineStore';
 import { sessionKey } from './useSession';
 import styles from '../../pages/AccountPage.module.css';
 
@@ -65,6 +66,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       await deleteAccount(password);
+      await clearOffline();
       client.clear();
       client.setQueryData(sessionKey, null);
       navigate('/entrar?conta=excluida', { replace: true });

@@ -39,3 +39,6 @@ Os PDFs usados são os de `eval/documentos`. Cada teste cria a própria conta, e
   bloqueio de tela não são testáveis aqui). Conferir no aparelho continua necessário antes de publicar.
 - Na primeira execução local, um teste no perfil do iPhone viu a tela inicial em branco uma vez. Não se repetiu em
   88 execuções seguidas; o CI guarda trace e captura de tela de qualquer falha para investigar se voltar.
+- Numa execução completa posterior (com os testes de privacidade), o teste do leitor que anota a página falhou uma vez
+  no perfil do iPhone: a anotação não apareceu na tela dentro de 15 s. Repetido 10 vezes em seguida, passou todas.
+  Os dois casos são instabilidade só no WebKit e ficam na lista de pendências para investigar com trace.

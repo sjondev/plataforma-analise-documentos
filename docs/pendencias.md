@@ -26,6 +26,9 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
       fora da fonte (ex.: emoji) viram `?`.
 - [ ] **Destaques em página escaneada**: sem camada de texto não dá para selecionar trecho, só anotar a página inteira.
       Opção: montar a camada de texto a partir das coordenadas do OCR.
+- [ ] **Modo offline no celular**: hoje o MP3 baixado toca sem internet, mas o "Ouvir" dentro do app precisa de
+      conexão. Ideia: o app (PWA) guardar documentos escolhidos e o áudio deles no aparelho (cache do service worker
+      e IndexedDB) para ler e ouvir sem conexão, com limite de espaço e opção de remover.
 - [ ] **Voz paga para o "Ouvir"** (ex.: vozes neurais de um provedor de TTS), como opção para vender a um cliente.
       Hoje usa a voz grátis do aparelho.
 
@@ -34,6 +37,10 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [ ] Varredura do OWASP ZAP **com login** (hoje só sem login) e teste de invasão manual antes de clientes com dados sensíveis.
 - [ ] 2 alertas moderados em ferramentas de build (`minimatch`/`glob` via ESLint e workbox); atualizar quando houver versão corrigida.
 - [ ] Teste de carga do chat com IA real (`carga/chat.js`, gera custo).
+- [ ] Duas falhas raras de teste e2e só no perfil do iPhone (WebKit): tela inicial em branco uma vez e anotação que não
+      apareceu uma vez. Não se repetiram em execuções seguidas. Investigar com o trace se voltarem no CI.
+- [ ] **Termos de uso e política de privacidade** são textos-modelo: precisam de revisão jurídica e do nome, CNPJ e
+      contato do controlador (encarregado de dados) antes de publicar.
 
 - [ ] Imagem de embeddings local é grande (~20 GB descompactada, ~800 MB de RAM). Avaliar imagem menor ou
       embeddings por API em produção (ADR-0005).

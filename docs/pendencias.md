@@ -15,8 +15,8 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 
 ## Funcionalidades a melhorar
 
-- [ ] **Busca no conteúdo** é literal (contém o texto), sem ranking por relevância nem sinônimos.
-      Opções: full-text search do SQL Server ou reaproveitar a busca híbrida do chat (ADR-0005).
+- [x] **Busca no conteúdo** por relevância: frase exata, palavras (BM25, sem acento) e sentido (embeddings, acha
+      sinônimos), juntas por RRF. Limite: com o modelo local a busca por sentido tem margem pequena (ver `rotas.md`).
 - [x] **Perguntas de autoavaliação do modo estudo**: o material agora termina com um gabarito comentado (resposta,
       porquê e página), escondido na web e no app até a pessoa pedir. Prompt `analysis@3`; falta validar com IA real.
 - [x] **Histórico de estudos**: cada revisão de flashcard agora fica registrada (`FlashcardReviews`). O histórico

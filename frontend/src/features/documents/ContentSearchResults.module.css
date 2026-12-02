@@ -63,3 +63,14 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+.match {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.note {
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

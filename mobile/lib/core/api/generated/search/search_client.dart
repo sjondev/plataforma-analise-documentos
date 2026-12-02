@@ -9,8 +9,8 @@ class SearchClient {
 
   final Dio _transport;
 
-  /// Páginas onde o termo aparece, com um trecho em volta (até 50; truncated = há mais). documentId restringe a um documento.
-  /// Busca literal (não semântica): para perguntas em linguagem natural use o chat.
+  /// Páginas encontradas, da mais relevante para a menos (até 50; truncated = há mais), com um trecho em volta e o
+  /// motivo (match): frase exata, as palavras ou o mesmo sentido (sinônimos). documentId restringe a um documento.
   Future<models.SearchResponse> getApiV1Search({
     Map<String, Object?> extra = const {},
     CancelToken? cancelToken,

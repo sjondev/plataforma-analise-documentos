@@ -264,11 +264,29 @@ public sealed class StudyTests(PlatformFactory factory)
         (await client.SendJsonAsync(HttpMethod.Put, $"/api/v1/documents/{second}/category", new { categoryId = foreignCategory })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // Busca por conteúdo: página e trecho, só nos documentos do usuário.
+        await client.WaitIndexedAsync(first);
+        await client.WaitIndexedAsync(second);
         var search = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=reajuste");
-        var hit = search.GetProperty("hits").EnumerateArray().Should().ContainSingle().Subject;
+        search.GetProperty("meaningAvailable").GetBoolean().Should().BeTrue();
+        var hit = search.GetProperty("hits")[0];
         hit.GetProperty("documentId").GetGuid().Should().Be(first);
         hit.GetProperty("page").GetInt32().Should().Be(1);
+        hit.GetProperty("match").GetString().Should().Be("Exact");
         hit.GetProperty("snippet").GetString().Should().Contain("reajuste anual");
+        search.GetProperty("hits").EnumerateArray().Where(h => h.GetProperty("match").GetString() != "Meaning").Should().ContainSingle("só uma página tem a palavra");
+
+        // Sem acento e fora de ordem: acha as palavras; a frase exata vem antes.
+        var words = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=IPCA%20reajuste");
+        words.GetProperty("hits")[0].GetProperty("match").GetString().Should().Be("Words");
+        words.GetProperty("hits")[0].GetProperty("documentId").GetGuid().Should().Be(first);
+
+        // Pelo sentido: nenhuma dessas palavras está no texto, mas o assunto está.
+        var meaning = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=previs%C3%B5es%20a%20cada%20trimestre");
+        meaning.GetProperty("hits").EnumerateArray().Should().NotBeEmpty()
+            .And.OnlyContain(h => h.GetProperty("match").GetString() == "Meaning" && h.GetProperty("page").GetInt32() == 1);
+
+        // Assunto que não está em nenhum documento: nada, em vez do "menos distante".
+        (await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=futebol")).GetProperty("hits").GetArrayLength().Should().Be(0);
         (await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=projecoes")).GetProperty("hits").GetArrayLength().Should().Be(2);
         (await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/search?q=projecoes&documentId={second}")).GetProperty("hits").GetArrayLength().Should().Be(1);
         (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=reajuste")).GetProperty("hits").GetArrayLength().Should().Be(0);

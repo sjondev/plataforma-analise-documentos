@@ -5802,7 +5802,7 @@
         "tags": [
           "Search"
         ],
-        "summary": "Páginas onde o termo aparece, com um trecho em volta (até 50; truncated = há mais). documentId restringe a um documento.\r\nBusca literal (não semântica): para perguntas em linguagem natural use o chat.",
+        "summary": "Páginas encontradas, da mais relevante para a menos (até 50; truncated = há mais), com um trecho em volta e o\r\nmotivo (match): frase exata, as palavras ou o mesmo sentido (sinônimos). documentId restringe a um documento.",
         "parameters": [
           {
             "name": "q",
@@ -9914,6 +9914,7 @@
       "SearchHit": {
         "required": [
           "documentId",
+          "match",
           "page",
           "snippet",
           "title"
@@ -9933,13 +9934,25 @@
           },
           "snippet": {
             "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/SearchMatch"
           }
         },
         "additionalProperties": false
       },
+      "SearchMatch": {
+        "enum": [
+          "Exact",
+          "Words",
+          "Meaning"
+        ],
+        "type": "string"
+      },
       "SearchResponse": {
         "required": [
           "hits",
+          "meaningAvailable",
           "query",
           "truncated"
         ],
@@ -9955,6 +9968,9 @@
             }
           },
           "truncated": {
+            "type": "boolean"
+          },
+          "meaningAvailable": {
             "type": "boolean"
           }
         },

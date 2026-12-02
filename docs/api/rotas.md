@@ -79,7 +79,14 @@ apagados. Os prazos ficam na seção `Privacy` da configuração.
 | `GET/POST /folders`, `PUT/DELETE /folders/{id}` | Pastas (apagar não apaga documentos). |
 | `GET /tags` | Etiquetas com contagem. |
 | `GET/POST /categories`, `PUT/DELETE /categories/{id}` | Categorias com cor (`gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`) e contagem de documentos. Nome repetido (sem diferenciar maiúsculas) responde 409; máximo de 50. Apagar tira a categoria dos documentos, sem apagá-los. |
-| `GET /search?q=&documentId=` | Busca dentro do texto dos PDFs (inclusive OCR): até 50 páginas, com trecho em volta da palavra encontrada. Abre direto na página (`/documentos/{id}?pagina=N`). Busca literal (contém o texto), não semântica. |
+| `GET /search?q=&documentId=` | Busca dentro do texto dos PDFs (inclusive OCR), por relevância: até 50 páginas, com trecho em volta e o motivo (`match`): `Exact` (frase exata), `Words` (as palavras, sem acento e em qualquer ordem, pontuação BM25) ou `Meaning` (mesmo assunto por embeddings, acha sinônimos). As três listas são juntas pela mesma fusão do chat (RRF), com peso maior para a frase exata. `meaningAvailable` = `false` quando a busca por sentido está fora do ar (segue só com palavras). Abre direto na página (`/documentos/{id}?pagina=N`). |
+
+**Busca por sentido: limite medido.** Um trecho só entra pelo sentido com semelhança (cosseno) de pelo menos 0,35. Com o
+modelo local padrão (`paraphrase-multilingual-MiniLM-L12-v2`), num relatório de teste, buscas com o mesmo assunto em outras
+palavras ficaram entre 0,37 e 0,59 ("previsões a cada trimestre", "faturamento por área geográfica",
+"correção pela inflação") e buscas sem relação ficaram em 0,24 ou menos ("lucro", "contrato de aluguel", "futebol").
+A margem é pequena: sinônimos mais distantes podem não aparecer e, de vez em quando, um trecho pouco relacionado
+aparece marcado como "parecido pelo sentido". Embeddings por API (ADR-0005) tendem a separar melhor.
 
 ## 3. Processamento (assíncrono)
 

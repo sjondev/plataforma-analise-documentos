@@ -87,6 +87,7 @@ export 'reading/models/progress_request.dart';
 export 'reading/models/reading_progress_response.dart';
 export 'reading/reading_client.dart';
 export 'search/models/search_hit.dart';
+export 'search/models/search_match.dart';
 export 'search/models/search_response.dart';
 export 'search/search_client.dart';
 export 'study/models/create_study_generation_request.dart';

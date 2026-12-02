@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddDocumentOptions(configuration);
         services.AddScoped<DocumentUploadService>();
         services.AddScoped<LibraryService>();
+        services.AddScoped<ContentSearch>();
         services.AddScoped<FolderService>();
         services.AddScoped<ReadingService>();
         services.AddScoped<ChatRetriever>();

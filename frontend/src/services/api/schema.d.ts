@@ -4144,8 +4144,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Páginas onde o termo aparece, com um trecho em volta (até 50; truncated = há mais). documentId restringe a um documento.
-         *     Busca literal (não semântica): para perguntas em linguagem natural use o chat. */
+        /** Páginas encontradas, da mais relevante para a menos (até 50; truncated = há mais), com um trecho em volta e o
+         *     motivo (match): frase exata, as palavras ou o mesmo sentido (sinônimos). documentId restringe a um documento. */
         get: {
             parameters: {
                 query?: {
@@ -5990,11 +5990,15 @@ export interface components {
             /** Format: int32 */
             page: number;
             snippet: string;
+            match: components["schemas"]["SearchMatch"];
         };
+        /** @enum {string} */
+        SearchMatch: "Exact" | "Words" | "Meaning";
         SearchResponse: {
             query: string;
             hits: components["schemas"]["SearchHit"][];
             truncated: boolean;
+            meaningAvailable: boolean;
         };
         SeriesData: {
             name: string;

@@ -56,6 +56,14 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [ ] Resolver o conflito entre o PR do áudio para baixar (#18) e o da fase 4 (#19) em `ReaderPage` e `docs/api/rotas.md`
       quando um dos dois for aceito.
 
+## Publicação
+
+- [ ] Primeira publicação real: certificado do Let's Encrypt, SMTP real, imagens no ghcr.io e `cloud/nuvem.sh plan/apply`
+      numa conta da Azure (padrão) ou AWS. Nada disso foi executado contra serviços reais (só testes locais).
+- [ ] Adaptador de armazenamento para o Azure Blob Storage, para usar armazenamento gerenciado na Azure sem o
+      SeaweedFS (na AWS, o S3 já funciona).
+- [ ] Alta disponibilidade e troca de versão sem queda (mais de uma réplica atrás de um balanceador).
+
 ## Depois desta lista
 
 Revisão de código completa (backend, frontend e infraestrutura), com explicação do que foi feito e melhorias.

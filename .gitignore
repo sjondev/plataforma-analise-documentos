@@ -494,3 +494,4 @@ dist/
 # Resultados do conjunto de avaliação (podem conter respostas da IA)
 eval/resultados/
 backups/
+.deploy/

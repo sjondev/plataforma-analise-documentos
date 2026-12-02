@@ -92,6 +92,12 @@ scripts/restaurar.sh backups/<data>            # substitui os dados atuais pelos
 
 Como agendar, o que entra e o teste de restauração feito: [`docs/operacao/backup.md`](docs/operacao/backup.md).
 
+### Produção
+
+Servidor com Docker (VPS) e HTTPS automático, deploy com backup, migrações e volta automática:
+[`docs/operacao/deploy.md`](docs/operacao/deploy.md). Máquina pronta na Azure (padrão) ou na AWS, trocando com
+`NUVEM=azure|aws`: [`cloud/README.md`](cloud/README.md). Decisão no [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md).
+
 ## Qualidade
 
 Cada push roda o CI (`.github/workflows/ci.yml`): build com avisos como erro, testes do backend com containers reais,

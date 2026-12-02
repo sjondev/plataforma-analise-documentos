@@ -111,10 +111,19 @@ try
 
     // Valida a configuração antes de tocar no banco, para o erro dizer o que falta.
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IStartupValidator>().Validate();
+    if (args.Contains("--migrar"))
+    {
+        // Modo do deploy: só aplica as migrações e sai (código 0 = sucesso). A API não sobe.
+        var applied = await app.Services.MigrateAsync();
+        Log.Information("Migrações aplicadas: {Count} {Migrations}", applied.Count, string.Join(", ", applied));
+        return;
+    }
+
     await app.Services.ApplyMigrationsIfEnabledAsync();
     await app.Services.EnsureRolesAsync();
     await app.Services.GetRequiredService<StorageBucketInitializer>().EnsureBucketAsync(CancellationToken.None);
 
+    app.UseTrustedProxies();
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();

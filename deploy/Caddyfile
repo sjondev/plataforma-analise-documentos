@@ -1,0 +1,20 @@
+# Caddy: HTTPS automático para o domínio em DOMINIO, encaminhando tudo para o app web (nginx), que serve o
+# React e encaminha /api e /hubs para a API. O Caddy ignora X-Forwarded-For vindo de fora (não confia em
+# ninguém por padrão) e manda o IP real para o nginx, que repassa à API.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+	# Uploads de até 100 MB passam pelo Caddy e pelo nginx.
+	request_body {
+		max_size 101MB
+	}
+	reverse_proxy web:8080
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	log {
+		output stdout
+		format json
+	}
+}

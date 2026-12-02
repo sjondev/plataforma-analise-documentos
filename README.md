@@ -83,6 +83,15 @@ Abra o Grafana em http://127.0.0.1:3001 → Dashboards → Plataforma. Lá estã
 erros e tempo da API, CPU, memória, IA) e os alertas (Alerting → Alert rules). Traces em Explore → Tempo, logs em
 Explore → Loki. Detalhes e limitações no [ADR-0007](docs/adr/0007-observabilidade.md).
 
+### Backup e restauração
+
+```bash
+scripts/backup.sh                              # banco, arquivos e vetores em ./backups/<data>
+scripts/restaurar.sh backups/<data>            # substitui os dados atuais pelos do backup
+```
+
+Como agendar, o que entra e o teste de restauração feito: [`docs/operacao/backup.md`](docs/operacao/backup.md).
+
 ## Qualidade
 
 Cada push roda o CI (`.github/workflows/ci.yml`): build com avisos como erro, testes do backend com containers reais,

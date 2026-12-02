@@ -73,6 +73,7 @@ export function PrivacyPage() {
           <li>Sessões encerradas ou expiradas: 30 dias.</li>
           <li>Histórico de uso de IA: cerca de 13 meses.</li>
           <li>Contas que nunca confirmaram o e-mail: 7 dias.</li>
+          <li>Cópias de segurança (backup): até 14 dias. Uma conta excluída some delas nesse prazo.</li>
         </ul>
         <h2>Seus direitos (LGPD)</h2>
         <p>

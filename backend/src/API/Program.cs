@@ -142,6 +142,7 @@ try
     }
 
     app.UseAuthentication();
+    app.UseAppSessionValidation();
     app.UseRateLimiter();
     app.UseAuthorization();
 

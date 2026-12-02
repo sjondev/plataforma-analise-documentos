@@ -56,6 +56,16 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [ ] Resolver o conflito entre o PR do áudio para baixar (#18) e o da fase 4 (#19) em `ReaderPage` e `docs/api/rotas.md`
       quando um dos dois for aceito.
 
+## Aplicativo (Fase 6)
+
+- [ ] Rodar o app no emulador Android e num aparelho físico (aqui foi validado por testes contra a API local e pelas
+      telas no navegador). Conferir o "Ouvir" com a tela bloqueada.
+- [ ] iPhone: conta Apple Developer, assinatura e TestFlight (o CI só compila sem assinar).
+- [ ] Publicar na Play Store: chave de assinatura própria (fora do repositório) e conta de desenvolvedor.
+- [ ] Levar ao app: destaques e anotações, comparação de documentos, pastas, categorias, painel e histórico.
+- [ ] Abrir os links de confirmação de e-mail e de nova senha direto no app (App Links / Universal Links).
+- [ ] Áudio baixável do "Ouvir" (PR #18) no app, depois que entrar no main.
+
 ## Publicação
 
 - [ ] Primeira publicação real: certificado do Let's Encrypt, SMTP real, imagens no ghcr.io e `cloud/nuvem.sh plan/apply`

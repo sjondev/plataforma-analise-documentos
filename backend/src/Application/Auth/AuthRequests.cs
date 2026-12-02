@@ -6,6 +6,10 @@ public sealed record RegisterRequest(string Email, string Password, string Displ
 
 public sealed record LoginRequest(string Email, string Password, bool RememberMe);
 
+public sealed record AppLoginRequest(string Email, string Password);
+
+public sealed record AppRefreshRequest(string RefreshToken);
+
 public sealed record CurrentUserResponse(Guid Id, string Email, string DisplayName, IReadOnlyList<string> Roles);
 
 public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest>
@@ -31,5 +35,22 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
     {
         RuleFor(r => r.Email).NotEmpty().WithMessage("Informe o e-mail.").MaximumLength(256);
         RuleFor(r => r.Password).NotEmpty().WithMessage("Informe a senha.").MaximumLength(128);
+    }
+}
+
+public sealed class AppLoginRequestValidator : AbstractValidator<AppLoginRequest>
+{
+    public AppLoginRequestValidator()
+    {
+        RuleFor(r => r.Email).NotEmpty().WithMessage("Informe o e-mail.").MaximumLength(256);
+        RuleFor(r => r.Password).NotEmpty().WithMessage("Informe a senha.").MaximumLength(128);
+    }
+}
+
+public sealed class AppRefreshRequestValidator : AbstractValidator<AppRefreshRequest>
+{
+    public AppRefreshRequestValidator()
+    {
+        RuleFor(r => r.RefreshToken).NotEmpty().MaximumLength(200);
     }
 }

@@ -525,6 +525,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/app/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login do aplicativo do celular. Devolve um access token de 15 minutos (cabeçalho Authorization: Bearer)
+         *     e um refresh token para guardar no armazenamento seguro do aparelho. Não usa cookie nem token antiforgery:
+         *     envie o cabeçalho X-App-Client. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AppLoginRequest"];
+                    "text/json": components["schemas"]["AppLoginRequest"];
+                    "application/*+json": components["schemas"]["AppLoginRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppTokenResponse"];
+                        "application/json": components["schemas"]["AppTokenResponse"];
+                        "text/json": components["schemas"]["AppTokenResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Locked */
+                423: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca o refresh token por um access token novo e um refresh token novo (o anterior deixa de valer).
+         *     Usar de novo um refresh token já trocado encerra a sessão: é sinal de que foi copiado. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AppRefreshRequest"];
+                    "text/json": components["schemas"]["AppRefreshRequest"];
+                    "application/*+json": components["schemas"]["AppRefreshRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppTokenResponse"];
+                        "application/json": components["schemas"]["AppTokenResponse"];
+                        "text/json": components["schemas"]["AppTokenResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sai da conta no aplicativo: encerra a sessão do refresh token. Sempre 204. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AppRefreshRequest"];
+                    "text/json": components["schemas"]["AppRefreshRequest"];
+                    "application/*+json": components["schemas"]["AppRefreshRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -5046,6 +5221,21 @@ export interface components {
         };
         /** @enum {string} */
         AnalysisStatus: "Queued" | "Running" | "Done" | "Failed";
+        AppLoginRequest: {
+            email: string;
+            password: string;
+        };
+        AppRefreshRequest: {
+            refreshToken: string;
+        };
+        /** @description Tokens do aplicativo. O access token vai no cabeçalho Authorization: Bearer até AnaliseDocumentos.Api.Controllers.V1.AppTokenResponse.AccessTokenExpiresAt. */
+        AppTokenResponse: {
+            accessToken: string;
+            /** Format: date-time */
+            accessTokenExpiresAt: string;
+            refreshToken: string;
+            user: components["schemas"]["CurrentUserResponse"];
+        };
         AskRequest: {
             question: string;
         };

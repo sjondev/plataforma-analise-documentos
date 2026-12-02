@@ -57,4 +57,25 @@ public sealed class UserSession : Entity
     }
 
     public void Revoke(DateTimeOffset now) => RevokedAt ??= now;
+
+    /// <summary>Hash (SHA-256) do refresh token atual do aplicativo. Nulo nas sessões do app web (cookie).</summary>
+    public string? RefreshTokenHash { get; private set; }
+
+    /// <summary>Hash do refresh token anterior. Se ele for usado de novo, o token vazou e a sessão é encerrada.</summary>
+    public string? PreviousRefreshTokenHash { get; private set; }
+
+    /// <summary>Guarda o hash do novo refresh token e estende a sessão (renovação deslizante).</summary>
+    public void RotateRefreshToken(string newHash, DateTimeOffset now, TimeSpan lifetime)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(newHash);
+        if (!IsActive(now))
+        {
+            throw new InvalidOperationException("A sessão não está ativa.");
+        }
+
+        PreviousRefreshTokenHash = RefreshTokenHash;
+        RefreshTokenHash = newHash;
+        LastSeenAt = now;
+        ExpiresAt = now.Add(lifetime);
+    }
 }

@@ -101,11 +101,12 @@ services:
       - storage-data:/data
     networks: [dados]
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8333/healthz"]
+      # 127.0.0.1 e não "localhost": em alguns hosts "localhost" resolve para IPv6 (::1) primeiro.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
       interval: 10s
       timeout: 3s
-      retries: 10
-      start_period: 15s
+      retries: 12
+      start_period: 60s
 
   # Antivírus. Todo PDF passa por aqui antes de ser aceito. Fica também na rede "publica" só para baixar
   # atualizações de assinaturas (freshclam); não publica porta e não recebe nada de fora.

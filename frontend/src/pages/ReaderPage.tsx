@@ -63,6 +63,16 @@ export function ReaderPage() {
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
+  // Página pedida ao abrir (?pagina=N ou onde parou). Até a tela chegar nela, a página "atual" vinda da rolagem é
+  // ignorada; senão um ajuste de zoom no meio do caminho levava de volta para a página 1.
+  const jumpTarget = useRef<number | null>(null);
+  const jumpTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(jumpTimer.current), []);
+  const onViewerPageChange = useCallback((p: number) => {
+    if (jumpTarget.current !== null && p !== jumpTarget.current) return;
+    jumpTarget.current = null;
+    setPage(p);
+  }, []);
   const sentenceRef = useRef<number | null>(null);
   const savedPage = useRef<number | null>(null);
 
@@ -112,22 +122,26 @@ export function ReaderPage() {
 
   // Volta para onde a pessoa parou.
   useEffect(() => {
-    if (!pdf || !progress.data || !containerWidth || restored.current) return;
+    // Espera o zoom final (largura da página): mudar o zoom depois faria a tela voltar para a página 1.
+    if (!pdf || !progress.data || !containerWidth || !pageWidth || restored.current) return;
     restored.current = true;
     sentenceRef.current = progress.data.listeningSentence ?? null;
     savedPage.current = progress.data.currentPage;
     // Links com ?pagina=N (ex.: referência de outra tela) têm prioridade sobre onde a pessoa parou.
     const requested = Number(params.get('pagina'));
     const target = Math.min(requested >= 1 ? requested : progress.data.currentPage, pdf.numPages);
+    setPage(target);
+    jumpTarget.current = target;
+    jumpTimer.current = setTimeout(() => (jumpTarget.current = null), 2000);
     requestAnimationFrame(() => viewer.current?.goToPage(target));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só na primeira abertura
-  }, [pdf, progress.data, containerWidth]);
+  }, [pdf, progress.data, containerWidth, pageWidth]);
 
   // Ao mudar o zoom, mantém a página atual na tela.
   const pageRef = useRef(page);
   pageRef.current = page;
   useEffect(() => {
-    if (restored.current) requestAnimationFrame(() => viewer.current?.goToPage(pageRef.current));
+    if (restored.current) requestAnimationFrame(() => viewer.current?.goToPage(jumpTarget.current ?? pageRef.current));
   }, [scale]);
 
   // Salva a posição (página e frase do "Ouvir") sem chamar a API a cada rolagem.
@@ -376,7 +390,7 @@ export function ReaderPage() {
               ref={viewer}
               pdf={pdf}
               scale={scale}
-              onPageChange={setPage}
+              onPageChange={onViewerPageChange}
               highlights={highlights.data}
               onSelection={setSelection}
             />

@@ -56,3 +56,11 @@ test("marcador salvo continua lá depois de recarregar", async ({ page }) => {
   await page.getByRole("button", { name: "Marcadores" }).first().click();
   await expect(page.getByText("Regras de férias")).toBeVisible();
 });
+
+test("link com ?pagina=N abre direto naquela página", async ({ page }) => {
+  await signUpAndLogin(page);
+  const doc = await uploadPdf(page, "politica-de-ferias.pdf");
+  await page.goto(`/documentos/${doc.id}?pagina=3`);
+  await expect(page.getByLabel(/^Página 3 de 4/)).toBeVisible();
+  await expect(page.locator('[data-page="3"] canvas')).toBeInViewport();
+});

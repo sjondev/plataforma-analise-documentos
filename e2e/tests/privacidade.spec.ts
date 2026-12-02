@@ -1,10 +1,4 @@
-import {
-  expect,
-  password,
-  signUpAndLogin,
-  test,
-  uploadPdf,
-} from "./helpers";
+import { expect, password, signUpAndLogin, test, uploadPdf } from "./helpers";
 
 test("baixar meus dados gera um ZIP com a conta e os documentos", async ({
   page,
@@ -28,14 +22,18 @@ test("excluir conta pede a senha, apaga tudo e encerra a sessão", async ({
   const dialog = page.getByRole("dialog", { name: "Excluir conta" });
 
   // Senha errada não apaga nada.
-  await dialog.getByLabel("Digite sua senha para confirmar").fill("senha-errada");
+  await dialog
+    .getByLabel("Digite sua senha para confirmar")
+    .fill("senha-errada");
   await dialog.getByRole("button", { name: "Excluir definitivamente" }).click();
   await expect(dialog.getByText("Senha incorreta.")).toBeVisible();
 
   await dialog.getByLabel("Digite sua senha para confirmar").fill(password);
   await dialog.getByRole("button", { name: "Excluir definitivamente" }).click();
   await expect(page).toHaveURL(/\/entrar/);
-  await expect(page.getByText("Sua conta e todos os seus dados foram excluídos.")).toBeVisible();
+  await expect(
+    page.getByText("Sua conta e todos os seus dados foram excluídos."),
+  ).toBeVisible();
 
   // A conta não existe mais: o login falha.
   await page.getByLabel("E-mail").fill(email);
@@ -50,8 +48,14 @@ test("termos e política de privacidade abrem a partir do cadastro", async ({
 }) => {
   await page.goto("/criar-conta");
   await page.getByRole("link", { name: "política de privacidade" }).click();
-  await expect(page.getByRole("heading", { name: "Política de privacidade" })).toBeVisible();
-  await expect(page.getByText("Registro de atividades: 180 dias.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Política de privacidade" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Registro de atividades: 180 dias."),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Termos de uso" }).click();
-  await expect(page.getByRole("heading", { name: "Termos de uso" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Termos de uso" }),
+  ).toBeVisible();
 });

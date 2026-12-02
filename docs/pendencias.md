@@ -29,6 +29,13 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [ ] **Modo offline no celular**: hoje o MP3 baixado toca sem internet, mas o "Ouvir" dentro do app precisa de
       conexão. Ideia: o app (PWA) guardar documentos escolhidos e o áudio deles no aparelho (cache do service worker
       e IndexedDB) para ler e ouvir sem conexão, com limite de espaço e opção de remover.
+- [ ] **Modo sigiloso** para documentos confidenciais (ex.: de advogado): uma área privada no app e na web em que
+      o PDF abre só no aparelho, sem ser enviado nem salvo no servidor, e funciona offline. Nesse modo ficam
+      bloqueados o MP3 para baixar, a exportação e o envio para a IA. Os termos e a tela avisam que, se o documento
+      vazar pelo aparelho, a responsabilidade é do cliente. Limite que precisa ser dito ao cliente: o navegador não
+      impede captura de tela nem gravação; no app nativo (Fase 6) dá para bloquear captura no Android e detectar no iPhone.
+      Ao entrar no modo, um aviso em destaque (popup) explica as regras e a responsabilidade; o aceite desse termo fica
+      gravado na conta, com data e versão do termo, e é pedido de novo quando o termo mudar.
 - [ ] **Voz paga para o "Ouvir"** (ex.: vozes neurais de um provedor de TTS), como opção para vender a um cliente.
       Hoje usa a voz grátis do aparelho.
 
@@ -37,11 +44,13 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [ ] Varredura do OWASP ZAP **com login** (hoje só sem login) e teste de invasão manual antes de clientes com dados sensíveis.
 - [ ] 2 alertas moderados em ferramentas de build (`minimatch`/`glob` via ESLint e workbox); atualizar quando houver versão corrigida.
 - [ ] Teste de carga do chat com IA real (`carga/chat.js`, gera custo).
-- [ ] Duas falhas raras de teste e2e só no perfil do iPhone (WebKit): tela inicial em branco uma vez e anotação que não
-      apareceu uma vez. Não se repetiram em execuções seguidas. Investigar com o trace se voltarem no CI.
+- [ ] Falhas raras de teste e2e: tela inicial em branco uma vez (iPhone) e, algumas vezes, a anotação da página não
+      aparece depois de recarregar (iPhone, Safari e Chrome). Não se repetiram em execuções seguidas. Investigar com o trace se voltarem no CI.
 - [ ] **Termos de uso e política de privacidade** são textos-modelo: precisam de revisão jurídica e do nome, CNPJ e
       contato do controlador (encarregado de dados) antes de publicar.
 
+- [ ] Índice de busca de PDF grande é lento com embeddings locais na CPU (1.500 páginas: ~10 min). Medir OCR de
+      PDF grande escaneado com a imagem oficial do worker.
 - [ ] Imagem de embeddings local é grande (~20 GB descompactada, ~800 MB de RAM). Avaliar imagem menor ou
       embeddings por API em produção (ADR-0005).
 - [ ] Resolver o conflito entre o PR do áudio para baixar (#18) e o da fase 4 (#19) em `ReaderPage` e `docs/api/rotas.md`

@@ -175,6 +175,11 @@ services:
       clamav: { condition: service_healthy }
       qdrant: { condition: service_healthy }
       embeddings: { condition: service_started }
+    # Sem limite, o coletor de lixo do .NET usa a memória da máquina toda como referência e quase não coleta
+    # (medido: 1,4 GB parado). Com o limite, ele se ajusta ao contêiner.
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
     restart: unless-stopped
 
   # App web (React) servido pelo nginx, que encaminha /api para a API na mesma origem.

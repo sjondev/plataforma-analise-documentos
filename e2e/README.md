@@ -41,4 +41,6 @@ Os PDFs usados são os de `eval/documentos`. Cada teste cria a própria conta, e
   88 execuções seguidas; o CI guarda trace e captura de tela de qualquer falha para investigar se voltar.
 - Numa execução completa posterior (com os testes de privacidade), o teste do leitor que anota a página falhou uma vez
   no perfil do iPhone: a anotação não apareceu na tela dentro de 15 s. Repetido 10 vezes em seguida, passou todas.
-  Os dois casos são instabilidade só no WebKit e ficam na lista de pendências para investigar com trace.
+  Depois apareceu também no Chrome (3 falhas em 24 execuções logo após recriar o contêiner web), sempre no mesmo
+  ponto: depois de recarregar, a anotação da página não está na lista. Em 60 execuções seguidas com registro das
+  respostas da API não se repetiu. Fica na lista de pendências para investigar com o trace do CI.

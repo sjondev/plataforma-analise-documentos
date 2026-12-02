@@ -13,7 +13,7 @@ Plataforma para ler, ouvir, interpretar e estudar documentos PDF em português c
 | `scripts/` | Automação de desenvolvimento |
 | `security/` | Políticas e verificações de segurança |
 
-Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md).
+Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
 Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Contrato: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
 
 ## O que já funciona

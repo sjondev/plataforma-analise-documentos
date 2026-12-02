@@ -171,7 +171,13 @@ public sealed class IntelligenceTests(PlatformFactory factory)
         for (var i = 0; i < 12 && blocked is null; i++)
         {
             await client.RefreshCsrfAsync();
-            var response = await client.Http.PostAsJsonAsync($"/api/v1/conversations/{conversation}/messages", new { question = $"Pergunta {i} sobre a receita" });
+            // Como o app web e o aplicativo: pedem a resposta em streaming. O erro precisa vir em JSON mesmo assim.
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/conversations/{conversation}/messages")
+            {
+                Content = JsonContent.Create(new { question = $"Pergunta {i} sobre a receita" }),
+            };
+            request.Headers.Accept.ParseAdd("text/event-stream");
+            var response = await client.Http.SendAsync(request);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 blocked = response;

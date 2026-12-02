@@ -60,12 +60,21 @@ public sealed partial class GlobalExceptionHandler(
 
         problem.Status = status;
         httpContext.Response.StatusCode = status;
-        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        if (await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             ProblemDetails = problem,
             Exception = exception,
-        });
+        }))
+        {
+            return true;
+        }
+
+        // O cliente pediu outro formato (ex.: o chat pede "Accept: text/event-stream") e o serviço padrão se
+        // recusa a escrever JSON. Sem isto, o erro certo (404, 429, 503 com "code") virava um 500 genérico.
+        problem.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? httpContext.TraceIdentifier;
+        await httpContext.Response.WriteAsJsonAsync(problem, problem.GetType(), options: null, contentType: "application/problem+json", cancellationToken);
+        return true;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Erro não tratado em {Method} {Path}")]

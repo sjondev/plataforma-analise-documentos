@@ -33,5 +33,7 @@ public interface IAppDbContext
 
     DbSet<ChatMessage> ChatMessages { get; }
 
+    DbSet<DocumentAudio> DocumentAudios { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

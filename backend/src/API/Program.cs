@@ -88,6 +88,7 @@ try
             x.AddConsumer<DocumentProgressConsumer>();
             x.AddConsumer<DocumentInsightsConsumer>();
             x.AddConsumer<AnalysisProgressConsumer>();
+            x.AddConsumer<AudioProgressConsumer>();
         });
     builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024)
         .AddStackExchangeRedis(builder.Configuration.GetConnectionString("Redis") ?? string.Empty, options =>

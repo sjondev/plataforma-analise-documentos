@@ -8,10 +8,10 @@ Regras que valem para todas:
 - **Sessão por cookie** (`HttpOnly`, `Secure`, `SameSite=Strict`). Sem sessão, a API responde 401.
 - **CSRF**: toda chamada que altera algo (POST, PUT, DELETE) envia o cabeçalho `X-XSRF-TOKEN` com o token de
   `GET /auth/csrf`. Peça um token novo depois de login e logout.
-- **Dono**: cada documento, pasta, conversa e análise pertence a um usuário. Recurso de outra pessoa responde
+- **Dono**: cada documento, pasta, conversa, análise e áudio pertence a um usuário. Recurso de outra pessoa responde
   **404** (nunca 403), para não revelar que existe.
 - **Erros** no formato Problem Details (RFC 9457), com `code` quando a interface precisa tratar o caso
-  (ex.: `ai_quota_exceeded`, `ai_not_configured`, `duplicate`).
+  (ex.: `ai_quota_exceeded`, `ai_not_configured`, `tts_unavailable`, `duplicate`).
 - **Limites de taxa**: login e cadastro mais restritos; chat e análises com limite próprio (`Security:AiRequestsPerMinute`).
 
 ## 1. Conta
@@ -72,6 +72,40 @@ O envio só coloca o documento na fila. Os workers fazem o resto e avisam o nave
 | `GET /documents/{id}/pages?from=&to=` | Texto das páginas (até 50 por vez), inclusive o texto do OCR. Usado pelo "Ouvir" e pela busca no texto. |
 | `GET/PUT /documents/{id}/progress` | Onde parou (página e frase do "Ouvir"). |
 | `GET/POST /documents/{id}/bookmarks`, `DELETE .../{bookmarkId}` | Marcadores. |
+
+## 4.1 Áudio baixável do "Ouvir" (adição da Fase 2)
+
+O servidor transforma o texto do documento (inteiro, um capítulo ou um intervalo de páginas) em **MP3**, que fica
+guardado para baixar e ouvir offline quantas vezes a pessoa quiser. A voz padrão é gratuita e roda no próprio servidor
+(Piper, português do Brasil, container `tts`); pode ser trocada por um serviço de voz externo só pelo `.env`
+(`TTS_PROVIDER=Http`). Detalhes e contrato do serviço de voz: [ADR-0006](../adr/0006-audio-baixavel.md).
+
+| Rota | Para quê |
+| --- | --- |
+| `GET /audio/status` | Se o serviço de voz está no ar (`available`, e `reason` se não estiver), o provedor (`Local` ou `Http`) e as vozes (`id`, `name`, `language`, `isDefault`, `isPaid`). A tela usa para mostrar ou explicar o recurso. |
+| `GET /documents/{id}/audios` | Áudios do documento, do mais novo para o mais antigo, com `status`, `progressPercent`, `durationSeconds`, `sizeBytes` e `skippedPages`. |
+| `POST /documents/{id}/audios` | Pede um áudio. Corpo (tudo opcional): `pageStart`, `pageEnd` (sem páginas = documento inteiro), `title` (nome do capítulo), `voice` (sem = padrão), `speed` (0,5 a 2). **202** com o áudio em `Queued`; **200** com o existente se já houver um igual (mesmas páginas, voz e velocidade) pronto ou em andamento. |
+| `GET /documents/{id}/audios/{audioId}` | Um áudio e a situação dele. |
+| `GET /documents/{id}/audios/{audioId}/file` | O MP3 (`audio/mpeg`), com `Range` (206). Por padrão vem como anexo (`attachment`, nome "Documento - Capítulo.mp3"); `?download=false` para tocar no navegador. 409 se ainda não está pronto. |
+| `POST /documents/{id}/audios/{audioId}/retry` | Tenta de novo um áudio com falha. 202. |
+| `DELETE /documents/{id}/audios/{audioId}` | Apaga o áudio e o arquivo. Se ainda estiver sendo gerado, a geração para. |
+
+**Fluxo:**
+
+1. A tela chama `GET /audio/status`. Se `available = false`, mostra o `reason` e não oferece o botão de gerar.
+2. `POST /documents/{id}/audios`. A API valida antes de enfileirar e responde com o status HTTP normal se algo impedir:
+   404 (documento de outra pessoa), 409 (documento ainda processando, 3 áudios já sendo gerados pela pessoa ou limite
+   de áudios do documento), 400 (páginas fora do documento, velocidade fora da faixa, voz que não existe),
+   503 `tts_unavailable` (serviço de voz fora do ar).
+3. O **worker de PDF** lê o texto das páginas (inclusive o do OCR), divide em partes no fim das frases e pede o MP3 de
+   cada parte ao serviço de voz, juntando tudo num arquivo só. O andamento chega pelo SignalR no evento
+   **`audioProgress`** (`audioId`, `documentId`, `status`: `Queued` → `Generating` → `Ready` ou `Failed`,
+   `progressPercent`, `failureReason`). Páginas sem texto são puladas e contadas em `skippedPages`.
+4. Pronto: `GET .../file` baixa o MP3. O arquivo de um áudio pronto não muda, então o navegador pode guardá-lo.
+5. Falhou (serviço de voz fora do ar depois de 3 tentativas, só páginas sem texto, texto acima de
+   `Audio:MaxCharactersPerAudio`): `failureReason` explica; `retry` tenta de novo.
+
+Apagar o documento apaga também todos os áudios dele.
 
 ## 5. Chat com referências
 

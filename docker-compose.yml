@@ -27,6 +27,10 @@ x-dotnet-env: &dotnet-env
   Ai__Provider: "${AI_PROVIDER:-Anthropic}"
   Ai__MonthlyBudgetUsdPerUser: "${AI_MONTHLY_BUDGET_USD:-5}"
   Ai__AutoAnalyzeVisuals: "${AI_AUTO_ANALYZE_VISUALS:-true}"
+  Tts__Provider: "${TTS_PROVIDER:-Local}"
+  Tts__LocalUrl: "http://tts:8080"
+  Tts__HttpUrl: "${TTS_HTTP_URL:-}"
+  Tts__HttpApiKey: "${TTS_HTTP_API_KEY:-}"
 
 # Chaves de IA: só a API (chat) e o worker de IA recebem. O worker de PDF não tem chave nem internet.
 x-ai-keys: &ai-keys
@@ -145,6 +149,26 @@ services:
       resources:
         limits: { cpus: "2", memory: 2g }
 
+  # Voz local e gratuita (Piper, português do Brasil) para o áudio baixável do "Ouvir". A voz vem dentro da imagem:
+  # roda sem internet, sem chave e sem custo por uso; o texto dos documentos não sai do servidor.
+  tts:
+    build:
+      context: ./docker/tts
+    networks: [dados]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
+    restart: unless-stopped
+
   # Caixa de e-mail falsa para desenvolvimento: todo e-mail enviado aparece em http://127.0.0.1:8025
   mailpit:
     image: axllent/mailpit:v1.21
@@ -185,7 +209,8 @@ services:
       api: { condition: service_healthy }
     restart: unless-stopped
 
-  # Worker de PDF: lê os arquivos enviados, faz OCR, desenha as páginas e monta o índice de busca.
+  # Worker de PDF: lê os arquivos enviados, faz OCR, desenha as páginas, monta o índice de busca e gera o áudio
+  # baixável (pedindo a voz ao container "tts", na rede interna).
   # Sem internet, sem chave de IA, sistema de arquivos somente leitura (só /tmp gravável), sem root.
   worker:
     build:
@@ -198,10 +223,12 @@ services:
     networks: [dados]
     read_only: true
     tmpfs:
-      - /tmp:size=512m
+      # Além das páginas, guarda o MP3 enquanto o áudio é gerado (~22 MB por hora de fala; limite de ~17 h por áudio).
+      - /tmp:size=1g
     depends_on:
       api: { condition: service_healthy }
       embeddings: { condition: service_healthy }
+      tts: { condition: service_started }
     deploy:
       resources:
         limits: { cpus: "2", memory: 2g }

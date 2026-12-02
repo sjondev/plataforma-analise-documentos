@@ -120,3 +120,22 @@ internal sealed class BookmarkConfiguration : IEntityTypeConfiguration<Bookmark>
         builder.HasIndex(b => new { b.DocumentId, b.Page });
     }
 }
+
+internal sealed class DocumentAudioConfiguration : IEntityTypeConfiguration<DocumentAudio>
+{
+    public void Configure(EntityTypeBuilder<DocumentAudio> builder)
+    {
+        builder.ToTable("DocumentAudios");
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.Property(a => a.Title).HasMaxLength(DocumentAudio.MaxTitleLength);
+        builder.Property(a => a.Provider).HasMaxLength(40).IsUnicode(false).IsRequired();
+        builder.Property(a => a.Voice).HasMaxLength(100).IsUnicode(false).IsRequired();
+        builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(a => a.StorageKey).HasMaxLength(300).IsUnicode(false);
+        builder.Property(a => a.FailureReason).HasMaxLength(500);
+        builder.HasOne<Document>().WithMany().HasForeignKey(a => a.DocumentId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(a => new { a.DocumentId, a.CreatedAt });
+        builder.HasIndex(a => new { a.OwnerId, a.Status });
+    }
+}

@@ -17,6 +17,7 @@ public sealed class DocumentsHub : Hub
     public const string ProgressMethod = "documentProgress";
     public const string InsightsMethod = "documentInsights";
     public const string AnalysisMethod = "analysisProgress";
+    public const string AudioMethod = "audioProgress";
 
     public static string GroupFor(Guid userId) => $"user:{userId:N}";
 
@@ -65,5 +66,16 @@ public sealed class AnalysisProgressConsumer(IHubContext<DocumentsHub> hub) : IC
         ArgumentNullException.ThrowIfNull(context);
         return hub.Clients.Group(DocumentsHub.GroupFor(context.Message.OwnerId))
             .SendAsync(DocumentsHub.AnalysisMethod, context.Message, context.CancellationToken);
+    }
+}
+
+/// <summary>Andamento do áudio baixável: repassa "audioProgress" ao dono.</summary>
+public sealed class AudioProgressConsumer(IHubContext<DocumentsHub> hub) : IConsumer<AnaliseDocumentos.Application.Audio.DocumentAudioChanged>
+{
+    public Task Consume(ConsumeContext<AnaliseDocumentos.Application.Audio.DocumentAudioChanged> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return hub.Clients.Group(DocumentsHub.GroupFor(context.Message.OwnerId))
+            .SendAsync(DocumentsHub.AudioMethod, context.Message, context.CancellationToken);
     }
 }

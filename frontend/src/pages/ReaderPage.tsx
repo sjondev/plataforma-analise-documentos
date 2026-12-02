@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { ProgressBar } from '../components/ProgressBar';
 import { Spinner } from '../components/Spinner';
 import { AssistantPanel } from '../features/ai/AssistantPanel';
+import { AudioDialog } from '../features/audio/AudioDialog';
 import { DocumentActions } from '../features/documents/DocumentActions';
 import { documentFileUrl, getProgress, saveProgress } from '../features/documents/api';
 import { statusInfo } from '../features/documents/format';
@@ -40,6 +41,7 @@ export function ReaderPage() {
   const [page, setPage] = useState(1);
   const [panel, setPanel] = useState<Panel>(null);
   const [listenOpen, setListenOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
   const [focus, setFocus] = useState(false);
   // Assistente (chat, análises, cobertura): ao lado do PDF no computador, em aba no celular.
   const [assistant, setAssistant] = useState(params.get('assistente') === '1');
@@ -190,6 +192,7 @@ export function ReaderPage() {
           disabled={!ready}
         />
         <ToolButton icon="bookmark" label="Marcadores" pressed={panel === 'bookmarks'} onClick={() => togglePanel('bookmarks')} />
+        <ToolButton icon="download" label="Baixar áudio" pressed={audioOpen} onClick={() => setAudioOpen(true)} disabled={!ready} />
         {!mobile && <ToolButton icon="sparkle" label="Assistente" pressed={assistant} onClick={() => setAssistant((a) => !a)} />}
         {canFullscreen ? (
           <ToolButton icon="expand" label="Tela cheia" onClick={toggleFullscreen} />
@@ -382,11 +385,16 @@ export function ReaderPage() {
       {listenOpen && (
         <ListenBar
           listening={listening}
+          onDownload={() => setAudioOpen(true)}
           onClose={() => {
             listening.stop();
             setListenOpen(false);
           }}
         />
+      )}
+
+      {audioOpen && doc.data && (
+        <AudioDialog documentId={id} pageCount={pageCount} currentPage={page} pdf={pdf} onClose={() => setAudioOpen(false)} />
       )}
     </div>
   );

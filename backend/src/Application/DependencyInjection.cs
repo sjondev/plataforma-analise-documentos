@@ -1,4 +1,5 @@
 using AnaliseDocumentos.Application.Analysis;
+using AnaliseDocumentos.Application.Audio;
 using AnaliseDocumentos.Application.Chat;
 using AnaliseDocumentos.Application.Documents;
 using Microsoft.Extensions.Configuration;
@@ -19,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ChatRetriever>();
         services.AddScoped<ChatService>();
         services.AddScoped<InsightsService>();
+        services.AddScoped<AudioService>();
         return services;
     }
 
@@ -28,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<DocumentIndexer>();
         services.AddScoped<VisualAnalyzer>();
         services.AddScoped<AnalysisRunner>();
+        services.AddScoped<AudioGenerator>();
         return services;
     }
 
@@ -35,6 +38,8 @@ public static class DependencyInjection
     public static IServiceCollection AddDocumentOptions(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<DocumentOptions>().Bind(configuration.GetSection(DocumentOptions.Section))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<AudioOptions>().Bind(configuration.GetSection(AudioOptions.Section))
             .ValidateDataAnnotations().ValidateOnStart();
         return services;
     }

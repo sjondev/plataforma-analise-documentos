@@ -1,0 +1,134 @@
+using AnaliseDocumentos.Application.Audio;
+using AnaliseDocumentos.Domain.Documents;
+
+namespace AnaliseDocumentos.UnitTests;
+
+public sealed class AudioTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Limpeza_junta_palavras_quebradas_e_linhas_mas_mantem_paragrafos()
+    {
+        var text = AudioText.Clean("A infor-\nmação do  rela-\r\ntório e mais um pouco de texto\ncontinua aqui.\n\nNovo parágrafo do Rio-\nSão Paulo.");
+        text.Should().Be("A informação do relatório e mais um pouco de texto continua aqui.\n\nNovo parágrafo do Rio- São Paulo.");
+        AudioText.Clean("   \n ").Should().BeEmpty();
+        AudioText.Clean(null).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Valor de R$ 1.500,00 pago.", "Valor de 1500 reais pago.")]
+    [InlineData("Custou R$ 2,50 e US$ 1,00.", "Custou 2 reais e 50 centavos e 1 dólar.")]
+    [InlineData("Total de R$ 3.000.000,00 no ano.", "Total de 3000000 de reais no ano.")]
+    [InlineData("Assinado em 02/12/2026.", "Assinado em 2 de dezembro de 2026.")]
+    [InlineData("Desde 01/03/99 até hoje.", "Desde primeiro de março de 1999 até hoje.")]
+    [InlineData("Reunião às 14h30 e às 9h.", "Reunião às 14 horas e 30 minutos e às 9 horas.")]
+    [InlineData("O Sr. Silva e a Dra. Ana assinaram.", "O senhor Silva e a doutora Ana assinaram.")]
+    [InlineData("Conforme o art. 5º, § 2º, nº 10.", "Conforme o artigo 5º, parágrafo 2º, número 10.")]
+    [InlineData("Veja as páginas 10-20 e a p. 7.", "Veja as páginas 10 a 20 e a página 7.")]
+    [InlineData("CEP 01310-100 e ano 2024-2025.", "CEP 01310-100 e ano 2024 a 2025.")]
+    [InlineData("Mais em https://www.gov.br/saude/x?y=1 hoje.", "Mais em endereço gov.br hoje.")]
+    [InlineData("Como mostrado [12], o efeito cresce [3, 4].", "Como mostrado, o efeito cresce.")]
+    [InlineData("Papel, caneta etc. Depois saímos.", "Papel, caneta etcétera. Depois saímos.")]
+    [InlineData("Empresa X Ltda. e outras etc. e tal.", "Empresa X limitada e outras etcétera e tal.")]
+    [InlineData("No 2024 não muda; a casa. Fim.", "No 2024 não muda; a casa. Fim.")]
+    [InlineData("O prazo — de 30 dias — acabou.", "O prazo, de 30 dias, acabou.")]
+    public void Escreve_por_extenso_o_que_a_voz_le_mal(string input, string expected) =>
+        AudioText.Speakable(input).Should().Be(expected);
+
+    [Fact]
+    public void Pagina_sem_numero_cabecalho_rodape_nem_nota_e_com_pausa_nos_titulos_e_itens()
+    {
+        var pages = Enumerable.Range(1, 6).Select(n =>
+            $"RELATÓRIO ANUAL 2024\nConteúdo da página {n} continua\naqui.\nPágina {n} de 6").ToList();
+        var repeated = AudioText.RepeatedEdgeLines(pages.Cast<string?>().ToList());
+        AudioText.ForPage(pages[2], null, repeated).Should().Be("Conteúdo da página 3 continua aqui.");
+
+        var blocks = """[{"role":"Heading1","text":"Introdução"},{"role":"Paragraph","text":"Texto do capítulo."},{"role":"Footnote","text":"1 Nota que não deve ser lida."},{"role":"ListItem","text":"• primeiro item\n• segundo item"}]""";
+        AudioText.ForPage("ignorado", blocks).Should().Be("Introdução.\n\nTexto do capítulo.\n\nprimeiro item.\n\nsegundo item.");
+        AudioText.ForPage("12").Should().BeEmpty("página só com o número não tem o que ler");
+    }
+
+    [Fact]
+    public void Titulo_sem_pontuacao_vira_paragrafo_mas_linhas_de_coluna_estreita_nao()
+    {
+        AudioText.ForPage("CONTRATO DE SERVIÇOS\nCláusula 1 - Do objeto\nO contratante e a contratada firmam este contrato de prestação\nde serviços nos termos abaixo, que as partes aceitam.")
+            .Should().Be("CONTRATO DE SERVIÇOS.\n\nCláusula 1, Do objeto.\n\nO contratante e a contratada firmam este contrato de prestação de serviços nos termos abaixo, que as partes aceitam.");
+
+        // Coluna estreita: todas as linhas são curtas, nenhuma é título.
+        AudioText.ForPage("O documento foi assinado por\nJoão Silva e por Maria\nSouza no mesmo dia.")
+            .Should().Be("O documento foi assinado por João Silva e por Maria Souza no mesmo dia.");
+    }
+
+    [Fact]
+    public void Divide_mantendo_os_paragrafos()
+    {
+        var parts = AudioText.Split("Primeira frase. Segunda frase.\n\nOutro parágrafo.", 1000).ToList();
+        parts.Should().Equal("Primeira frase. Segunda frase.\n\nOutro parágrafo.");
+    }
+
+    [Fact]
+    public void Divide_no_fim_das_frases_sem_passar_do_limite()
+    {
+        var sentence = "Esta é uma frase de tamanho médio para o teste.";
+        var text = string.Join(' ', Enumerable.Repeat(sentence, 20));
+        var parts = AudioText.Split(text, 200).ToList();
+        parts.Should().HaveCountGreaterThan(1);
+        parts.Should().OnlyContain(p => p.Length <= 200 && p.EndsWith('.'));
+        string.Join(' ', parts).Should().Be(text);
+    }
+
+    [Fact]
+    public void Frase_enorme_e_cortada_entre_palavras()
+    {
+        var text = string.Join(' ', Enumerable.Repeat("palavra", 100));
+        var parts = AudioText.Split(text, 120).ToList();
+        parts.Should().OnlyContain(p => p.Length <= 120 && !p.StartsWith(' '));
+        parts.SelectMany(p => p.Split(' ')).Should().HaveCount(100).And.OnlyContain(w => w == "palavra");
+    }
+
+    [Fact]
+    public void Audio_passa_por_fila_geracao_e_pronto_ou_falha_e_nova_tentativa()
+    {
+        var audio = new DocumentAudio(Guid.NewGuid(), Guid.NewGuid(), 1, 10, "  Capítulo 1 ", "Local", "pt_BR-faber-medium", 1.25, Now);
+        audio.Status.Should().Be(AudioStatus.Queued);
+        audio.Title.Should().Be("Capítulo 1");
+
+        audio.Start();
+        audio.ReportProgress(150);
+        audio.ProgressPercent.Should().Be(99, "100% só quando o arquivo estiver guardado");
+        audio.Fail(new string('x', 900), Now);
+        audio.Status.Should().Be(AudioStatus.Failed);
+        audio.FailureReason.Should().HaveLength(500);
+
+        audio.Retry(Now);
+        audio.Status.Should().Be(AudioStatus.Queued);
+        audio.FailureReason.Should().BeNull();
+        audio.Complete("chave.mp3", 1234, 60.5, 900, 2, Now);
+        audio.Status.Should().Be(AudioStatus.Ready);
+        audio.ProgressPercent.Should().Be(100);
+        audio.SkippedPages.Should().Be(2);
+
+        var invalid = () => new DocumentAudio(Guid.NewGuid(), Guid.NewGuid(), 5, 4, null, "Local", "v", 1, Now);
+        invalid.Should().Throw<ArgumentException>();
+    }
+
+    [Theory]
+    [InlineData(1, 30, null, "Contrato.mp3")]
+    [InlineData(3, 3, null, "Contrato - página 3.mp3")]
+    [InlineData(2, 9, null, "Contrato - páginas 2 a 9.mp3")]
+    [InlineData(2, 9, "Cap. 1: Introdução?", "Contrato - Cap. 1  Introdução.mp3")]
+    public void Nome_do_arquivo_diz_o_que_o_audio_cobre(int start, int end, string? title, string expected)
+    {
+        var audio = new DocumentAudio(Guid.NewGuid(), Guid.NewGuid(), start, end, title, "Local", "v", 1, Now);
+        AudioService.FileName("Contrato", audio, 30).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Arquivo_fica_junto_dos_derivados_do_documento()
+    {
+        var id = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        AudioService.StorageKeyFor("users/abc/documents/def.pdf", id)
+            .Should().Be("users/abc/documents/def/audio/11111111222233334444555555555555.mp3");
+    }
+}

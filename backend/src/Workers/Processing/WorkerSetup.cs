@@ -42,6 +42,8 @@ public static class WorkerSetup
                     x.AddConsumer<IndexDocumentConsumer>(typeof(IndexJobDefinition<IndexDocumentConsumer>));
                     x.AddConsumer<IndexDocumentFaultConsumer>();
                     x.AddConsumer<DeleteDocumentIndexConsumer>(typeof(IndexJobDefinition<DeleteDocumentIndexConsumer>));
+                    x.AddConsumer<GenerateDocumentAudioConsumer>(typeof(GenerateDocumentAudioConsumerDefinition));
+                    x.AddConsumer<GenerateDocumentAudioFaultConsumer>();
                 }
 
                 if (ai)

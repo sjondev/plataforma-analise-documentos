@@ -85,7 +85,7 @@ jobs:
       - name: Validar Compose
         run: cp .env.example .env && docker compose config -q
       - name: Construir imagens
-        run: docker compose build api worker web
+        run: docker compose build api worker web tts
 
   secrets:
     name: Busca de segredos

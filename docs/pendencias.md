@@ -31,13 +31,12 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 - [x] **Modo offline**: "Guardar no aparelho" na web (Cache Storage) e no app (PDF fixado e texto das páginas), para
       ler e ouvir sem internet; apagado ao sair da conta (ADR-0011). Testado sem internet no navegador (Chromium).
       Falta conferir no Safari do iPhone instalado como app e no emulador Android.
-- [ ] **Modo sigiloso** para documentos confidenciais (ex.: de advogado): uma área privada no app e na web em que
-      o PDF abre só no aparelho, sem ser enviado nem salvo no servidor, e funciona offline. Nesse modo ficam
-      bloqueados o MP3 para baixar, a exportação e o envio para a IA. Os termos e a tela avisam que, se o documento
-      vazar pelo aparelho, a responsabilidade é do cliente. Limite que precisa ser dito ao cliente: o navegador não
-      impede captura de tela nem gravação; no app nativo (Fase 6) dá para bloquear captura no Android e detectar no iPhone.
-      Ao entrar no modo, um aviso em destaque (popup) explica as regras e a responsabilidade; o aceite desse termo fica
-      gravado na conta, com data e versão do termo, e é pedido de novo quando o termo mudar.
+- [x] **Modo sigiloso**: "Modo sigiloso" na biblioteca (web e app) abre um PDF do aparelho sem enviar ao servidor,
+      só para ler e ouvir (vozes do aparelho). IA, busca, destaques, estudo, MP3 e exportação não existem nesse modo.
+      Termo em popup, com aceite gravado na conta (versão, data, navegador/aparelho) e pedido de novo quando a versão
+      muda (ADR-0012). Android bloqueia captura (FLAG_SECURE); iPhone só detecta e avisa; navegador não bloqueia.
+      Testado no Chromium (nenhum dado do PDF sai do navegador) e com testes do app. Falta conferir no emulador
+      Android (bloqueio de captura) e num iPhone (aviso de captura), que não dá para rodar neste ambiente.
 - [ ] **Voz paga para o "Ouvir"** (ex.: vozes neurais de um provedor de TTS), como opção para vender a um cliente.
       Hoje usa a voz grátis do aparelho.
 

@@ -49,8 +49,13 @@ class ListeningState {
   );
 }
 
+/// De onde vem o texto de cada página, já dividido em frases.
+abstract interface class PageTextSource {
+  Future<List<String>> sentencesOf(int page);
+}
+
 /// Texto das páginas, em blocos de 50 (GET /documents/{id}/pages), guardado no aparelho para ouvir sem internet.
-class PageTexts {
+class PageTexts implements PageTextSource {
   PageTexts(this._ref, this.documentId);
 
   final Ref _ref;
@@ -59,6 +64,7 @@ class PageTexts {
 
   static const blockSize = 50;
 
+  @override
   Future<List<String>> sentencesOf(int page) async {
     final start = ((page - 1) ~/ blockSize) * blockSize + 1;
     final pages = await (_blocks[start] ??= _load(start));
@@ -81,15 +87,41 @@ Future<List<PageResponse>> loadPageBlock(JsonCache cache, ApiClient api, String 
   return result.value;
 }
 
+/// Escolhe uma voz em português que funciona sem internet (Android informa `network_required`; no iPhone
+/// todas as vozes são do aparelho). Vozes online mandam o texto para um servidor: no modo sigiloso, não servem.
+Map<String, String>? pickLocalVoice(List<Object?> voices) {
+  final candidates = voices
+      .whereType<Map<Object?, Object?>>()
+      .map((v) => v.map((k, value) => MapEntry('$k', '$value')))
+      .where((v) => (v['locale'] ?? '').toLowerCase().replaceAll('_', '-').startsWith('pt'))
+      .where((v) => v['network_required'] != '1' && !(v['features'] ?? '').contains('notInstalled'))
+      .toList();
+  if (candidates.isEmpty) return null;
+  int score(Map<String, String> v) => v['locale']!.toLowerCase().replaceAll('_', '-') == 'pt-br' ? 1 : 0;
+  candidates.sort((a, b) => score(b) - score(a));
+  final voice = candidates.first;
+  return {
+    'name': voice['name'] ?? '',
+    'locale': voice['locale'] ?? '',
+    if (voice['identifier'] != null) 'identifier': voice['identifier']!,
+  };
+}
+
 /// "Ouvir": lê o texto do documento em voz alta com a voz do próprio aparelho (português do Brasil),
 /// frase por frase, e guarda a página e a frase no progresso para continuar de onde parou.
+/// Com um [ListeningArgs.source] próprio (modo sigiloso), o texto vem do PDF no aparelho, o progresso não é
+/// enviado e só vozes que funcionam sem internet são usadas.
 class ListeningController extends Notifier<ListeningState> {
-  ListeningController(this.documentId, this.pageCount);
+  ListeningController(this.documentId, this.pageCount, this.source);
 
   final String documentId;
   final int pageCount;
+  final PageTextSource? source;
   late final FlutterTts _tts;
-  late final PageTexts _texts;
+  late final PageTextSource _texts;
+  bool _noLocalVoice = false;
+
+  bool get _confidential => source != null;
   int _token = 0;
 
   /// Avisado quando a leitura muda de página, para o leitor acompanhar.
@@ -98,7 +130,7 @@ class ListeningController extends Notifier<ListeningState> {
   @override
   ListeningState build() {
     _tts = FlutterTts();
-    _texts = PageTexts(ref, documentId);
+    _texts = source ?? PageTexts(ref, documentId);
     unawaited(_setup());
     ref.onDispose(() {
       _token++;
@@ -111,6 +143,14 @@ class ListeningController extends Notifier<ListeningState> {
     await _tts.awaitSpeakCompletion(true);
     await _tts.setLanguage('pt-BR');
     await _tts.setSpeechRate(_platformRate(state.rate));
+    if (_confidential) {
+      final voice = pickLocalVoice((await _tts.getVoices as List?) ?? const []);
+      if (voice == null) {
+        _noLocalVoice = true;
+      } else {
+        await _tts.setVoice(voice);
+      }
+    }
   }
 
   /// No flutter_tts, 0,5 é a velocidade normal no Android e no iPhone.
@@ -124,6 +164,14 @@ class ListeningController extends Notifier<ListeningState> {
   /// Começa a ler a partir de uma página e frase (ou continua de onde pausou).
   Future<void> play({int? page, int? sentence}) async {
     final token = ++_token;
+    if (_noLocalVoice) {
+      state = state.copyWith(
+        status: ListeningStatus.stopped,
+        notice: 'Não há voz em português instalada no aparelho. No modo sigiloso, vozes online não são usadas.',
+      );
+      return;
+    }
+
     var p = page ?? state.page;
     var s = sentence ?? state.sentence;
     state = state.copyWith(status: ListeningStatus.loading, clearNotice: true);
@@ -146,7 +194,7 @@ class ListeningController extends Notifier<ListeningState> {
         }
 
         state = state.copyWith(status: ListeningStatus.playing, page: p, sentence: s, text: sentences[s]);
-        unawaited(ref.read(pendingSyncProvider).saveProgress(documentId, p, s));
+        if (!_confidential) unawaited(ref.read(pendingSyncProvider).saveProgress(documentId, p, s));
         await _tts.speak(sentences[s]);
         if (token != _token) return;
         s++;
@@ -192,8 +240,8 @@ class ListeningController extends Notifier<ListeningState> {
   }
 }
 
-typedef ListeningArgs = ({String documentId, int pageCount});
+typedef ListeningArgs = ({String documentId, int pageCount, PageTextSource? source});
 
 final listeningProvider = NotifierProvider.autoDispose.family<ListeningController, ListeningState, ListeningArgs>(
-  (args) => ListeningController(args.documentId, args.pageCount),
+  (args) => ListeningController(args.documentId, args.pageCount, args.source),
 );

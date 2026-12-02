@@ -41,6 +41,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Biblioteca'),
+        actions: [
+          IconButton(
+            tooltip: 'Modo sigiloso: ler um PDF sem enviar ao servidor',
+            icon: const Icon(Icons.lock_outline),
+            onPressed: () => context.push('/sigiloso'),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(112),
           child: Padding(

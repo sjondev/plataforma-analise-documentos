@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCurrentUser, login, logout } from './api';
 import { clearOffline } from '../offline/offlineStore';
+import { forgetConfidentialTerm } from '../confidential/api';
 
 export const sessionKey = ['session'] as const;
 
@@ -26,6 +27,7 @@ export function useLogout() {
       // guardado no aparelho para ler sem internet.
       client.clear();
       void clearOffline();
+      forgetConfidentialTerm();
       client.setQueryData(sessionKey, null);
     },
   });

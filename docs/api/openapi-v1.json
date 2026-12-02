@@ -5,6 +5,105 @@
     "version": "1.0"
   },
   "paths": {
+    "/api/v1/account/terms/confidential-mode": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Termo do modo sigiloso (versão atual e texto) e o último aceite do usuário. Se `needsAcceptance` for\r\nverdadeiro, o app mostra o termo antes de abrir um documento sigiloso.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/terms/confidential-mode/acceptances": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Grava o aceite do termo do modo sigiloso, com a versão, a data e o navegador ou aparelho. Se a versão enviada\r\nnão for a atual (o termo mudou), responde 409 e o app precisa mostrar o texto novo.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/export": {
       "get": {
         "tags": [
@@ -7609,6 +7708,19 @@
   },
   "components": {
     "schemas": {
+      "AcceptTermRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ActivityItem": {
         "required": [
           "at",
@@ -8256,6 +8368,45 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConfidentialTermResponse": {
+        "required": [
+          "needsAcceptance",
+          "term",
+          "text",
+          "title",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "acceptedVersion": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needsAcceptance": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

@@ -90,6 +90,9 @@ Estado com Riverpod. O cliente da API é gerado com `swagger_parser` (Dio, model
 - "Guardar no aparelho" (tela do documento) baixa o PDF e o texto das páginas para ler e ouvir sem internet;
   fica fora da limpeza automática do cache e é apagado ao sair da conta (ADR-0011). Os arquivos não têm
   criptografia própria, só a do sistema. Ainda não testado no emulador.
+- Modo sigiloso (ícone de cadeado na biblioteca): PDF aberto só na memória, sem enviar ao servidor (ADR-0012).
+  No Android bloqueia captura de tela (`FLAG_SECURE`); no iPhone só detecta e avisa. Ainda não testado no
+  emulador nem num iPhone.
 - Revisão de flashcard feita sem internet: o servidor calcula a próxima data na hora em que recebe, não na hora
   da revisão.
 - A pasta `web/` existe só para os testes de tela no navegador; o app web oficial é o `frontend/`.

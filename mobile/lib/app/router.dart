@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/confidential/confidential_page.dart';
 import '../features/account/account_page.dart';
 import '../features/analyses/analyses_page.dart';
 import '../features/auth/auth_controller.dart';
@@ -66,6 +67,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(path: '/sigiloso', builder: (_, _) => const ConfidentialPage()),
       GoRoute(
         path: '/revisar',
         builder: (_, state) => ReviewPage(documentId: state.uri.queryParameters['documento']),

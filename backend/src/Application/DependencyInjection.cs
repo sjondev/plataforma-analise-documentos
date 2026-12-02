@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<CategoryService>();
         services.AddScoped<HighlightService>();
         services.AddScoped<StudyService>();
+        services.AddScoped<Privacy.ConfidentialModeService>();
         services.AddScoped<ComparisonService>();
         services.AddScoped<ExportService>();
         services.AddScoped<HistoryService>();

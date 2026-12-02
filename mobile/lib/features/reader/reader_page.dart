@@ -113,8 +113,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
         children: [
           Expanded(child: _viewer()),
           if (doc != null && pageCount > 0)
-            _ListenBar(
-              args: (documentId: widget.id, pageCount: pageCount),
+            ListenBar(
+              args: (documentId: widget.id, pageCount: pageCount, source: null),
               currentPage: _page,
               startSentence: _startPage == _page ? _startSentence : null,
               onFollow: (p) => _controller.goToPage(pageNumber: p),
@@ -170,8 +170,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
   }
 }
 
-class _ListenBar extends ConsumerStatefulWidget {
-  const _ListenBar({required this.args, required this.currentPage, required this.onFollow, this.startSentence});
+/// Barra do "Ouvir" embaixo do leitor (também usada no modo sigiloso).
+class ListenBar extends ConsumerStatefulWidget {
+  const ListenBar({super.key, required this.args, required this.currentPage, required this.onFollow, this.startSentence});
 
   final ListeningArgs args;
   final int currentPage;
@@ -181,10 +182,10 @@ class _ListenBar extends ConsumerStatefulWidget {
   final void Function(int page) onFollow;
 
   @override
-  ConsumerState<_ListenBar> createState() => _ListenBarState();
+  ConsumerState<ListenBar> createState() => _ListenBarState();
 }
 
-class _ListenBarState extends ConsumerState<_ListenBar> {
+class _ListenBarState extends ConsumerState<ListenBar> {
   static const _rates = [0.75, 1.0, 1.25, 1.5, 2.0];
 
   @override

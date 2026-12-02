@@ -92,6 +92,7 @@ public sealed class AccountDataService(
                 await WriteJsonAsync(zip, "geracoes-de-estudo.json", await db.StudyGenerations.AsNoTracking().Where(g => g.OwnerId == userId).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "comparacoes.json", await db.Comparisons.AsNoTracking().Include(c => c.Documents).Where(c => c.OwnerId == userId).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "uso-de-ia.json", await db.AiUsages.AsNoTracking().Where(u => u.UserId == userId).OrderBy(u => u.CreatedAt).ToListAsync(ct), ct);
+                await WriteJsonAsync(zip, "termos-aceitos.json", await db.TermAcceptances.AsNoTracking().Where(t => t.UserId == userId).OrderBy(t => t.AcceptedAt).Select(t => new { t.Term, t.Version, t.AcceptedAt, t.UserAgent }).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "sessoes.json", await db.UserSessions.AsNoTracking().Where(s => s.UserId == userId).Select(s => new { s.Id, s.CreatedAt, s.LastSeenAt, s.ExpiresAt, s.RevokedAt, s.UserAgent }).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "registro-de-atividades.json", await db.AuditEvents.AsNoTracking().Where(a => a.UserId == userId).OrderBy(a => a.OccurredAt).ToListAsync(ct), ct);
             }

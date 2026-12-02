@@ -56,10 +56,17 @@ armazenamento seguro → chamadas com Bearer → app/refresh antes de vencer (ou
 
 | Rota | Para quê |
 | --- | --- |
-| `GET /account/export` | Baixa um ZIP com tudo da conta: perfil, documentos originais, texto das páginas, análises, conversas, estudo, destaques, uso de IA, sessões e registro de atividades. Fica registrado no histórico de atividades. |
+| `GET /account/export` | Baixa um ZIP com tudo da conta: perfil, documentos originais, texto das páginas, análises, conversas, estudo, destaques, uso de IA, termos aceitos, sessões e registro de atividades. Fica registrado no histórico de atividades. |
 | `DELETE /account` | Corpo `{ "password": "..." }`. Senha errada: 400 "Senha incorreta.". Certa: apaga a conta e tudo dela, encerra a sessão e responde 204. Os arquivos guardados e o índice de busca são apagados pelo worker, a partir de mensagens gravadas na mesma transação (outbox), então não se perdem se o worker estiver parado. |
 
+| `GET /account/terms/confidential-mode` | Termo do modo sigiloso: `{ term, version, title, text, acceptedVersion, acceptedAt, needsAcceptance }`. `needsAcceptance` é verdadeiro se a pessoa nunca aceitou ou aceitou uma versão anterior. O texto está em Markdown simples (um item de lista por linha). |
+| `POST /account/terms/confidential-mode/acceptances` | Corpo `{ "version": 1 }`. Grava o aceite com a versão, a data e o navegador ou aparelho (User-Agent), e registra `privacy.term_accepted` no histórico de atividades. Responde o mesmo corpo do `GET`. Versão diferente da atual: 409 "O termo do modo sigiloso mudou...". Cada aceite é um registro novo (o histórico fica guardado) e entra no `termos-aceitos.json` do `GET /account/export`. |
+
 **Fluxo:** tela Conta → "Baixar meus dados" → `GET /account/export`. "Excluir conta" → senha → `DELETE /account` → tela de entrar.
+
+**Modo sigiloso:** biblioteca → "Modo sigiloso" → `GET /account/terms/confidential-mode` → se `needsAcceptance`,
+popup com o termo → "Li e aceito" → `POST .../acceptances` → escolher o PDF. O PDF é aberto no aparelho e nunca é
+enviado: não há rota para ele. Sem internet, web e app usam o último termo guardado no aparelho (se já aceito).
 
 A retenção roda sozinha na API a cada 6 horas (sem rota): registro de atividades com mais de 180 dias, sessões
 encerradas há mais de 30 dias, uso de IA com mais de 400 dias e contas sem e-mail confirmado há mais de 7 dias são

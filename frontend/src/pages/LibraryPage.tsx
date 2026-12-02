@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
@@ -34,6 +34,7 @@ const sorts: { value: NonNullable<DocumentListQuery['Sort']>; label: string }[] 
  * e lista virtualizada com carregamento contínuo. Os filtros ficam na URL (voltar mantém a tela).
  */
 export function LibraryPage() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const debouncedSearch = useDebounced(search.trim());
@@ -121,7 +122,17 @@ export function LibraryPage() {
           <h1>Biblioteca</h1>
           <p className={styles.subtitle}>{list.isSuccess ? (total === 1 ? '1 documento' : `${total} documentos`) : ' '}</p>
         </div>
-        <UploadButton folderId={currentFolder?.id ?? null} />
+        <div className={styles.headerActions}>
+          <Button
+            variant="ghost"
+            icon={<Icon name="lock" size={18} />}
+            onClick={() => navigate('/sigiloso')}
+            title="Ler e ouvir um PDF sem enviar ao servidor"
+          >
+            Modo sigiloso
+          </Button>
+          <UploadButton folderId={currentFolder?.id ?? null} />
+        </div>
       </header>
 
       <UploadTray />

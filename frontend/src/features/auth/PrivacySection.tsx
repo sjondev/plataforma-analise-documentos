@@ -11,6 +11,7 @@ import { ApiError, errorMessage } from '../../services/api/errors';
 import { downloadFile } from '../study/api';
 import { deleteAccount, exportDataUrl } from './api';
 import { clearOffline } from '../offline/offlineStore';
+import { forgetConfidentialTerm } from '../confidential/api';
 import { sessionKey } from './useSession';
 import styles from '../../pages/AccountPage.module.css';
 
@@ -67,6 +68,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     try {
       await deleteAccount(password);
       await clearOffline();
+      forgetConfidentialTerm();
       client.clear();
       client.setQueryData(sessionKey, null);
       navigate('/entrar?conta=excluida', { replace: true });

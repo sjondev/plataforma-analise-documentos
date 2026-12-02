@@ -13,7 +13,7 @@ Plataforma para ler, ouvir, interpretar e estudar documentos PDF em português c
 | `scripts/` | Automação de desenvolvimento |
 | `security/` | Políticas e verificações de segurança |
 
-Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md), monitoramento em [ADR-0007](docs/adr/0007-observabilidade.md), LGPD em [ADR-0008](docs/adr/0008-privacidade-lgpd.md), publicação em [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md), aplicativo em [ADR-0010](docs/adr/0010-aplicativo-flutter.md), [ADR-0011](docs/adr/0011-documentos-no-aparelho.md). Rotas da API: [`docs/api/rotas.md`](docs/api/rotas.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
+Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md), monitoramento em [ADR-0007](docs/adr/0007-observabilidade.md), LGPD em [ADR-0008](docs/adr/0008-privacidade-lgpd.md), publicação em [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md), aplicativo em [ADR-0010](docs/adr/0010-aplicativo-flutter.md), documentos no aparelho em [ADR-0011](docs/adr/0011-documentos-no-aparelho.md), modo sigiloso em [ADR-0012](docs/adr/0012-modo-sigiloso.md). Rotas da API: [`docs/api/rotas.md`](docs/api/rotas.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
 Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Contrato: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
 
 ## O que já funciona

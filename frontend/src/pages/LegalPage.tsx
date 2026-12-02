@@ -59,6 +59,10 @@ export function PrivacyPage() {
           <li>Os PDFs que você envia, o texto extraído das páginas e as descrições de imagens e gráficos.</li>
           <li>O que você cria: pastas, etiquetas, marcadores, destaques, análises, conversas, flashcards e questionários.</li>
           <li>Sessões abertas (data e navegador) e um registro de atividades da conta, para segurança.</li>
+          <li>
+            O aceite do termo do modo sigiloso (versão, data e navegador ou aparelho). Documentos abertos no modo sigiloso não são enviados
+            nem guardados.
+          </li>
           <li>O uso de IA (quantidade de texto processado e custo), para aplicar o limite mensal.</li>
         </ul>
         <h2>Com quem compartilhamos</h2>

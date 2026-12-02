@@ -1134,6 +1134,37 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.ToTable("StudyGenerations", "app");
                 });
 
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Users.TermAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Term", "Version");
+
+                    b.ToTable("TermAcceptances", "app");
+                });
+
             modelBuilder.Entity("AnaliseDocumentos.Domain.Users.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1828,6 +1859,15 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.HasOne("AnaliseDocumentos.Domain.Documents.Document", null)
                         .WithMany()
                         .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Users.TermAcceptance", b =>
+                {
+                    b.HasOne("AnaliseDocumentos.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -30,6 +30,7 @@ const paths = {
   chevronLeft: 'm15 5-7 7 7 7',
   chevronRight: 'm9 5 7 7-7 7',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
+  lock: 'M6 11h12v10H6zm3 0V7a3 3 0 0 1 6 0v4',
   x: 'M6 6l12 12M18 6 6 18',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5m11-5v5h-5',
   grid: 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',

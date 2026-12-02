@@ -49,18 +49,17 @@ class LibraryState {
     bool clearError = false,
     DateTime? savedAt,
     bool clearSavedAt = false,
-  }) =>
-      LibraryState(
-        search: search ?? this.search,
-        filter: filter ?? this.filter,
-        items: items ?? this.items,
-        total: total ?? this.total,
-        page: page ?? this.page,
-        loading: loading ?? this.loading,
-        loadingMore: loadingMore ?? this.loadingMore,
-        error: clearError ? null : (error ?? this.error),
-        savedAt: clearSavedAt ? null : (savedAt ?? this.savedAt),
-      );
+  }) => LibraryState(
+    search: search ?? this.search,
+    filter: filter ?? this.filter,
+    items: items ?? this.items,
+    total: total ?? this.total,
+    page: page ?? this.page,
+    loading: loading ?? this.loading,
+    loadingMore: loadingMore ?? this.loadingMore,
+    error: clearError ? null : (error ?? this.error),
+    savedAt: clearSavedAt ? null : (savedAt ?? this.savedAt),
+  );
 }
 
 final libraryProvider = NotifierProvider<LibraryController, LibraryState>(LibraryController.new);
@@ -117,7 +116,10 @@ class LibraryController extends Notifier<LibraryState> {
     }
   }
 
-  Future<DocumentResponsePagedResponse> _fetch(int page) => ref.read(apiProvider).documents.getApiV1Documents(
+  Future<DocumentResponsePagedResponse> _fetch(int page) => ref
+      .read(apiProvider)
+      .documents
+      .getApiV1Documents(
         search: state.search.isEmpty ? null : state.search,
         favorite: state.filter == LibraryFilter.favorites ? true : null,
         status: state.filter == LibraryFilter.failed ? DocumentStatus.failed : null,
@@ -149,14 +151,16 @@ class LibraryController extends Notifier<LibraryState> {
     }
   }
 
-  void remove(String id) =>
-      state = state.copyWith(items: state.items.where((d) => d.id != id).toList(), total: state.total - 1);
+  void remove(String id) => state = state.copyWith(items: state.items.where((d) => d.id != id).toList(), total: state.total - 1);
 
   Future<void> toggleFavorite(DocumentResponse doc) async {
     final updated = await ref
         .read(apiProvider)
         .documents
-        .putApiV1DocumentsByIdFavorite(id: doc.id, body: FavoriteRequest(isFavorite: !doc.isFavorite));
+        .putApiV1DocumentsByIdFavorite(
+          id: doc.id,
+          body: FavoriteRequest(isFavorite: !doc.isFavorite),
+        );
     upsert(updated);
   }
 
@@ -177,13 +181,15 @@ class LibraryController extends Notifier<LibraryState> {
     }
 
     final doc = state.items[index];
-    upsert(DocumentResponse.fromJson({
-      ...doc.toJson(),
-      'status': status ?? doc.status,
-      'stage': event.data['stage'] ?? doc.stage,
-      'pagesProcessed': event.data['pagesProcessed'] ?? doc.pagesProcessed,
-      'pageCount': event.data['pageCount'] ?? doc.pageCount,
-      'progressPercent': event.data['progressPercent'] ?? doc.progressPercent,
-    }));
+    upsert(
+      DocumentResponse.fromJson({
+        ...doc.toJson(),
+        'status': status ?? doc.status,
+        'stage': event.data['stage'] ?? doc.stage,
+        'pagesProcessed': event.data['pagesProcessed'] ?? doc.pagesProcessed,
+        'pageCount': event.data['pageCount'] ?? doc.pageCount,
+        'progressPercent': event.data['progressPercent'] ?? doc.progressPercent,
+      }),
+    );
   }
 }

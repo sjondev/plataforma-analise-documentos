@@ -37,48 +37,77 @@ final routerProvider = Provider<GoRouter>((ref) {
       final path = state.uri.path;
       if (auth is AuthChecking) return path == '/carregando' ? null : '/carregando';
       final signedIn = auth is SignedIn || auth is SignedInOffline;
-      if (!signedIn) return _publicPaths.contains(path) ? null : '/entrar${state.uri.hasQuery && path == '/entrar' ? '?${state.uri.query}' : ''}';
+      if (!signedIn) return _publicPaths.contains(path) ? null : '/entrar';
       if (_publicPaths.contains(path) || path == '/carregando') return '/';
       return null;
     },
     routes: [
-      GoRoute(path: '/carregando', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
-      GoRoute(path: '/entrar', builder: (_, state) => LoginPage(notice: _notices[state.uri.queryParameters['aviso']])),
+      GoRoute(
+        path: '/carregando',
+        builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      ),
+      GoRoute(
+        path: '/entrar',
+        builder: (_, state) => LoginPage(notice: _notices[state.uri.queryParameters['aviso']]),
+      ),
       GoRoute(path: '/cadastro', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/esqueci-senha', builder: (_, _) => const ForgotPasswordPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _HomeShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const LibraryPage())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/revisoes', builder: (_, _) => const ReviewPage())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/conta', builder: (_, _) => const AccountPage())]),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/', builder: (_, _) => const LibraryPage())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/revisoes', builder: (_, _) => const ReviewPage())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/conta', builder: (_, _) => const AccountPage())],
+          ),
         ],
       ),
-      GoRoute(path: '/revisar', builder: (_, state) => ReviewPage(documentId: state.uri.queryParameters['documento'])),
+      GoRoute(
+        path: '/revisar',
+        builder: (_, state) => ReviewPage(documentId: state.uri.queryParameters['documento']),
+      ),
       GoRoute(
         path: '/documentos/:id',
         builder: (_, state) => DocumentPage(id: state.pathParameters['id']!),
         routes: [
           GoRoute(
             path: 'ler',
-            builder: (_, state) => ReaderPage(id: state.pathParameters['id']!, page: int.tryParse(state.uri.queryParameters['pagina'] ?? '')),
+            builder: (_, state) =>
+                ReaderPage(id: state.pathParameters['id']!, page: int.tryParse(state.uri.queryParameters['pagina'] ?? '')),
           ),
-          GoRoute(path: 'perguntar', builder: (_, state) => ConversationsPage(documentId: state.pathParameters['id']!)),
+          GoRoute(
+            path: 'perguntar',
+            builder: (_, state) => ConversationsPage(documentId: state.pathParameters['id']!),
+          ),
           GoRoute(
             path: 'analises',
             builder: (_, state) => AnalysesPage(documentId: state.pathParameters['id']!),
             routes: [
               GoRoute(
                 path: ':analysisId',
-                builder: (_, state) => AnalysisPage(documentId: state.pathParameters['id']!, analysisId: state.pathParameters['analysisId']!),
+                builder: (_, state) =>
+                    AnalysisPage(documentId: state.pathParameters['id']!, analysisId: state.pathParameters['analysisId']!),
               ),
             ],
           ),
-          GoRoute(path: 'estudo', builder: (_, state) => StudyPage(documentId: state.pathParameters['id']!)),
+          GoRoute(
+            path: 'estudo',
+            builder: (_, state) => StudyPage(documentId: state.pathParameters['id']!),
+          ),
         ],
       ),
-      GoRoute(path: '/conversas/:id', builder: (_, state) => ChatPage(id: state.pathParameters['id']!)),
-      GoRoute(path: '/questionarios/:id', builder: (_, state) => QuizPage(id: state.pathParameters['id']!)),
+      GoRoute(
+        path: '/conversas/:id',
+        builder: (_, state) => ChatPage(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/questionarios/:id',
+        builder: (_, state) => QuizPage(id: state.pathParameters['id']!),
+      ),
     ],
   );
 });
@@ -90,15 +119,15 @@ class _HomeShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.folder_outlined), selectedIcon: Icon(Icons.folder), label: 'Biblioteca'),
-            NavigationDestination(icon: Icon(Icons.style_outlined), selectedIcon: Icon(Icons.style), label: 'Revisar'),
-            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Conta'),
-          ],
-        ),
-      );
+    body: shell,
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: shell.currentIndex,
+      onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.folder_outlined), selectedIcon: Icon(Icons.folder), label: 'Biblioteca'),
+        NavigationDestination(icon: Icon(Icons.style_outlined), selectedIcon: Icon(Icons.style), label: 'Revisar'),
+        NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Conta'),
+      ],
+    ),
+  );
 }

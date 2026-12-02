@@ -38,7 +38,13 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
   Future<void> _answer(FlashcardDueItem item, ReviewGrade grade) async {
     setState(() => _sending = true);
     try {
-      await ref.read(apiProvider).study.postApiV1FlashcardsByIdReview(id: item.card.id, body: ReviewRequest(grade: grade));
+      await ref
+          .read(apiProvider)
+          .study
+          .postApiV1FlashcardsByIdReview(
+            id: item.card.id,
+            body: ReviewRequest(grade: grade),
+          );
     } catch (e) {
       final error = ApiError.from(e);
       if (!error.isOffline) {
@@ -88,7 +94,10 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
               LinearProgressIndicator(value: _index / cards.length),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text('${_index + 1} de ${cards.length} · ${item.documentTitle}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                child: Text(
+                  '${_index + 1} de ${cards.length} · ${item.documentTitle}',
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ),
               Expanded(
                 child: GestureDetector(
@@ -160,7 +169,8 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
     return EmptyView(
       icon: Icons.celebration_outlined,
       title: 'Revisão concluída: $total flashcard(s)',
-      message: '${_done[ReviewGrade.again] ?? 0} para rever em breve.'
+      message:
+          '${_done[ReviewGrade.again] ?? 0} para rever em breve.'
           '${_queued > 0 ? '\n$_queued resposta(s) sem internet serão enviadas quando a conexão voltar.' : ''}',
       action: FilledButton.tonal(onPressed: () => context.pop(), child: const Text('Voltar')),
     );

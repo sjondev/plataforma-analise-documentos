@@ -51,13 +51,13 @@ class ApiError implements Exception {
   }
 
   static String _byStatus(int? status) => switch (status) {
-        401 => 'Sua sessão terminou. Entre de novo.',
-        404 => 'Não encontrado.',
-        413 => 'Arquivo grande demais.',
-        429 => 'Muitas tentativas. Espere um pouco e tente de novo.',
-        final s? when s >= 500 => 'O servidor teve um problema. Tente de novo em instantes.',
-        _ => 'Não foi possível concluir.',
-      };
+    401 => 'Sua sessão terminou. Entre de novo.',
+    404 => 'Não encontrado.',
+    413 => 'Arquivo grande demais.',
+    429 => 'Muitas tentativas. Espere um pouco e tente de novo.',
+    final s? when s >= 500 => 'O servidor teve um problema. Tente de novo em instantes.',
+    _ => 'Não foi possível concluir.',
+  };
 
   @override
   String toString() => message;

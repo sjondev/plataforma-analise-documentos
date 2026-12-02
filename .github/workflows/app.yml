@@ -1,0 +1,98 @@
+name: Aplicativo
+
+# Análise, testes e builds do aplicativo Flutter (mobile/). Nada é publicado em loja:
+# o APK fica como artefato da execução para instalar no emulador ou num aparelho de teste.
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'docs/api/openapi-v1.json', '.github/workflows/app.yml']
+  pull_request:
+    paths: ['mobile/**', 'docs/api/openapi-v1.json', '.github/workflows/app.yml']
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Endereço da API gravado no APK (padrão http://10.0.2.2:3000, o computador visto pelo emulador Android)
+        required: false
+        default: http://10.0.2.2:3000
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.1
+  API_URL: ${{ inputs.api_url || 'http://10.0.2.2:3000' }}
+
+jobs:
+  testes:
+    name: Análise e testes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Dependências
+        run: flutter pub get
+      - name: Cliente da API em dia com o contrato
+        run: dart run swagger_parser && git diff --exit-code -- lib/core/api/generated
+      - name: Formatação
+        run: find lib test -name "*.dart" -not -path "*/generated/*" -print0 | xargs -0 dart format --line-length 140 --output none --set-exit-if-changed
+      - name: Análise
+        run: dart analyze --fatal-infos
+      - name: Testes
+        run: flutter test
+
+  android:
+    name: Android (APK de teste)
+    needs: testes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build
+        # Assinado com a chave de depuração: serve para testar, não para a Play Store.
+        run: flutter build apk --release --dart-define=API_URL="$API_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-android-teste
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+  ios:
+    name: iOS (compila sem assinar)
+    needs: testes
+    # Compilar para iPhone exige macOS. Sem conta Apple Developer não há assinatura nem TestFlight:
+    # aqui só se confirma que o app compila para iOS.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build
+        run: flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL"

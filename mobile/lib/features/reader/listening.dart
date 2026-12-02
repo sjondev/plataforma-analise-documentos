@@ -30,15 +30,22 @@ class ListeningState {
   final double rate;
   final String? notice;
 
-  ListeningState copyWith({ListeningStatus? status, int? page, int? sentence, String? text, double? rate, String? notice, bool clearNotice = false}) =>
-      ListeningState(
-        status: status ?? this.status,
-        page: page ?? this.page,
-        sentence: sentence ?? this.sentence,
-        text: text ?? this.text,
-        rate: rate ?? this.rate,
-        notice: clearNotice ? null : (notice ?? this.notice),
-      );
+  ListeningState copyWith({
+    ListeningStatus? status,
+    int? page,
+    int? sentence,
+    String? text,
+    double? rate,
+    String? notice,
+    bool clearNotice = false,
+  }) => ListeningState(
+    status: status ?? this.status,
+    page: page ?? this.page,
+    sentence: sentence ?? this.sentence,
+    text: text ?? this.text,
+    rate: rate ?? this.rate,
+    notice: clearNotice ? null : (notice ?? this.notice),
+  );
 }
 
 /// Texto das páginas, em blocos de 50 (GET /documents/{id}/pages), guardado no aparelho para ouvir sem internet.

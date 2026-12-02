@@ -84,7 +84,11 @@ class EmptyView extends StatelessWidget {
             Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
             if (message != null) ...[
               const SizedBox(height: 6),
-              Text(message!, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
             ],
             if (action != null) ...[const SizedBox(height: 16), action!],
           ],
@@ -101,3 +105,28 @@ void showMessage(BuildContext context, String message) {
 }
 
 void showError(BuildContext context, Object error) => showMessage(context, ApiError.from(error).message);
+
+/// Faixa que explica por que as funções de IA não aparecem (chave não configurada no servidor).
+class AiUnavailableBanner extends StatelessWidget {
+  const AiUnavailableBanner({super.key, this.reason});
+
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(Icons.smart_toy_outlined, color: colors.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(child: Text('A IA não está disponível. ${reason ?? ''}'.trim())),
+          ],
+        ),
+      ),
+    );
+  }
+}

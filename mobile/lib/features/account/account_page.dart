@@ -28,7 +28,12 @@ class AccountPage extends ConsumerWidget {
       final dir = await getTemporaryDirectory();
       final path = '${dir.path}/meus-dados.zip';
       await ref.read(dioProvider).download('/api/v1/account/export', path, options: Options(receiveTimeout: const Duration(minutes: 5)));
-      await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: 'application/zip')], title: 'Meus dados'));
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path, mimeType: 'application/zip')],
+          title: 'Meus dados',
+        ),
+      );
       await File(path).delete().catchError((_) => File(path));
     } catch (e) {
       if (context.mounted) showError(context, e);

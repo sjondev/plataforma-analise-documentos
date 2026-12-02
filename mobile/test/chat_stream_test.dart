@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('separa os eventos e guarda o que ainda está chegando', () {
-    const text = 'event: sources\ndata: {"sources":[{"number":1,"documentId":"d","documentTitle":"Contrato","page":3,"pageEnd":3,'
+    const text =
+        'event: sources\ndata: {"sources":[{"number":1,"documentId":"d","documentTitle":"Contrato","page":3,"pageEnd":3,'
         '"section":null,"excerpt":"trecho","isVisualElement":false}],"semanticSearchAvailable":true}\n\n'
         'event: delta\ndata: {"text":"O valor é"}\n\r\n'
         'event: delta\ndata: {"text":" R\$ 8';

@@ -29,7 +29,10 @@ class _QuizPageState extends ConsumerState<QuizPage> {
   Future<void> _submit(QuizResponse quiz) async {
     setState(() => _sending = true);
     try {
-      final result = await ref.read(apiProvider).study.postApiV1QuizzesByQuizIdAttempts(
+      final result = await ref
+          .read(apiProvider)
+          .study
+          .postApiV1QuizzesByQuizIdAttempts(
             quizId: quiz.id,
             body: SubmitQuizRequest(answers: [for (final q in quiz.questions) _answers[q.id]!]),
           );
@@ -117,7 +120,13 @@ class _QuizPageState extends ConsumerState<QuizPage> {
           ),
           const Divider(height: 24),
         ],
-        FilledButton.tonal(onPressed: () => setState(() { _result = null; _answers.clear(); }), child: const Text('Responder de novo')),
+        FilledButton.tonal(
+          onPressed: () => setState(() {
+            _result = null;
+            _answers.clear();
+          }),
+          child: const Text('Responder de novo'),
+        ),
       ],
     );
   }

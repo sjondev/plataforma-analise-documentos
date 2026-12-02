@@ -78,9 +78,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
         final bytes = await files.download(widget.id);
         if (mounted) setState(() => _bytes = bytes);
       } else {
-        final path = await files.ensure(widget.id, cancel: _cancel, onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
-        });
+        final path = await files.ensure(
+          widget.id,
+          cancel: _cancel,
+          onProgress: (p) {
+            if (mounted) setState(() => _progress = p);
+          },
+        );
         if (mounted) setState(() => _path = path);
       }
     } catch (e) {
@@ -103,18 +107,18 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(doc?.title ?? 'Leitor', maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          if (pageCount > 0)
-            TextButton(
-              onPressed: () => _askPage(pageCount),
-              child: Text('$_page / $pageCount'),
-            ),
-        ],
+        actions: [if (pageCount > 0) TextButton(onPressed: () => _askPage(pageCount), child: Text('$_page / $pageCount'))],
       ),
       body: Column(
         children: [
           Expanded(child: _viewer()),
-          if (doc != null && pageCount > 0) _ListenBar(args: (documentId: widget.id, pageCount: pageCount), currentPage: _page, startSentence: _startPage == _page ? _startSentence : null, onFollow: (p) => _controller.goToPage(pageNumber: p)),
+          if (doc != null && pageCount > 0)
+            _ListenBar(
+              args: (documentId: widget.id, pageCount: pageCount),
+              currentPage: _page,
+              startSentence: _startPage == _page ? _startSentence : null,
+              onFollow: (p) => _controller.goToPage(pageNumber: p),
+            ),
         ],
       ),
     );
@@ -214,7 +218,11 @@ class _ListenBarState extends ConsumerState<_ListenBar> {
                 ),
               Row(
                 children: [
-                  IconButton(tooltip: 'Frase anterior', icon: const Icon(Icons.skip_previous), onPressed: playing ? () => controller.skip(-1) : null),
+                  IconButton(
+                    tooltip: 'Frase anterior',
+                    icon: const Icon(Icons.skip_previous),
+                    onPressed: playing ? () => controller.skip(-1) : null,
+                  ),
                   IconButton.filled(
                     tooltip: playing ? 'Pausar' : 'Ouvir',
                     icon: Icon(playing ? Icons.pause : Icons.play_arrow),
@@ -229,18 +237,23 @@ class _ListenBarState extends ConsumerState<_ListenBar> {
                       }
                     },
                   ),
-                  IconButton(tooltip: 'Próxima frase', icon: const Icon(Icons.skip_next), onPressed: playing ? () => controller.skip(1) : null),
-                  IconButton(tooltip: 'Parar', icon: const Icon(Icons.stop), onPressed: state.status == ListeningStatus.stopped ? null : controller.stop),
+                  IconButton(
+                    tooltip: 'Próxima frase',
+                    icon: const Icon(Icons.skip_next),
+                    onPressed: playing ? () => controller.skip(1) : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Parar',
+                    icon: const Icon(Icons.stop),
+                    onPressed: state.status == ListeningStatus.stopped ? null : controller.stop,
+                  ),
                   const Spacer(),
                   PopupMenuButton<double>(
                     tooltip: 'Velocidade',
                     initialValue: state.rate,
                     onSelected: controller.setRate,
-                    itemBuilder: (_) => [for (final r in _rates) PopupMenuItem(value: r, child: Text('${r}x'.replaceAll('.', ',')))],
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text('${state.rate}x'.replaceAll('.', ',')),
-                    ),
+                    itemBuilder: (_) => [for (final r in _rates) PopupMenuItem(value: r, child: Text(_rateLabel(r)))],
+                    child: Padding(padding: const EdgeInsets.all(12), child: Text(_rateLabel(state.rate))),
                   ),
                 ],
               ),
@@ -251,3 +264,6 @@ class _ListenBarState extends ConsumerState<_ListenBar> {
     );
   }
 }
+
+String _rateLabel(double rate) =>
+    '${rate.toStringAsFixed(rate == rate.roundToDouble() ? 0 : 2).replaceFirst(RegExp(r'0$'), '')}x'.replaceAll('.', ',');

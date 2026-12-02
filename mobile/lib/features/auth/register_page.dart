@@ -44,7 +44,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       _error = null;
     });
     try {
-      await ref.read(apiProvider).auth.postApiV1AuthRegister(
+      await ref
+          .read(apiProvider)
+          .auth
+          .postApiV1AuthRegister(
             body: RegisterRequest(email: _email.text.trim(), password: _password.text, displayName: _name.text.trim()),
           );
       if (mounted) context.go('/entrar?aviso=conta-criada');

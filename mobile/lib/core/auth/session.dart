@@ -17,7 +17,7 @@ const appClientName = 'flutter';
 /// chegam no meio esperam a mesma.
 class SessionManager {
   SessionManager({required this.store, required String baseUrl, Dio? authDio})
-      : _authApi = ApiClient(authDio ?? Dio(BaseOptions(baseUrl: baseUrl, headers: {appClientHeader: appClientName})));
+    : _authApi = ApiClient(authDio ?? Dio(BaseOptions(baseUrl: baseUrl, headers: {appClientHeader: appClientName})));
 
   final TokenStore store;
   final ApiClient _authApi;
@@ -47,7 +47,9 @@ class SessionManager {
 
   Future<CurrentUserResponse> login(String email, String password) async {
     try {
-      final response = await _authApi.auth.postApiV1AuthAppLogin(body: AppLoginRequest(email: email.trim(), password: password));
+      final response = await _authApi.auth.postApiV1AuthAppLogin(
+        body: AppLoginRequest(email: email.trim(), password: password),
+      );
       await _save(response);
       _setUser(response.user);
       return response.user;

@@ -16,14 +16,24 @@ class FakeApi implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     calls.add('${options.method} ${options.path} ${options.headers['Authorization'] ?? ''}'.trim());
-    ResponseBody json(int status, Object body) =>
-        ResponseBody.fromString(jsonEncode(body), status, headers: {'content-type': ['application/json']});
+    ResponseBody json(int status, Object body) => ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        'content-type': ['application/json'],
+      },
+    );
     Map<String, Object?> tokens(String access) => {
-          'accessToken': access,
-          'accessTokenExpiresAt': DateTime.now().toUtc().add(const Duration(minutes: 15)).toIso8601String(),
-          'refreshToken': 'refresh-$access',
-          'user': {'id': 'u1', 'email': 'ana@exemplo.com', 'displayName': 'Ana', 'roles': ['User']},
-        };
+      'accessToken': access,
+      'accessTokenExpiresAt': DateTime.now().toUtc().add(const Duration(minutes: 15)).toIso8601String(),
+      'refreshToken': 'refresh-$access',
+      'user': {
+        'id': 'u1',
+        'email': 'ana@exemplo.com',
+        'displayName': 'Ana',
+        'roles': ['User'],
+      },
+    };
 
     switch (options.path) {
       case '/api/v1/auth/app/login':
@@ -37,9 +47,7 @@ class FakeApi implements HttpClientAdapter {
       case '/api/v1/auth/app/logout':
         return ResponseBody.fromString('', 204);
       default:
-        return options.headers['Authorization'] == 'Bearer $validToken'
-            ? json(200, {'ok': true})
-            : json(401, {'title': 'Não autorizado'});
+        return options.headers['Authorization'] == 'Bearer $validToken' ? json(200, {'ok': true}) : json(401, {'title': 'Não autorizado'});
     }
   }
 
@@ -56,7 +64,11 @@ void main() {
   setUp(() {
     api = FakeApi();
     store = MemoryTokenStore();
-    session = SessionManager(store: store, baseUrl: 'http://api', authDio: Dio(BaseOptions(baseUrl: 'http://api'))..httpClientAdapter = api);
+    session = SessionManager(
+      store: store,
+      baseUrl: 'http://api',
+      authDio: Dio(BaseOptions(baseUrl: 'http://api'))..httpClientAdapter = api,
+    );
     dio = Dio(BaseOptions(baseUrl: 'http://api'))..httpClientAdapter = api;
     dio.interceptors.add(AuthInterceptor(session, dio));
   });
@@ -75,11 +87,13 @@ void main() {
   test('access token vencido é renovado antes da requisição, uma vez só para pedidos ao mesmo tempo', () async {
     await session.login('ana@exemplo.com', 'senha-forte-123');
     final tokens = (await store.read())!;
-    await store.write(AppTokens(
-      accessToken: tokens.accessToken,
-      accessTokenExpiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
-      refreshToken: tokens.refreshToken,
-    ));
+    await store.write(
+      AppTokens(
+        accessToken: tokens.accessToken,
+        accessTokenExpiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        refreshToken: tokens.refreshToken,
+      ),
+    );
 
     final results = await Future.wait([for (var i = 0; i < 3; i++) dio.get<Object?>('/api/v1/documents')]);
     expect(results.every((r) => r.statusCode == 200), isTrue);

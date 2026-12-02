@@ -27,11 +27,13 @@ final sessionProvider = Provider<SessionManager>((ref) {
 
 /// Dio com o access token em toda requisição.
 final dioProvider = Provider<Dio>((ref) {
-  final dio = Dio(BaseOptions(
-    baseUrl: ref.watch(apiUrlProvider),
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(minutes: 2),
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: ref.watch(apiUrlProvider),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(minutes: 2),
+    ),
+  );
   dio.interceptors.add(AuthInterceptor(ref.watch(sessionProvider), dio));
   return dio;
 });

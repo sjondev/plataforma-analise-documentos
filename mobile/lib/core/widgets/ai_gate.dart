@@ -13,7 +13,9 @@ class AiGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(aiStatusProvider).when(
+    return ref
+        .watch(aiStatusProvider)
+        .when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(aiStatusProvider)),
           data: (status) {

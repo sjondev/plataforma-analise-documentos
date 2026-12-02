@@ -57,9 +57,9 @@ class ChatDone extends ChatEvent {
       final json = jsonDecode(data.join('\n')) as Map<String, Object?>;
       final event = switch (name) {
         'sources' => ChatSources(
-            (json['sources'] as List? ?? const []).map((s) => Citation.fromJson(s as Map<String, Object?>)).toList(),
-            semanticSearchAvailable: json['semanticSearchAvailable'] as bool? ?? true,
-          ),
+          (json['sources'] as List? ?? const []).map((s) => Citation.fromJson(s as Map<String, Object?>)).toList(),
+          semanticSearchAvailable: json['semanticSearchAvailable'] as bool? ?? true,
+        ),
         'delta' => ChatDelta(json['text'] as String? ?? ''),
         'error' => ChatFailure(json['message'] as String? ?? 'A resposta foi interrompida.', code: json['code'] as String?),
         'done' => ChatDone(ChatMessageResponse.fromJson(json['message']! as Map<String, Object?>)),
@@ -83,7 +83,11 @@ Stream<ChatEvent> ask(Dio dio, String conversationId, String question, {CancelTo
       '/api/v1/conversations/$conversationId/messages',
       data: {'question': question},
       cancelToken: cancel,
-      options: Options(responseType: ResponseType.stream, headers: {'Accept': 'text/event-stream'}, receiveTimeout: const Duration(minutes: 5)),
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: {'Accept': 'text/event-stream'},
+        receiveTimeout: const Duration(minutes: 5),
+      ),
     );
   } on DioException catch (e) {
     final body = e.response?.data;
@@ -91,10 +95,12 @@ Stream<ChatEvent> ask(Dio dio, String conversationId, String question, {CancelTo
       // O corpo do erro veio como stream: lê o Problem Details para a mensagem certa.
       final text = await utf8.decodeStream(body.stream);
       try {
-        throw ApiError.from(DioException(
-          requestOptions: e.requestOptions,
-          response: Response(requestOptions: e.requestOptions, statusCode: e.response?.statusCode, data: jsonDecode(text)),
-        ));
+        throw ApiError.from(
+          DioException(
+            requestOptions: e.requestOptions,
+            response: Response(requestOptions: e.requestOptions, statusCode: e.response?.statusCode, data: jsonDecode(text)),
+          ),
+        );
       } on FormatException {
         throw ApiError.from(e);
       }

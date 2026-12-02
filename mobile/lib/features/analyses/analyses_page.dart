@@ -57,9 +57,10 @@ class AnalysesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(analysesProvider(documentId));
     final offline = async.value?.fromCache ?? false;
+    final ai = ref.watch(aiStatusProvider).value;
     return Scaffold(
       appBar: AppBar(title: const Text('Análises')),
-      floatingActionButton: offline
+      floatingActionButton: offline || ai?.configured != true
           ? null
           : FloatingActionButton.extended(
               onPressed: () => _request(context, ref),
@@ -72,9 +73,14 @@ class AnalysesPage extends ConsumerWidget {
         data: (cached) => Column(
           children: [
             if (cached.fromCache) OfflineBanner(savedAt: cached.savedAt!),
+            if (!cached.fromCache && ai != null && !ai.configured) AiUnavailableBanner(reason: ai.reason),
             Expanded(
               child: cached.value.isEmpty
-                  ? const EmptyView(icon: Icons.insights_outlined, title: 'Nenhuma análise ainda', message: 'Escolha um modo em "Nova análise".')
+                  ? EmptyView(
+                      icon: Icons.insights_outlined,
+                      title: 'Nenhuma análise ainda',
+                      message: ai?.configured == true ? 'Escolha um modo em "Nova análise".' : null,
+                    )
                   : RefreshIndicator(
                       onRefresh: () => ref.refresh(analysesProvider(documentId).future),
                       child: ListView.separated(
@@ -113,7 +119,10 @@ class AnalysesPage extends ConsumerWidget {
     );
     if (choice == null) return;
     try {
-      await ref.read(apiProvider).insights.postApiV1DocumentsByDocumentIdAnalyses(
+      await ref
+          .read(apiProvider)
+          .insights
+          .postApiV1DocumentsByDocumentIdAnalyses(
             documentId: documentId,
             body: CreateAnalysisRequest(mode: choice.$1, instruction: choice.$2),
           );
@@ -143,7 +152,10 @@ class _AnalysisTile extends ConsumerWidget {
       leading: running
           ? SizedBox.square(
               dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2, value: (progress?['percent'] as int? ?? 0) > 0 ? (progress!['percent']! as int) / 100 : null),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                value: (progress?['percent'] as int? ?? 0) > 0 ? (progress!['percent']! as int) / 100 : null,
+              ),
             )
           : Icon(status == 'Failed' ? Icons.error_outline : Icons.article_outlined),
       title: Text(modeLabel(analysis.mode) + (analysis.instruction != null ? ': ${analysis.instruction}' : '')),
@@ -188,7 +200,12 @@ class _ModePickerState extends State<_ModePicker> {
               child: Column(
                 children: [
                   for (final (mode, label, description) in analysisModes)
-                    RadioListTile<AnalysisMode>(value: mode, title: Text(label), subtitle: Text(description), contentPadding: EdgeInsets.zero),
+                    RadioListTile<AnalysisMode>(
+                      value: mode,
+                      title: Text(label),
+                      subtitle: Text(description),
+                      contentPadding: EdgeInsets.zero,
+                    ),
                 ],
               ),
             ),
@@ -205,7 +222,10 @@ class _ModePickerState extends State<_ModePicker> {
             FilledButton(
               onPressed: needsText && _instruction.text.trim().isEmpty
                   ? null
-                  : () => Navigator.pop(context, (_mode, allowsText && _instruction.text.trim().isNotEmpty ? _instruction.text.trim() : null)),
+                  : () => Navigator.pop(context, (
+                      _mode,
+                      allowsText && _instruction.text.trim().isNotEmpty ? _instruction.text.trim() : null,
+                    )),
               child: const Text('Gerar análise'),
             ),
           ],
@@ -252,6 +272,6 @@ class AnalysisPage extends ConsumerWidget {
 
 /// "[p. 12]" e "[p. 12–14]" viram links internos "pagina:12".
 String linkPages(String markdown) => markdown.replaceAllMapped(
-      RegExp(r'\[p\. (\d+)(?:[–-](\d+))?\]'),
-      (m) => '[p. ${m[1]}${m[2] != null ? '–${m[2]}' : ''}](pagina:${m[1]})',
-    );
+  RegExp(r'\[p\. (\d+)(?:[–-](\d+))?\]'),
+  (m) => '[p. ${m[1]}${m[2] != null ? '–${m[2]}' : ''}](pagina:${m[1]})',
+);

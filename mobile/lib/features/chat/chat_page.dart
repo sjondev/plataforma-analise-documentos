@@ -74,14 +74,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           case ChatDone(:final message):
             setState(() {
               _extra
-                ..add(ChatMessageResponse(
-                  id: 'q-${message.id}',
-                  role: ChatRole.user,
-                  content: question,
-                  citations: const [],
-                  usesExternalKnowledge: false,
-                  createdAt: message.createdAt,
-                ))
+                ..add(
+                  ChatMessageResponse(
+                    id: 'q-${message.id}',
+                    role: ChatRole.user,
+                    content: question,
+                    citations: const [],
+                    usesExternalKnowledge: false,
+                    createdAt: message.createdAt,
+                  ),
+                )
                 ..add(message);
               _pendingQuestion = null;
               _answer = '';
@@ -180,16 +182,16 @@ class _Bubble extends StatelessWidget {
   const _Bubble({required this.message, required this.onCitation});
 
   factory _Bubble.user(String text) => _Bubble(
-        message: ChatMessageResponse(
-          id: 'pendente',
-          role: ChatRole.user,
-          content: text,
-          citations: const [],
-          usesExternalKnowledge: false,
-          createdAt: DateTime.now(),
-        ),
-        onCitation: (_) {},
-      );
+    message: ChatMessageResponse(
+      id: 'pendente',
+      role: ChatRole.user,
+      content: text,
+      citations: const [],
+      usesExternalKnowledge: false,
+      createdAt: DateTime.now(),
+    ),
+    onCitation: (_) {},
+  );
 
   final ChatMessageResponse message;
   final void Function(Citation) onCitation;
@@ -236,22 +238,20 @@ class _Streaming extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              text.isEmpty
-                  ? Text(sources.isEmpty ? 'Procurando no documento…' : 'Escrevendo a resposta…')
-                  : GptMarkdown(text),
-              if (sources.isNotEmpty) _Citations(citations: sources, onTap: onCitation),
-            ],
-          ),
-        ),
-      );
+    alignment: Alignment.centerLeft,
+    child: Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text.isEmpty ? Text(sources.isEmpty ? 'Procurando no documento…' : 'Escrevendo a resposta…') : GptMarkdown(text),
+          if (sources.isNotEmpty) _Citations(citations: sources, onTap: onCitation),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Citations extends StatelessWidget {
@@ -262,19 +262,19 @@ class _Citations extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final c in citations)
-              ActionChip(
-                avatar: Text('${c.number}'),
-                label: Text(c.pageEnd > c.page ? 'p. ${c.page}–${c.pageEnd}' : 'p. ${c.page}'),
-                tooltip: c.excerpt,
-                onPressed: () => onTap(c),
-              ),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final c in citations)
+          ActionChip(
+            avatar: Text('${c.number}'),
+            label: Text(c.pageEnd > c.page ? 'p. ${c.page}–${c.pageEnd}' : 'p. ${c.page}'),
+            tooltip: c.excerpt,
+            onPressed: () => onTap(c),
+          ),
+      ],
+    ),
+  );
 }

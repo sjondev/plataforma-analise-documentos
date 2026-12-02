@@ -54,24 +54,27 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   elevation: const WidgetStatePropertyAll(0),
                 ),
                 const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (filter, label) in const [
-                        (LibraryFilter.all, 'Todos'),
-                        (LibraryFilter.favorites, 'Favoritos'),
-                        (LibraryFilter.failed, 'Com falha'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(label),
-                            selected: state.filter == filter,
-                            onSelected: (_) => controller.setFilter(filter),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (filter, label) in const [
+                          (LibraryFilter.all, 'Todos'),
+                          (LibraryFilter.favorites, 'Favoritos'),
+                          (LibraryFilter.failed, 'Com falha'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(label),
+                              selected: state.filter == filter,
+                              onSelected: (_) => controller.setFilter(filter),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -114,7 +117,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           if (index >= state.items.length) {
-            return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            );
           }
           return DocumentTile(doc: state.items[index]);
         },
@@ -134,8 +140,10 @@ class DocumentTile extends ConsumerWidget {
     final colors = Theme.of(context).colorScheme;
     final details = [pagesLabel(doc.pageCount), formatBytes(doc.sizeBytes), formatWhen(doc.createdAt)].whereType<String>().join(' · ');
     return ListTile(
-      leading: Icon(doc.status == 'Failed' ? Icons.error_outline : Icons.picture_as_pdf_outlined,
-          color: doc.status == 'Failed' ? colors.error : colors.primary),
+      leading: Icon(
+        doc.status == 'Failed' ? Icons.error_outline : Icons.picture_as_pdf_outlined,
+        color: doc.status == 'Failed' ? colors.error : colors.primary,
+      ),
       title: Text(doc.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

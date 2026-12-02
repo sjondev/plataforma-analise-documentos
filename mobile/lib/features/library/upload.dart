@@ -50,10 +50,16 @@ Future<void> pickAndUpload(BuildContext context, WidgetRef ref) async {
 
   Future<DocumentResponse> send({bool allowDuplicate = false}) async {
     final form = FormData.fromMap({
-      'file': MultipartFile.fromStream(() => file.readAsByteStream(), length,
-          filename: file.name, contentType: DioMediaType('application', 'pdf')),
+      'file': MultipartFile.fromStream(
+        () => file.readAsByteStream(),
+        length,
+        filename: file.name,
+        contentType: DioMediaType('application', 'pdf'),
+      ),
     });
-    final response = await ref.read(dioProvider).post<Map<String, Object?>>(
+    final response = await ref
+        .read(dioProvider)
+        .post<Map<String, Object?>>(
           '/api/v1/documents',
           data: form,
           queryParameters: allowDuplicate ? {'allowDuplicate': true} : null,

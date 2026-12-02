@@ -31,17 +31,17 @@ enum StatusTone { progress, success, danger }
 
 /// Mesmos textos de situação do app web.
 ({String label, StatusTone tone}) statusInfo(DocumentResponse doc) => switch (doc.status) {
-      'Ready' => (label: 'Pronto', tone: StatusTone.success),
-      'Failed' => (label: 'Falhou', tone: StatusTone.danger),
-      'Processing' => (
-          label: switch (doc.stage) {
-            'Opening' => 'Abrindo o PDF…',
-            'Finishing' => 'Finalizando…',
-            _ => 'Lendo páginas… ${doc.progressPercent}%',
-          },
-          tone: StatusTone.progress
-        ),
-      _ => (label: 'Na fila', tone: StatusTone.progress),
-    };
+  'Ready' => (label: 'Pronto', tone: StatusTone.success),
+  'Failed' => (label: 'Falhou', tone: StatusTone.danger),
+  'Processing' => (
+    label: switch (doc.stage) {
+      'Opening' => 'Abrindo o PDF…',
+      'Finishing' => 'Finalizando…',
+      _ => 'Lendo páginas… ${doc.progressPercent}%',
+    },
+    tone: StatusTone.progress,
+  ),
+  _ => (label: 'Na fila', tone: StatusTone.progress),
+};
 
 bool isWorking(DocumentResponse doc) => doc.status != 'Ready' && doc.status != 'Failed';

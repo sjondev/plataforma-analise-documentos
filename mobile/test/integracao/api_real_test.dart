@@ -38,7 +38,9 @@ void main() {
     api = ApiClient(dio);
 
     // Cadastro pelo app (sem CSRF, com X-App-Client) e confirmação pelo link do e-mail (Mailpit).
-    await api.auth.postApiV1AuthRegister(body: RegisterRequest(email: email, password: password, displayName: 'App Flutter'));
+    await api.auth.postApiV1AuthRegister(
+      body: RegisterRequest(email: email, password: password, displayName: 'App Flutter'),
+    );
     final mail = Dio(BaseOptions(baseUrl: mailpitUrl));
     Map<String, Object?>? message;
     for (var i = 0; i < 20 && message == null; i++) {
@@ -83,7 +85,10 @@ void main() {
     final pages = await api.documents.getApiV1DocumentsByIdPages(id: doc.id, from: 1, to: 50);
     expect(pages.first.text, isNotEmpty);
 
-    await api.reading.putApiV1DocumentsByDocumentIdProgress(documentId: doc.id, body: const ProgressRequest(currentPage: 1, listeningSentence: 2));
+    await api.reading.putApiV1DocumentsByDocumentIdProgress(
+      documentId: doc.id,
+      body: const ProgressRequest(currentPage: 1, listeningSentence: 2),
+    );
     final progress = await api.reading.getApiV1DocumentsByDocumentIdProgress(documentId: doc.id);
     expect(progress.listeningSentence, 2);
 
@@ -111,6 +116,9 @@ void main() {
 
     await session.logout();
     final old = Dio(BaseOptions(baseUrl: apiUrl!, headers: {'Authorization': 'Bearer ${renewed.accessToken}'}));
-    await expectLater(old.get<Object?>('/api/v1/auth/me'), throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'status', 401)));
+    await expectLater(
+      old.get<Object?>('/api/v1/auth/me'),
+      throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'status', 401)),
+    );
   });
 }

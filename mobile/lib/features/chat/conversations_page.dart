@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/ai_gate.dart';
 import '../../core/widgets/common.dart';
+import '../document/document_providers.dart';
 
 final conversationsProvider = FutureProvider.autoDispose.family<List<ConversationSummary>, String>(
   (ref, documentId) => ref.read(apiProvider).conversations.getApiV1Conversations(documentId: documentId),
@@ -20,9 +21,10 @@ class ConversationsPage extends ConsumerWidget {
 
   Future<void> _new(BuildContext context, WidgetRef ref) async {
     try {
-      final created = await ref.read(apiProvider).conversations.postApiV1Conversations(
-            body: CreateConversationRequest(documentIds: [documentId]),
-          );
+      final created = await ref
+          .read(apiProvider)
+          .conversations
+          .postApiV1Conversations(body: CreateConversationRequest(documentIds: [documentId]));
       ref.invalidate(conversationsProvider(documentId));
       if (context.mounted) context.push('/conversas/${created.id}');
     } catch (e) {
@@ -33,13 +35,16 @@ class ConversationsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(conversationsProvider(documentId));
+    final aiReady = ref.watch(aiStatusProvider).value?.configured ?? false;
     return Scaffold(
       appBar: AppBar(title: const Text('Perguntar')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _new(context, ref),
-        icon: const Icon(Icons.add_comment_outlined),
-        label: const Text('Nova conversa'),
-      ),
+      floatingActionButton: !aiReady
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _new(context, ref),
+              icon: const Icon(Icons.add_comment_outlined),
+              label: const Text('Nova conversa'),
+            ),
       body: AiGate(
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),

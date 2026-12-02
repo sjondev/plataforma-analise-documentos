@@ -23,6 +23,8 @@ class StudyPage extends ConsumerWidget {
     final running = generations.where((g) => g.status == 'Queued' || g.status == 'Running').toList();
     final failed = generations.where((g) => g.status == 'Failed').take(1).toList();
     final offline = (due.value?.fromCache ?? false) || (quizzes.value?.fromCache ?? false);
+    final ai = ref.watch(aiStatusProvider).value;
+    final aiReady = !offline && ai?.configured == true;
     return Scaffold(
       appBar: AppBar(title: const Text('Estudo')),
       body: RefreshIndicator(
@@ -34,6 +36,7 @@ class StudyPage extends ConsumerWidget {
         child: ListView(
           children: [
             if (offline) OfflineBanner(savedAt: due.value?.savedAt ?? quizzes.value!.savedAt!),
+            if (!offline && ai != null && !ai.configured) AiUnavailableBanner(reason: ai.reason),
             _Section('Flashcards'),
             due.when(
               loading: () => const LinearProgressIndicator(),
@@ -43,26 +46,22 @@ class StudyPage extends ConsumerWidget {
                 title: Text(cached.value.dueCount == 0 ? 'Nada para revisar agora' : '${cached.value.dueCount} para revisar agora'),
                 subtitle: Text(
                   cached.value.totalCount == 0
-                      ? 'Nenhum flashcard ainda. Gere com a IA abaixo.'
+                      ? 'Nenhum flashcard ainda.'
                       : '${cached.value.totalCount} no total'
-                          '${cached.value.nextDueAt != null && cached.value.dueCount == 0 ? ' · próxima revisão ${formatWhen(cached.value.nextDueAt!)}' : ''}',
+                            '${cached.value.nextDueAt != null && cached.value.dueCount == 0 ? ' · próxima revisão ${formatWhen(cached.value.nextDueAt!)}' : ''}',
                 ),
                 trailing: cached.value.dueCount > 0 ? const Icon(Icons.chevron_right) : null,
                 onTap: cached.value.dueCount > 0 ? () => context.push('/revisar?documento=$documentId') : null,
               ),
             ),
-            if (!offline) ...[
+            if (aiReady)
               ListTile(
                 leading: const Icon(Icons.auto_awesome),
                 title: const Text('Gerar flashcards com a IA'),
                 onTap: () => _generate(context, ref, StudyGenerationKind.flashcards),
               ),
-              ListTile(
-                leading: const Icon(Icons.edit_note),
-                title: const Text('Criar flashcard'),
-                onTap: () => _createCard(context, ref),
-              ),
-            ],
+            if (!offline)
+              ListTile(leading: const Icon(Icons.edit_note), title: const Text('Criar flashcard'), onTap: () => _createCard(context, ref)),
             for (final g in running)
               ListTile(
                 leading: const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -76,7 +75,7 @@ class StudyPage extends ConsumerWidget {
                 subtitle: Text(g.failureReason ?? 'Tente de novo.'),
               ),
             _Section('Questionários'),
-            if (!offline)
+            if (aiReady)
               ListTile(
                 leading: const Icon(Icons.auto_awesome),
                 title: const Text('Gerar questionário com a IA'),
@@ -126,7 +125,10 @@ class StudyPage extends ConsumerWidget {
     );
     if (options == null) return;
     try {
-      await ref.read(apiProvider).study.postApiV1DocumentsByDocumentIdStudyGenerations(
+      await ref
+          .read(apiProvider)
+          .study
+          .postApiV1DocumentsByDocumentIdStudyGenerations(
             documentId: documentId,
             body: CreateStudyGenerationRequest(kind: kind, count: options.$1, topic: options.$2),
           );
@@ -146,9 +148,19 @@ class StudyPage extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: front, decoration: const InputDecoration(labelText: 'Frente (pergunta)'), maxLines: 3, minLines: 1),
+            TextField(
+              controller: front,
+              decoration: const InputDecoration(labelText: 'Frente (pergunta)'),
+              maxLines: 3,
+              minLines: 1,
+            ),
             const SizedBox(height: 12),
-            TextField(controller: back, decoration: const InputDecoration(labelText: 'Verso (resposta)'), maxLines: 4, minLines: 1),
+            TextField(
+              controller: back,
+              decoration: const InputDecoration(labelText: 'Verso (resposta)'),
+              maxLines: 4,
+              minLines: 1,
+            ),
           ],
         ),
         actions: [
@@ -159,7 +171,10 @@ class StudyPage extends ConsumerWidget {
     );
     if (ok != true || front.text.trim().isEmpty || back.text.trim().isEmpty) return;
     try {
-      await ref.read(apiProvider).study.postApiV1DocumentsByDocumentIdFlashcards(
+      await ref
+          .read(apiProvider)
+          .study
+          .postApiV1DocumentsByDocumentIdFlashcards(
             documentId: documentId,
             body: FlashcardRequest(front: front.text.trim(), back: back.text.trim()),
           );
@@ -178,9 +193,9 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-        child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary)),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+    child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary)),
+  );
 }
 
 class _GenerateSheet extends StatefulWidget {

@@ -18,8 +18,14 @@ class DocumentPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(documentProvider(id));
     return async.when(
-      loading: () => Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator())),
-      error: (e, _) => Scaffold(appBar: AppBar(), body: ErrorView(error: e, onRetry: () => ref.invalidate(documentProvider(id)))),
+      loading: () => Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Scaffold(
+        appBar: AppBar(),
+        body: ErrorView(error: e, onRetry: () => ref.invalidate(documentProvider(id))),
+      ),
       data: (cached) => _DocumentView(doc: cached.value, savedAt: cached.savedAt),
     );
   }
@@ -114,7 +120,11 @@ class _DocumentView extends ConsumerWidget {
                   Text(doc.title, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 4),
                   Text(
-                    [pagesLabel(doc.pageCount), formatBytes(doc.sizeBytes), 'enviado ${formatWhen(doc.createdAt)}'].whereType<String>().join(' · '),
+                    [
+                      pagesLabel(doc.pageCount),
+                      formatBytes(doc.sizeBytes),
+                      'enviado ${formatWhen(doc.createdAt)}',
+                    ].whereType<String>().join(' · '),
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
@@ -142,8 +152,8 @@ class _DocumentView extends ConsumerWidget {
               subtitle: offline
                   ? 'Precisa de internet.'
                   : ready && doc.indexStatus == 'Indexed'
-                      ? 'Respostas com a página de onde vieram.'
-                      : 'Disponível quando a busca do documento estiver pronta.',
+                  ? 'Respostas com a página de onde vieram.'
+                  : 'Disponível quando a busca do documento estiver pronta.',
               enabled: ready && doc.indexStatus == 'Indexed' && !offline,
               onTap: () => context.push('/documentos/${doc.id}/perguntar'),
             ),
@@ -198,7 +208,10 @@ class _StatusLine extends StatelessWidget {
               color: color,
             ),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
         if (tone == StatusTone.progress) ...[
@@ -207,10 +220,7 @@ class _StatusLine extends StatelessWidget {
           const SizedBox(height: 4),
           const Text('Pode fechar o app: o processamento continua no servidor.'),
         ],
-        if (tone == StatusTone.danger && doc.failureReason != null) ...[
-          const SizedBox(height: 4),
-          Text(doc.failureReason!),
-        ],
+        if (tone == StatusTone.danger && doc.failureReason != null) ...[const SizedBox(height: 4), Text(doc.failureReason!)],
       ],
     );
   }
@@ -223,9 +233,9 @@ class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      );
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+  );
 }
 
 class _Action extends StatelessWidget {
@@ -239,11 +249,11 @@ class _Action extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-        enabled: enabled,
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: enabled ? onTap : null,
-      );
+    enabled: enabled,
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: Text(subtitle),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: enabled ? onTap : null,
+  );
 }

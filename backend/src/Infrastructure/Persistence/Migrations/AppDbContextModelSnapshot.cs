@@ -917,6 +917,40 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.ToTable("Flashcards", "app");
                 });
 
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Study.FlashcardReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FlashcardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("IntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FlashcardId", "ReviewedAt");
+
+                    b.HasIndex("OwnerId", "ReviewedAt");
+
+                    b.ToTable("FlashcardReviews", "app");
+                });
+
             modelBuilder.Entity("AnaliseDocumentos.Domain.Study.Quiz", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1746,6 +1780,15 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.HasOne("AnaliseDocumentos.Domain.Documents.Document", null)
                         .WithMany()
                         .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Study.FlashcardReview", b =>
+                {
+                    b.HasOne("AnaliseDocumentos.Domain.Study.Flashcard", null)
+                        .WithMany()
+                        .HasForeignKey("FlashcardId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

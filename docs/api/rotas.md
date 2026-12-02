@@ -184,7 +184,9 @@ da lista abre a página. Link direto: `/documentos/{id}?painel=notas`.
 | `POST /documents/{id}/flashcards` | Cria um flashcard manual (frente, verso, página opcional). |
 | `PUT/DELETE /documents/{id}/flashcards/{cardId}` | Edita ou apaga. |
 | `GET /flashcards/due?documentId=&limit=` | Flashcards para revisar agora (todos os documentos ou um), os mais atrasados primeiro, com o total e a próxima revisão. |
-| `POST /flashcards/{cardId}/review` | Registra a resposta: `Again`, `Hard`, `Good` ou `Easy`. Devolve a próxima data. |
+| `POST /flashcards/{cardId}/review` | Registra a resposta: `Again`, `Hard`, `Good` ou `Easy`. Devolve a próxima data. Cada revisão fica registrada (`FlashcardReviews`). |
+| `GET /flashcards/{cardId}/reviews` | Todas as revisões do flashcard (nota, data e intervalo agendado), da mais recente para a mais antiga. |
+| `GET /flashcards/stats?days=&documentId=` | Desempenho nos últimos `days` dias (1 a 365, padrão 30): revisões, quantas lembrou (tudo menos `Again`) e a porcentagem, cartões diferentes, dias seguidos, contagem por nota e por dia (horário de Brasília). |
 | `GET /documents/{id}/quizzes` | Questionários do documento com a melhor nota. |
 | `GET /quizzes/{quizId}` | Perguntas e alternativas, **sem** o gabarito. |
 | `POST /quizzes/{quizId}/attempts` | Envia as respostas (`answers`: índice da alternativa por pergunta, `null` = em branco). A correção é feita no servidor e devolve, por pergunta, se acertou, a alternativa certa, a explicação e a página. |
@@ -223,8 +225,11 @@ naquela página.
 | `GET /dashboard` | Números reais da conta: documentos por situação, favoritos, armazenamento e páginas, progresso de leitura, flashcards para revisar e revisados em 7 dias, questionários respondidos em 30 dias e nota média, destaques, uso de IA no mês e a atividade mais recente ("continuar de onde parei"). |
 | `GET /history?limit=&before=` | Histórico, mais recente primeiro: leitura, análises, conversas, flashcards revisados, questionários, comparações e destaques. Para a próxima página, envie `before = nextBefore`. |
 
-O histórico é montado a partir das tabelas que já existem (não há tabela de eventos). Por isso revisões de
-flashcards e destaques aparecem agrupados por dia e documento, e só a revisão mais recente de cada flashcard conta.
+O histórico é montado a partir das tabelas que já existem (não há tabela de eventos paralela). Revisões de flashcards
+vêm do registro de cada revisão e aparecem agrupadas por dia e documento, com quantas a pessoa lembrou
+("3 flashcards revisados, lembrou de 2"). Destaques também aparecem agrupados por dia e documento. Revisões feitas
+antes desse registro existir (fase 7) não entram no histórico nem na estatística: só a data da última revisão de cada
+cartão tinha sido guardada, sem a nota.
 
 ## 11. Sistema
 

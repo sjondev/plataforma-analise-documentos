@@ -95,6 +95,22 @@ public sealed class StudyTests(PlatformFactory factory)
 
         (await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/flashcards/{first}/review", new { grade = "Bad" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+        // Cada revisão fica registrada: histórico do cartão, estatística e linha do histórico de estudos com acertos.
+        (await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/flashcards/{second}/review", new { grade = "Easy" })).EnsureSuccessStatusCode();
+        var secondReviews = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/flashcards/{second}/reviews");
+        secondReviews.EnumerateArray().Select(r => r.GetProperty("grade").GetString()).Should().Equal("Easy", "Again");
+        var stats = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/flashcards/stats?documentId={id}&days=7");
+        stats.GetProperty("totalReviews").GetInt32().Should().Be(3);
+        stats.GetProperty("remembered").GetInt32().Should().Be(2);
+        stats.GetProperty("rememberedPercent").GetInt32().Should().Be(67);
+        stats.GetProperty("cardsReviewed").GetInt32().Should().Be(2);
+        stats.GetProperty("streakDays").GetInt32().Should().Be(1);
+        stats.GetProperty("byGrade").GetProperty("Again").GetInt32().Should().Be(1);
+        stats.GetProperty("perDay").GetArrayLength().Should().Be(1);
+        stats.GetProperty("perDay")[0].GetProperty("reviews").GetInt32().Should().Be(3);
+        (await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/history")).GetProperty("items").EnumerateArray()
+            .Should().Contain(i => i.GetProperty("kind").GetString() == "FlashcardsReviewed" && i.GetProperty("description").GetString() == "3 flashcards revisados, lembrou de 2");
+
         // Manual: criar, editar e apagar.
         var created = await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/documents/{id}/flashcards", new { front = "O que é receita?", back = "Total vendido.", page = 1, topic = "Conceitos" });
         created.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -307,6 +323,9 @@ public sealed class StudyTests(PlatformFactory factory)
         (await stranger.SendJsonAsync(HttpMethod.Post, $"/api/v1/documents/{id}/study/generations", new { kind = "Quiz", count = 5 })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await stranger.Http.GetAsync($"/api/v1/documents/{id}/quizzes")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/flashcards/due")).GetProperty("totalCount").GetInt32().Should().Be(0);
+        (await stranger.Http.GetAsync($"/api/v1/flashcards/{card}/reviews")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await stranger.Http.GetAsync($"/api/v1/flashcards/stats?documentId={id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/flashcards/stats")).GetProperty("totalReviews").GetInt32().Should().Be(0);
         (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/history")).GetProperty("items").GetArrayLength().Should().Be(0);
     }
 

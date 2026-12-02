@@ -1,0 +1,42 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.tile dd {
+  display: grid;
+  margin: 0;
+}
+
+.value {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint,
+.grades,
+.empty {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.grades {
+  margin: var(--space-3) 0 0;
+}
+
+.empty {
+  margin: 0;
+}

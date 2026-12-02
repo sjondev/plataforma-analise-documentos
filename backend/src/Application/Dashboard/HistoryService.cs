@@ -52,11 +52,12 @@ public sealed class HistoryService(IAppDbContext db, ICurrentUser currentUser)
                 .OrderByDescending(g => g.CompletedAt).Take(limit).ToListAsync(ct))
             .Select(g => new ActivityItem(ActivityKind.FlashcardsCreated, g.CompletedAt!.Value, $"{g.Created} flashcards criados", g.DocumentId, g.Title, g.Id, null, g.Created)));
 
-        var reviews = await db.Flashcards.AsNoTracking().Where(f => f.OwnerId == ownerId && f.LastReviewedAt != null && f.LastReviewedAt < before)
-            .OrderByDescending(f => f.LastReviewedAt).Take(limit * 20)
-            .Select(f => new { f.DocumentId, At = f.LastReviewedAt!.Value })
+        // Cada revisão fica registrada (FlashcardReviews); o histórico junta por documento e dia e diz quantas lembrou.
+        var reviews = await db.FlashcardReviews.AsNoTracking().Where(r => r.OwnerId == ownerId && r.ReviewedAt < before)
+            .OrderByDescending(r => r.ReviewedAt).Take(limit * 50)
+            .Select(r => new { r.DocumentId, r.ReviewedAt, Remembered = r.Grade != Domain.Study.ReviewGrade.Again })
             .ToListAsync(ct);
-        items.AddRange(await GroupByDayAsync(reviews.Select(r => (r.DocumentId, r.At)), ActivityKind.FlashcardsReviewed, n => n == 1 ? "1 flashcard revisado" : $"{n} flashcards revisados", ownerId, ct));
+        items.AddRange(await GroupReviewsByDayAsync(reviews.Select(r => (r.DocumentId, r.ReviewedAt, r.Remembered)), ownerId, ct));
 
         items.AddRange((await db.QuizAttempts.AsNoTracking().Where(a => a.OwnerId == ownerId && a.CompletedAt < before)
                 .Join(db.Quizzes, a => a.QuizId, q => q.Id, (a, q) => new { a.QuizId, a.DocumentId, q.Title, a.Correct, a.Total, a.CompletedAt })
@@ -85,6 +86,20 @@ public sealed class HistoryService(IAppDbContext db, ICurrentUser currentUser)
         }
 
         return items;
+    }
+
+    private async Task<IEnumerable<ActivityItem>> GroupReviewsByDayAsync(IEnumerable<(Guid DocumentId, DateTimeOffset At, bool Remembered)> rows, Guid ownerId, CancellationToken ct)
+    {
+        var list = rows.ToList();
+        var grouped = (await GroupByDayAsync(list.Select(r => (r.DocumentId, r.At)), ActivityKind.FlashcardsReviewed, _ => string.Empty, ownerId, ct)).ToList();
+        return grouped.Select(item =>
+        {
+            var day = item.At.ToOffset(TimeSpan.FromHours(-3)).Date;
+            var remembered = list.Count(r => r.DocumentId == item.DocumentId && r.At.ToOffset(TimeSpan.FromHours(-3)).Date == day && r.Remembered);
+            var total = item.Count ?? 0;
+            var label = total == 1 ? "1 flashcard revisado" : $"{total} flashcards revisados";
+            return item with { Description = $"{label}, lembrou de {remembered}" };
+        });
     }
 
     /// <summary>Agrupa por documento e dia (horário de Brasília); o horário do grupo é o do item mais recente.</summary>

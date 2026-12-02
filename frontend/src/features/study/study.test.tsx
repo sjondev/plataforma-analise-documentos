@@ -8,6 +8,7 @@ import { mergeLines } from '../reader/selection';
 import { RichText } from '../ai/RichText';
 import { QuizRunner } from './QuizRunner';
 import { ReviewSession } from './ReviewSession';
+import { ReviewStatsCard } from './ReviewStatsCard';
 import type { Flashcard } from './api';
 
 const reviewed: string[] = [];
@@ -15,6 +16,16 @@ let submitted: (number | null)[] | null = null;
 
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  reviewStats: async () => ({
+    days: 30,
+    totalReviews: 12,
+    remembered: 9,
+    rememberedPercent: 75,
+    cardsReviewed: 5,
+    streakDays: 3,
+    byGrade: { Again: 3, Hard: 2, Good: 5, Easy: 2 },
+    perDay: [],
+  }),
   reviewFlashcard: async (id: string, grade: string) => {
     reviewed.push(`${id}:${grade}`);
     return {};
@@ -166,5 +177,15 @@ describe('Referências de comparação', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir o documento 2 na página 5' }));
     expect(onDocPage).toHaveBeenCalledWith(2, 5);
     expect(screen.getByRole('button', { name: 'Abrir o documento 1 na página 3' })).toHaveTextContent('D1 p. 3–4');
+  });
+});
+
+describe('ReviewStatsCard', () => {
+  it('mostra o desempenho calculado pela API', async () => {
+    render(wrap(<ReviewStatsCard />));
+    expect(await screen.findByText('75%')).toBeInTheDocument();
+    expect(screen.getByText('9 de 12')).toBeInTheDocument();
+    expect(screen.getByText('Dias seguidos').nextElementSibling).toHaveTextContent('3');
+    expect(screen.getByText(/2 fácil, 5 bom, 2 difícil e 3 errei/)).toBeInTheDocument();
   });
 });

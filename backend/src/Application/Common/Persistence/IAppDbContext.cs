@@ -40,6 +40,8 @@ public interface IAppDbContext
 
     DbSet<Flashcard> Flashcards { get; }
 
+    DbSet<FlashcardReview> FlashcardReviews { get; }
+
     DbSet<StudyGeneration> StudyGenerations { get; }
 
     DbSet<Quiz> Quizzes { get; }

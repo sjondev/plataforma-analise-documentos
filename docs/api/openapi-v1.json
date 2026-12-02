@@ -6808,6 +6808,185 @@
         }
       }
     },
+    "/api/v1/flashcards/stats": {
+      "get": {
+        "tags": [
+          "Study"
+        ],
+        "summary": "Estatística das revisões nos últimos dias (1 a 365, padrão 30): total, quantas lembrou, por nota, por dia\r\n(horário de Brasília) e dias seguidos. Sem documentId, soma todos os documentos.",
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/flashcards/{id}/reviews": {
+      "get": {
+        "tags": [
+          "Study"
+        ],
+        "summary": "Todas as revisões de um flashcard, da mais recente para a mais antiga.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlashcardReviewResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlashcardReviewResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlashcardReviewResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{documentId}/quizzes": {
       "get": {
         "tags": [
@@ -8831,6 +9010,28 @@
         },
         "additionalProperties": false
       },
+      "FlashcardReviewResponse": {
+        "required": [
+          "grade",
+          "intervalDays",
+          "reviewedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "grade": {
+            "$ref": "#/components/schemas/ReviewGrade"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "FlashcardSource": {
         "enum": [
           "Ai",
@@ -9598,6 +9799,29 @@
         },
         "additionalProperties": false
       },
+      "ReviewDayStats": {
+        "required": [
+          "day",
+          "remembered",
+          "reviews"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remembered": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ReviewGrade": {
         "enum": [
           "Again",
@@ -9615,6 +9839,74 @@
         "properties": {
           "grade": {
             "$ref": "#/components/schemas/ReviewGrade"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReviewStatsResponse": {
+        "required": [
+          "byGrade",
+          "cardsReviewed",
+          "days",
+          "perDay",
+          "remembered",
+          "streakDays",
+          "totalReviews"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalReviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remembered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rememberedPercent": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cardsReviewed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streakDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "byGrade": {
+            "type": "object",
+            "properties": {
+              "Again": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "Hard": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "Good": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "Easy": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "additionalProperties": false
+          },
+          "perDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewDayStats"
+            }
           }
         },
         "additionalProperties": false

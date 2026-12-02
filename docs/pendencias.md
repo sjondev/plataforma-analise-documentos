@@ -19,9 +19,9 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
       Opções: full-text search do SQL Server ou reaproveitar a busca híbrida do chat (ADR-0005).
 - [ ] **Perguntas de autoavaliação do modo estudo** não têm resposta nem correção. A correção existe só nos
       questionários. Opção: gerar gabarito comentado ou transformar em questionário com um clique.
-- [ ] **Histórico de estudos** agrupa revisões de flashcards e destaques por dia, e só a revisão mais recente de cada
-      flashcard conta, porque cada revisão não é guardada. Opção: tabela de revisões (log) para histórico completo e
-      estatística de acerto.
+- [x] **Histórico de estudos**: cada revisão de flashcard agora fica registrada (`FlashcardReviews`). O histórico
+      mostra quantas a pessoa lembrou por dia, e há estatística de acerto em `GET /flashcards/stats` (tela Estudar).
+      Revisões anteriores à fase 7 não têm nota guardada e ficam fora.
 - [ ] **PDF exportado** tem formatação simples: tabelas saem como linhas separadas por `|`, sem grade, e caracteres
       fora da fonte (ex.: emoji) viram `?`.
 - [ ] **Destaques em página escaneada**: sem camada de texto não dá para selecionar trecho, só anotar a página inteira.

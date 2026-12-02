@@ -86,6 +86,7 @@ public sealed class AccountDataService(
                 var messages = await db.ChatMessages.AsNoTracking().Where(m => conversationIds.Contains(m.ConversationId)).OrderBy(m => m.CreatedAt).ToListAsync(ct);
                 await WriteJsonAsync(zip, "conversas.json", conversations.Select(c => new { Conversa = c, Mensagens = messages.Where(m => m.ConversationId == c.Id) }), ct);
                 await WriteJsonAsync(zip, "flashcards.json", await db.Flashcards.AsNoTracking().Where(f => f.OwnerId == userId).ToListAsync(ct), ct);
+                await WriteJsonAsync(zip, "flashcard-reviews.json", await db.FlashcardReviews.AsNoTracking().Where(r => r.OwnerId == userId).OrderBy(r => r.ReviewedAt).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "questionarios.json", await db.Quizzes.AsNoTracking().Include(q => q.Questions).Where(q => q.OwnerId == userId).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "tentativas-de-questionario.json", await db.QuizAttempts.AsNoTracking().Where(a => a.OwnerId == userId).ToListAsync(ct), ct);
                 await WriteJsonAsync(zip, "geracoes-de-estudo.json", await db.StudyGenerations.AsNoTracking().Where(g => g.OwnerId == userId).ToListAsync(ct), ct);

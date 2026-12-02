@@ -4771,6 +4771,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/flashcards/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estatística das revisões nos últimos dias (1 a 365, padrão 30): total, quantas lembrou, por nota, por dia
+         *     (horário de Brasília) e dias seguidos. Sem documentId, soma todos os documentos. */
+        get: {
+            parameters: {
+                query?: {
+                    documentId?: string;
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReviewStatsResponse"];
+                        "application/json": components["schemas"]["ReviewStatsResponse"];
+                        "text/json": components["schemas"]["ReviewStatsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flashcards/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todas as revisões de um flashcard, da mais recente para a mais antiga. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FlashcardReviewResponse"][];
+                        "application/json": components["schemas"]["FlashcardReviewResponse"][];
+                        "text/json": components["schemas"]["FlashcardReviewResponse"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{documentId}/quizzes": {
         parameters: {
             query?: never;
@@ -5575,6 +5701,13 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        FlashcardReviewResponse: {
+            grade: components["schemas"]["ReviewGrade"];
+            /** Format: date-time */
+            reviewedAt: string;
+            /** Format: int32 */
+            intervalDays: number;
+        };
         /** @enum {string} */
         FlashcardSource: "Ai" | "Manual";
         FolderRequest: {
@@ -5812,10 +5945,43 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        ReviewDayStats: {
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            reviews: number;
+            /** Format: int32 */
+            remembered: number;
+        };
         /** @enum {string} */
         ReviewGrade: "Again" | "Hard" | "Good" | "Easy";
         ReviewRequest: {
             grade: components["schemas"]["ReviewGrade"];
+        };
+        ReviewStatsResponse: {
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            totalReviews: number;
+            /** Format: int32 */
+            remembered: number;
+            /** Format: int32 */
+            rememberedPercent?: number | null;
+            /** Format: int32 */
+            cardsReviewed: number;
+            /** Format: int32 */
+            streakDays: number;
+            byGrade: {
+                /** Format: int32 */
+                Again?: number;
+                /** Format: int32 */
+                Hard?: number;
+                /** Format: int32 */
+                Good?: number;
+                /** Format: int32 */
+                Easy?: number;
+            };
+            perDay: components["schemas"]["ReviewDayStats"][];
         };
         SearchHit: {
             /** Format: uuid */

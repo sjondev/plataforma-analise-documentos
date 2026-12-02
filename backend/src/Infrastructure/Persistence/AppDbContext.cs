@@ -52,6 +52,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Flashcard> Flashcards => Set<Flashcard>();
 
+    public DbSet<FlashcardReview> FlashcardReviews => Set<FlashcardReview>();
+
     public DbSet<StudyGeneration> StudyGenerations => Set<StudyGeneration>();
 
     public DbSet<Quiz> Quizzes => Set<Quiz>();

@@ -106,6 +106,12 @@ jobs:
           docker run --rm --network host --ipc=host -e CI=1 -v "$PWD":/work -w /work/e2e
           mcr.microsoft.com/playwright:v1.63.0-noble
           sh -c "npm ci && npx playwright test"
+      - name: OWASP ZAP (varredura passiva do app e da API; falha só em alerta de risco alto)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          cp docs/api/openapi-v1.json zap/
+          docker run --rm --network host -v "$PWD/zap":/zap/wrk zaproxy/zap-stable zap-baseline.py -t http://127.0.0.1:3000 -r baseline.html -I
+          docker run --rm --network host -v "$PWD/zap":/zap/wrk zaproxy/zap-stable zap-api-scan.py -t /zap/wrk/openapi-v1.json -f openapi -O http://127.0.0.1:3000 -r api.html -I
       - name: Logs dos serviços em caso de falha
         if: failure()
         run: docker compose logs --no-color --tail=300 api worker worker-ai web
@@ -116,6 +122,7 @@ jobs:
           path: |
             e2e/playwright-report
             e2e/test-results
+            zap/*.html
 
   secrets:
     name: Busca de segredos

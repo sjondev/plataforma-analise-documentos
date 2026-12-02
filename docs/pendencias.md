@@ -31,6 +31,10 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
 
 ## Operação
 
+- [ ] Varredura do OWASP ZAP **com login** (hoje só sem login) e teste de invasão manual antes de clientes com dados sensíveis.
+- [ ] 2 alertas moderados em ferramentas de build (`minimatch`/`glob` via ESLint e workbox); atualizar quando houver versão corrigida.
+- [ ] Teste de carga do chat com IA real (`carga/chat.js`, gera custo).
+
 - [ ] Imagem de embeddings local é grande (~20 GB descompactada, ~800 MB de RAM). Avaliar imagem menor ou
       embeddings por API em produção (ADR-0005).
 - [ ] Resolver o conflito entre o PR do áudio para baixar (#18) e o da fase 4 (#19) em `ReaderPage` e `docs/api/rotas.md`

@@ -13,7 +13,7 @@ Plataforma para ler, ouvir, interpretar e estudar documentos PDF em português c
 | `scripts/` | Automação de desenvolvimento |
 | `security/` | Políticas e verificações de segurança |
 
-Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md).
+Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md).
 Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Contrato: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
 
 ## O que já funciona
@@ -27,7 +27,12 @@ Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Con
   - chat com referências clicáveis que abrem a página;
   - análises rápida, detalhada, executiva, técnica, crítica e personalizada;
   - interpretação de gráficos e tabelas;
-  - relatório de cobertura de cada página.
+  - relatório de cobertura de cada página;
+  - modo estudo, flashcards com repetição espaçada e questionários corrigidos com explicação;
+  - comparação de 2 a 5 documentos com referências `[D2 p. 5]`;
+  - exportação de análises e comparações em PDF e Markdown.
+- Destaques e anotações presos ao trecho do PDF, categorias com cor e busca dentro do conteúdo dos PDFs.
+- Início com números reais, "continuar de onde parei" e histórico; telas Estudar e Comparar.
 
 ## Inteligência artificial
 

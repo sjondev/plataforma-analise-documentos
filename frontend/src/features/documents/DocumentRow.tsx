@@ -3,12 +3,16 @@ import { Icon } from '../../components/Icon';
 import { ProgressBar } from '../../components/ProgressBar';
 import type { DocumentItem } from './api';
 import { DocumentActions } from './DocumentActions';
+import { CategoryDot } from './CategoryDialogs';
+import { useCategories } from './hooks';
 import { formatBytes, formatWhen, isWorking, pagesLabel, statusInfo } from './format';
 import styles from './DocumentRow.module.css';
 
 /** Linha da biblioteca: título, detalhes, situação em tempo real e ações. */
 export function DocumentRow({ doc }: { doc: DocumentItem }) {
   const status = statusInfo(doc);
+  const categories = useCategories();
+  const category = doc.categoryId ? categories.data?.find((c) => c.id === doc.categoryId) : undefined;
   const working = isWorking(doc);
   const meta = [pagesLabel(doc.pageCount), formatBytes(doc.sizeBytes), formatWhen(doc.lastOpenedAt ?? doc.createdAt)].filter(Boolean);
 
@@ -32,13 +36,21 @@ export function DocumentRow({ doc }: { doc: DocumentItem }) {
             {meta.join(' · ')}
             {doc.status !== 'Ready' && <span className={`${styles.badge} ${styles[status.tone]}`}>{status.label}</span>}
             {doc.status === 'Ready' && doc.pagesWithoutText > 0 && (
-              <span className={`${styles.badge} ${styles.neutral}`} title="Páginas que parecem imagem: o OCR chega numa próxima versão">
+              <span
+                className={`${styles.badge} ${styles.neutral}`}
+                title="Páginas em que nem o texto do PDF nem o OCR encontraram texto. Veja o motivo em Assistente › Cobertura."
+              >
                 {doc.pagesWithoutText === 1 ? '1 página sem texto' : `${doc.pagesWithoutText} páginas sem texto`}
               </span>
             )}
           </span>
-          {doc.tags.length > 0 && (
+          {(doc.tags.length > 0 || category) && (
             <span className={styles.tags}>
+              {category && (
+                <span className={styles.tag}>
+                  <CategoryDot color={category.color} /> {category.name}
+                </span>
+              )}
               {doc.tags.map((tag) => (
                 <span key={tag} className={styles.tag}>
                   {tag}

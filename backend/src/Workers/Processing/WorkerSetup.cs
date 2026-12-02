@@ -50,6 +50,10 @@ public static class WorkerSetup
                     x.AddConsumer<AnalyzeDocumentVisualsFaultConsumer>();
                     x.AddConsumer<RunDocumentAnalysisConsumer>(typeof(AiJobDefinition<RunDocumentAnalysisConsumer>));
                     x.AddConsumer<RunDocumentAnalysisFaultConsumer>();
+                    x.AddConsumer<RunStudyGenerationConsumer>(typeof(AiJobDefinition<RunStudyGenerationConsumer>));
+                    x.AddConsumer<RunStudyGenerationFaultConsumer>();
+                    x.AddConsumer<RunComparisonConsumer>(typeof(AiJobDefinition<RunComparisonConsumer>));
+                    x.AddConsumer<RunComparisonFaultConsumer>();
                 }
             });
         return services;

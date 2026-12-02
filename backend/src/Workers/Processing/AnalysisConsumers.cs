@@ -190,6 +190,76 @@ public sealed class RunDocumentAnalysisFaultConsumer(IAppDbContext db, TimeProvi
     }
 }
 
+/// <summary>Gera flashcards ou um questionário (worker de IA), avisando o andamento pelo SignalR.</summary>
+public sealed class RunStudyGenerationConsumer(AnaliseDocumentos.Application.Study.StudyGenerator generator, IOptions<WorkerOptions> workerOptions)
+    : IConsumer<AnaliseDocumentos.Application.Study.RunStudyGeneration>
+{
+    public async Task Consume(ConsumeContext<AnaliseDocumentos.Application.Study.RunStudyGeneration> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        timeout.CancelAfter(workerOptions.Value.AiJobTimeout);
+        await generator.RunAsync(context.Message.GenerationId, context.Message.OwnerId,
+            (g, percent, step) => context.Publish(
+                new AnaliseDocumentos.Application.Study.StudyJobChanged(g.Id, g.Kind.ToString(), g.DocumentId, g.OwnerId, g.Status.ToString(), percent, step), timeout.Token),
+            timeout.Token);
+    }
+}
+
+public sealed class RunStudyGenerationFaultConsumer(IAppDbContext db, TimeProvider clock) : IConsumer<Fault<AnaliseDocumentos.Application.Study.RunStudyGeneration>>
+{
+    public async Task Consume(ConsumeContext<Fault<AnaliseDocumentos.Application.Study.RunStudyGeneration>> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var generation = await db.StudyGenerations.SingleOrDefaultAsync(g => g.Id == context.Message.Message.GenerationId, context.CancellationToken);
+        if (generation is null || generation.Status is AnalysisStatus.Done or AnalysisStatus.Failed)
+        {
+            return;
+        }
+
+        generation.Fail("O serviço de IA não respondeu. Tente de novo em alguns minutos.", clock.GetUtcNow());
+        await db.SaveChangesAsync(context.CancellationToken);
+        await context.Publish(
+            new AnaliseDocumentos.Application.Study.StudyJobChanged(generation.Id, generation.Kind.ToString(), generation.DocumentId, generation.OwnerId, generation.Status.ToString(), 100, "Falhou"),
+            context.CancellationToken);
+    }
+}
+
+/// <summary>Compara documentos (worker de IA), avisando o andamento pelo SignalR.</summary>
+public sealed class RunComparisonConsumer(AnaliseDocumentos.Application.Study.ComparisonRunner runner, IOptions<WorkerOptions> workerOptions)
+    : IConsumer<AnaliseDocumentos.Application.Study.RunComparison>
+{
+    public async Task Consume(ConsumeContext<AnaliseDocumentos.Application.Study.RunComparison> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        timeout.CancelAfter(workerOptions.Value.AiJobTimeout);
+        await runner.RunAsync(context.Message.ComparisonId, context.Message.OwnerId,
+            (c, percent, step) => context.Publish(
+                new AnaliseDocumentos.Application.Study.StudyJobChanged(c.Id, "Comparison", null, c.OwnerId, c.Status.ToString(), percent, step), timeout.Token),
+            timeout.Token);
+    }
+}
+
+public sealed class RunComparisonFaultConsumer(IAppDbContext db, TimeProvider clock) : IConsumer<Fault<AnaliseDocumentos.Application.Study.RunComparison>>
+{
+    public async Task Consume(ConsumeContext<Fault<AnaliseDocumentos.Application.Study.RunComparison>> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var comparison = await db.Comparisons.SingleOrDefaultAsync(c => c.Id == context.Message.Message.ComparisonId, context.CancellationToken);
+        if (comparison is null || comparison.Status is AnalysisStatus.Done or AnalysisStatus.Failed)
+        {
+            return;
+        }
+
+        comparison.Fail("O serviço de IA não respondeu. Tente de novo em alguns minutos.", clock.GetUtcNow());
+        await db.SaveChangesAsync(context.CancellationToken);
+        await context.Publish(
+            new AnaliseDocumentos.Application.Study.StudyJobChanged(comparison.Id, "Comparison", null, comparison.OwnerId, comparison.Status.ToString(), 100, "Falhou"),
+            context.CancellationToken);
+    }
+}
+
 /// <summary>Remove os vetores de um documento apagado (repetido se o Qdrant estiver fora do ar).</summary>
 public sealed class DeleteDocumentIndexConsumer(IVectorIndex index) : IConsumer<DeleteDocumentIndex>
 {

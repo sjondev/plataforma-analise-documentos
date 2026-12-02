@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import * as ai from './api';
 import { documentKeys } from '../documents/hooks';
+import { applyStudyProgress, type StudyJobMessage } from '../study/hooks';
 
 export const aiKeys = {
   status: ['ai', 'status'] as const,
@@ -47,6 +48,7 @@ export function useInsightsRealtime(documentId: string) {
       void client.invalidateQueries({ queryKey: aiKeys.analyses(documentId) });
       void client.invalidateQueries({ queryKey: aiKeys.status });
     });
+    connection.on('studyProgress', (message: StudyJobMessage) => applyStudyProgress(client, message));
     void connection.start().catch(() => undefined);
     return () => void connection.stop();
   }, [client, documentId]);

@@ -1,3 +1,5 @@
+using AnaliseDocumentos.Application.Analysis;
+using AnaliseDocumentos.Application.Chat;
 using AnaliseDocumentos.Application.Documents;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +16,18 @@ public static class DependencyInjection
         services.AddScoped<LibraryService>();
         services.AddScoped<FolderService>();
         services.AddScoped<ReadingService>();
+        services.AddScoped<ChatRetriever>();
+        services.AddScoped<ChatService>();
+        services.AddScoped<InsightsService>();
+        return services;
+    }
+
+    /// <summary>Serviços de análise usados pelos workers (índice, análise visual, modos de análise).</summary>
+    public static IServiceCollection AddAnalysisProcessing(this IServiceCollection services)
+    {
+        services.AddScoped<DocumentIndexer>();
+        services.AddScoped<VisualAnalyzer>();
+        services.AddScoped<AnalysisRunner>();
         return services;
     }
 

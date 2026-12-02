@@ -30,3 +30,6 @@ public sealed class RejectedFileException(string detail) : AppException("Arquivo
 
 /// <summary>Uma dependência necessária está fora do ar; a operação pode ser repetida mais tarde.</summary>
 public sealed class ServiceUnavailableException(string detail) : AppException("Serviço indisponível", detail);
+
+/// <summary>Limite de uso atingido (ex.: cota mensal de IA). Responde 429.</summary>
+public sealed class QuotaExceededException(string detail) : AppException("Limite atingido", detail);

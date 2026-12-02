@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Infrastructure.Ai;
 using AnaliseDocumentos.Api.Authorization;
 using AnaliseDocumentos.Api.Configuration;
 using AnaliseDocumentos.Api.Errors;
@@ -78,10 +79,16 @@ try
 
     builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddAiInfrastructure(builder.Configuration);
     builder.Services.AddPlatformMessaging(
         builder.Configuration,
         useOutbox: true,
-        consumers: x => x.AddConsumer<DocumentProgressConsumer>());
+        consumers: x =>
+        {
+            x.AddConsumer<DocumentProgressConsumer>();
+            x.AddConsumer<DocumentInsightsConsumer>();
+            x.AddConsumer<AnalysisProgressConsumer>();
+        });
     builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024)
         .AddStackExchangeRedis(builder.Configuration.GetConnectionString("Redis") ?? string.Empty, options =>
             options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal("analise-documentos"));

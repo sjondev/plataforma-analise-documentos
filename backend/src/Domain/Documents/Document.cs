@@ -73,6 +73,18 @@ public sealed class Document : Entity, IOwnedResource
 
     public DateTimeOffset? ProcessedAt { get; private set; }
 
+    /// <summary>Índice de busca (trechos com contexto + vetores). Alimenta o chat e a busca semântica.</summary>
+    public IndexStatus IndexStatus { get; private set; }
+
+    public string? IndexFailureReason { get; private set; }
+
+    public int ChunkCount { get; private set; }
+
+    /// <summary>Análise de gráficos, tabelas e diagramas por IA.</summary>
+    public VisualAnalysisStatus VisualStatus { get; private set; }
+
+    public string? VisualStatusReason { get; private set; }
+
     public IReadOnlyCollection<DocumentTag> Tags => _tags;
 
     public IReadOnlyCollection<DocumentPage> Pages => _pages;
@@ -178,6 +190,70 @@ public sealed class Document : Entity, IOwnedResource
         Stage = ProcessingStage.Done;
         PagesProcessed = _pages.Count;
         ProcessedAt = now;
+        UpdatedAt = now;
+    }
+
+    public void BeginOcr(DateTimeOffset now)
+    {
+        Stage = ProcessingStage.RecognizingText;
+        UpdatedAt = now;
+    }
+
+    public void StartIndexing(DateTimeOffset now)
+    {
+        IndexStatus = IndexStatus.Indexing;
+        IndexFailureReason = null;
+        UpdatedAt = now;
+    }
+
+    public void Indexed(int chunkCount, DateTimeOffset now)
+    {
+        IndexStatus = IndexStatus.Indexed;
+        ChunkCount = chunkCount;
+        IndexFailureReason = null;
+        UpdatedAt = now;
+    }
+
+    public void IndexFailed(string reason, DateTimeOffset now)
+    {
+        IndexStatus = IndexStatus.Failed;
+        IndexFailureReason = Truncate(reason, 500);
+        UpdatedAt = now;
+    }
+
+    public void StartVisualAnalysis(DateTimeOffset now)
+    {
+        VisualStatus = VisualAnalysisStatus.Running;
+        VisualStatusReason = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Fecha a análise visual a partir da situação de cada página (nenhuma página fica sem explicação).</summary>
+    public void FinishVisualAnalysis(DateTimeOffset now)
+    {
+        var relevant = _pages.Where(p => p.VisualStatus != PageVisualStatus.NotNeeded).ToList();
+        if (relevant.Count == 0)
+        {
+            VisualStatus = VisualAnalysisStatus.NotNeeded;
+            VisualStatusReason = null;
+        }
+        else if (relevant.All(p => p.VisualStatus == PageVisualStatus.Done))
+        {
+            VisualStatus = VisualAnalysisStatus.Done;
+            VisualStatusReason = null;
+        }
+        else if (relevant.All(p => p.VisualStatus == PageVisualStatus.Unavailable))
+        {
+            VisualStatus = VisualAnalysisStatus.Unavailable;
+            VisualStatusReason = relevant[0].VisualLimitation;
+        }
+        else
+        {
+            VisualStatus = VisualAnalysisStatus.Partial;
+            var missing = relevant.Count(p => p.VisualStatus != PageVisualStatus.Done);
+            VisualStatusReason = $"{missing} de {relevant.Count} páginas com gráficos, tabelas ou imagens não puderam ser analisadas. Veja o motivo de cada uma no relatório de cobertura.";
+        }
+
         UpdatedAt = now;
     }
 

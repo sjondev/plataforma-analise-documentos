@@ -32,7 +32,7 @@ public sealed class DocumentTests
 
         doc.ProgressPercent.Should().Be(50);
         pages[1].Status.Should().Be(PageStatus.NoText);
-        pages[1].Limitation.Should().Contain("OCR");
+        pages[1].Limitation.Should().Contain("texto selecionável");
 
         // Nova tentativa: mantém as páginas prontas.
         doc.Fail("queda", Now);

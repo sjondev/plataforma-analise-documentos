@@ -19,6 +19,10 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(d => d.Stage).HasConversion<string>().HasMaxLength(20);
         builder.Property(d => d.FailureReason).HasMaxLength(500);
+        builder.Property(d => d.IndexStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(d => d.IndexFailureReason).HasMaxLength(500);
+        builder.Property(d => d.VisualStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(d => d.VisualStatusReason).HasMaxLength(500);
         // Sem rowversion de propósito: o usuário (título, pasta, favorito) e o worker (situação, progresso)
         // alteram colunas diferentes, e o EF grava só as colunas alteradas.
         builder.Ignore(d => d.ProgressPercent);
@@ -45,7 +49,10 @@ internal sealed class DocumentPageConfiguration : IEntityTypeConfiguration<Docum
         builder.ToTable("DocumentPages");
         builder.HasKey(p => new { p.DocumentId, p.Number });
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
-        builder.Property(p => p.Limitation).HasMaxLength(500);
+        builder.Property(p => p.Limitation).HasMaxLength(DocumentPage.MaxLimitationLength);
+        builder.Property(p => p.TextSource).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.VisualStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.VisualLimitation).HasMaxLength(DocumentPage.MaxLimitationLength);
     }
 }
 

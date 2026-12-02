@@ -28,6 +28,7 @@ public sealed partial class GlobalExceptionHandler(
             NotFoundException e => (StatusCodes.Status404NotFound, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ConflictException e => (StatusCodes.Status409Conflict, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             RejectedFileException e => (StatusCodes.Status422UnprocessableEntity, new ProblemDetails { Title = e.Title, Detail = e.Message }),
+            QuotaExceededException e => (StatusCodes.Status429TooManyRequests, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ServiceUnavailableException e => (StatusCodes.Status503ServiceUnavailable, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             ForbiddenException e => (StatusCodes.Status403Forbidden, new ProblemDetails { Title = e.Title, Detail = e.Message }),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, new ProblemDetails { Title = "Login necessário", Detail = "Entre na sua conta para continuar." }),

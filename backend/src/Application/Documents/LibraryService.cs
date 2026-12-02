@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Application.Analysis;
 using AnaliseDocumentos.Application.Common.Errors;
 using AnaliseDocumentos.Application.Common.Messaging;
 using AnaliseDocumentos.Application.Common.Persistence;
@@ -154,8 +155,12 @@ public sealed class LibraryService(
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var document = await FindOwnedAsync(id, ct);
+        // Tira o documento das conversas (as conversas continuam, com os outros documentos).
+        await db.Conversations.Where(c => c.OwnerId == document.OwnerId).SelectMany(c => c.Documents)
+            .Where(cd => cd.DocumentId == id).ExecuteDeleteAsync(ct);
         db.Documents.Remove(document);
         await publisher.PublishAsync(new DeleteStoredFile(document.StorageKey), ct);
+        await publisher.PublishAsync(new DeleteDocumentIndex(document.Id, document.OwnerId), ct);
         await db.SaveChangesAsync(ct);
     }
 
@@ -182,7 +187,7 @@ public sealed class LibraryService(
         return await db.DocumentPages.AsNoTracking()
             .Where(p => p.DocumentId == id && p.Number >= from && p.Number <= to)
             .OrderBy(p => p.Number)
-            .Select(p => new PageResponse(p.Number, p.Status.ToString(), p.Text, p.WordCount, p.Limitation))
+            .Select(p => new PageResponse(p.Number, p.Status.ToString(), p.Text, p.WordCount, p.Limitation, p.TextSource.ToString(), p.OcrConfidence))
             .ToListAsync(ct);
     }
 

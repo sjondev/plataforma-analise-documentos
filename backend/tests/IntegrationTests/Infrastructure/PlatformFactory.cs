@@ -2,6 +2,7 @@ extern alias worker;
 
 using DotNet.Testcontainers.Builders;
 using worker::AnaliseDocumentos.Workers.Processing;
+using AnaliseDocumentos.Infrastructure.Ai;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,7 +20,7 @@ namespace AnaliseDocumentos.IntegrationTests.Infrastructure;
 /// <summary>
 /// Sobe a API contra serviços reais em containers (SQL Server, Redis, RabbitMQ, storage S3 e ClamAV)
 /// e roda também o worker de verdade, no mesmo processo.
-/// Nada é simulado: se o teste passa aqui, a integração funciona.
+/// Só a IA é simulada (<see cref="FakeAiChatClient"/>, não há chave de API nos testes); o resto é real.
 /// </summary>
 public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -42,7 +43,23 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("socket found, clamd started", o => o.WithTimeout(TimeSpan.FromMinutes(5))))
         .Build();
 
+    // Busca do chat: banco vetorial e modelo de embeddings multilíngue reais.
+    private readonly IContainer _qdrant = new ContainerBuilder("qdrant/qdrant:v1.15.5")
+        .WithPortBinding(6334, true)
+        .WithPortBinding(6333, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(6333).ForPath("/readyz")))
+        .Build();
+
+    private readonly IContainer _embeddings = new ContainerBuilder("semitechnologies/transformers-inference:sentence-transformers-paraphrase-multilingual-MiniLM-L12-v2")
+        .WithEnvironment("ENABLE_CUDA", "0")
+        .WithPortBinding(8080, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8080).ForPath("/.well-known/ready").ForStatusCode(System.Net.HttpStatusCode.NoContent), o => o.WithTimeout(TimeSpan.FromMinutes(3))))
+        .Build();
+
     private IHost? _worker;
+
+    /// <summary>Provedor de IA de teste (o único serviço simulado: não há chave de API nos testes).</summary>
+    public FakeAiChatClient Ai { get; } = new();
 
     public CapturingEmailSender Emails { get; } = new();
 
@@ -51,13 +68,14 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_sql.StartAsync(), _redis.StartAsync(), _rabbit.StartAsync(), _storage.StartAsync(), _clamav.StartAsync());
+        await Task.WhenAll(_sql.StartAsync(), _redis.StartAsync(), _rabbit.StartAsync(), _storage.StartAsync(), _clamav.StartAsync(), _qdrant.StartAsync(), _embeddings.StartAsync());
 
         // Cria a API (aplica as migrations) antes de subir o worker de verdade, no mesmo processo.
         _ = Server;
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Development" });
         builder.Configuration.AddInMemoryCollection(Settings());
         builder.Services.AddDocumentWorker(builder.Configuration);
+        builder.Services.AddKeyedSingleton<Microsoft.Extensions.AI.IChatClient>(AiChatClientHolder.OverrideKey, Ai);
         _worker = builder.Build();
         await _worker.StartAsync();
     }
@@ -76,7 +94,9 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
             _redis.DisposeAsync().AsTask(),
             _rabbit.DisposeAsync().AsTask(),
             _storage.DisposeAsync().AsTask(),
-            _clamav.DisposeAsync().AsTask());
+            _clamav.DisposeAsync().AsTask(),
+            _qdrant.DisposeAsync().AsTask(),
+            _embeddings.DisposeAsync().AsTask());
     }
 
     private Dictionary<string, string?> Settings()
@@ -102,7 +122,14 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
             // Limites altos para os testes comuns; o teste de rate limit sobe uma instância com limite baixo.
             ["Security:RequestsPerMinute"] = "100000",
             ["Security:AuthAttemptsPerMinute"] = "10000",
-            ["Worker:DocumentTimeout"] = "00:01:00",
+            ["Worker:DocumentTimeout"] = "00:02:00",
+            ["Qdrant:Host"] = _qdrant.Hostname,
+            ["Qdrant:Port"] = _qdrant.GetMappedPublicPort(6334).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Embeddings:LocalUrl"] = $"http://{_embeddings.Hostname}:{_embeddings.GetMappedPublicPort(8080)}",
+            ["Ai:Provider"] = "Anthropic",
+            // Cota baixa para o teste de limite (cada chamada simulada custa ~US$ 0,008 com o preço do Claude Opus 5.5).
+            ["Ai:MonthlyBudgetUsdPerUser"] = "0.06",
+            ["Security:AiRequestsPerMinute"] = "1000",
         };
     }
 
@@ -119,6 +146,7 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
             services.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, TestEndpoints>();
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+            services.AddKeyedSingleton<Microsoft.Extensions.AI.IChatClient>(AiChatClientHolder.OverrideKey, Ai);
         });
     }
 }

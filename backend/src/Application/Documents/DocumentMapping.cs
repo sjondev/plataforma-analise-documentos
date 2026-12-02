@@ -27,6 +27,10 @@ internal static class DocumentMapping
             UpdatedAt = d.UpdatedAt,
             LastOpenedAt = d.LastOpenedAt,
             ProcessedAt = d.ProcessedAt,
+            PagesFromOcr = d.Pages.Count(p => p.TextSource == TextSource.Ocr),
+            IndexStatus = d.IndexStatus,
+            VisualStatus = d.VisualStatus,
+            VisualStatusReason = d.VisualStatusReason,
         });
 
     public static DocumentResponse ToResponse(this DocumentRow r) => new(
@@ -47,7 +51,11 @@ internal static class DocumentMapping
         r.CreatedAt,
         r.UpdatedAt,
         r.LastOpenedAt,
-        r.ProcessedAt);
+        r.ProcessedAt,
+        r.PagesFromOcr,
+        r.IndexStatus.ToString(),
+        r.VisualStatus.ToString(),
+        r.VisualStatusReason);
 
     public static async Task<DocumentResponse> LoadResponseAsync(this IAppDbContext db, Guid ownerId, Guid id, CancellationToken ct)
     {
@@ -95,6 +103,14 @@ internal sealed class DocumentRow
     public DateTimeOffset? LastOpenedAt { get; init; }
 
     public DateTimeOffset? ProcessedAt { get; init; }
+
+    public int PagesFromOcr { get; init; }
+
+    public IndexStatus IndexStatus { get; init; }
+
+    public VisualAnalysisStatus VisualStatus { get; init; }
+
+    public string? VisualStatusReason { get; init; }
 }
 
 internal static class DocumentErrors

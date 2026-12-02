@@ -26,6 +26,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Domain\AnaliseDocumentos.Domain.csproj" />
     <ProjectReference Include="..\..\src\Application\AnaliseDocumentos.Application.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\AnaliseDocumentos.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Workers\AnaliseDocumentos.Workers.csproj" />
   </ItemGroup>
 
 </Project>

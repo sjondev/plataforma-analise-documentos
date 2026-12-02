@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/api/v1/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AiStatusResponse"];
+                        "application/json": components["schemas"]["AiStatusResponse"];
+                        "text/json": components["schemas"]["AiStatusResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -430,6 +478,385 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversas do usuário (mais recentes primeiro). Com documentId, só as que incluem aquele documento. */
+        get: {
+            parameters: {
+                query?: {
+                    documentId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ConversationSummary"][];
+                        "application/json": components["schemas"]["ConversationSummary"][];
+                        "text/json": components["schemas"]["ConversationSummary"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Cria uma conversa sobre 1 a 10 documentos do usuário. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateConversationRequest"];
+                    "text/json": components["schemas"]["CreateConversationRequest"];
+                    "application/*+json": components["schemas"]["CreateConversationRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ConversationDetail"];
+                        "application/json": components["schemas"]["ConversationDetail"];
+                        "text/json": components["schemas"]["ConversationDetail"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversa com todas as mensagens e referências. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ConversationDetail"];
+                        "application/json": components["schemas"]["ConversationDetail"];
+                        "text/json": components["schemas"]["ConversationDetail"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Apaga a conversa e as mensagens (os documentos continuam). */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Renomeia a conversa. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RenameConversationRequest"];
+                    "text/json": components["schemas"]["RenameConversationRequest"];
+                    "application/*+json": components["schemas"]["RenameConversationRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Faz uma pergunta. A resposta chega em Server-Sent Events (text/event-stream), na ordem:
+         *     `sources` (trechos encontrados), vários `delta` (texto), opcionalmente `error`, e `done`
+         *     (mensagem salva com as referências usadas). Erros antes do streaming (conversa de outro usuário, IA não configurada,
+         *     documento ainda processando, cota) voltam como Problem Details com o status HTTP normal. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AskRequest"];
+                    "text/json": components["schemas"]["AskRequest"];
+                    "application/*+json": components["schemas"]["AskRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1526,6 +1953,546 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{documentId}/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Relatório de cobertura: situação de cada página (texto, OCR, análise visual) e o motivo de qualquer limitação. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CoverageReport"];
+                        "application/json": components["schemas"]["CoverageReport"];
+                        "text/json": components["schemas"]["CoverageReport"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/elements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gráficos, tabelas, diagramas, fórmulas e anotações interpretados (opcionalmente de uma página). */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                };
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ElementResponse"][];
+                        "application/json": components["schemas"]["ElementResponse"][];
+                        "text/json": components["schemas"]["ElementResponse"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/elements/reanalyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pede de novo a análise visual das páginas que ficaram sem análise (falha, IA desligada, cota). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepara de novo o índice de busca do chat (documentos antigos ou depois de falha). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Histórico de análises do documento. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AnalysisResponse"][];
+                        "application/json": components["schemas"]["AnalysisResponse"][];
+                        "text/json": components["schemas"]["AnalysisResponse"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Pede uma análise: Quick (resumo rápido), Detailed, Executive, Technical, Critical ou Custom (com instruction).
+         *     Roda em segundo plano; o andamento chega pelo SignalR (analysisProgress). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateAnalysisRequest"];
+                    "text/json": components["schemas"]["CreateAnalysisRequest"];
+                    "application/*+json": components["schemas"]["CreateAnalysisRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AnalysisResponse"];
+                        "application/json": components["schemas"]["AnalysisResponse"];
+                        "text/json": components["schemas"]["AnalysisResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/analyses/{analysisId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uma análise com o resultado em Markdown (referências de página no formato [p. N]). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    analysisId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AnalysisResponse"];
+                        "application/json": components["schemas"]["AnalysisResponse"];
+                        "text/json": components["schemas"]["AnalysisResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Apaga uma análise do histórico. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    analysisId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{documentId}/progress": {
         parameters: {
             query?: never;
@@ -1926,6 +2893,52 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AiStatusResponse: {
+            configured: boolean;
+            provider: string;
+            model?: string | null;
+            reason?: string | null;
+            usage: components["schemas"]["AiUsageSummary"];
+        };
+        AiUsageSummary: {
+            /** Format: double */
+            spentThisMonthUsd: number;
+            /** Format: double */
+            monthlyLimitUsd: number;
+            /** Format: int64 */
+            tokensThisMonth: number;
+            /** Format: int32 */
+            requestsThisMonth: number;
+        };
+        /** @enum {string} */
+        AnalysisMode: "Quick" | "Detailed" | "Executive" | "Technical" | "Critical" | "Custom";
+        AnalysisResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            documentId: string;
+            mode: components["schemas"]["AnalysisMode"];
+            instruction?: string | null;
+            status: components["schemas"]["AnalysisStatus"];
+            result?: string | null;
+            failureReason?: string | null;
+            model?: string | null;
+            promptVersion?: string | null;
+            fromCache: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt?: string | null;
+        };
+        /** @enum {string} */
+        AnalysisStatus: "Queued" | "Running" | "Done" | "Failed";
+        AskRequest: {
+            question: string;
+        };
+        AxisData: {
+            label?: string | null;
+            unit?: string | null;
+        };
         BookmarkRequest: {
             /** Format: int32 */
             page: number;
@@ -1940,10 +2953,110 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        ChartData: {
+            chartType: string;
+            xAxis?: components["schemas"]["AxisData"];
+            yAxis?: components["schemas"]["AxisData"];
+            series: components["schemas"]["SeriesData"][];
+            legend: string[];
+            trends: string[];
+            comparisons: string[];
+            peaksAndMinimums: string[];
+            percentChanges: string[];
+            inconsistencies: string[];
+        };
+        ChatMessageResponse: {
+            /** Format: uuid */
+            id: string;
+            role: components["schemas"]["ChatRole"];
+            content: string;
+            citations: components["schemas"]["Citation"][];
+            grounding?: components["schemas"]["Grounding"];
+            usesExternalKnowledge: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        ChatRole: "User" | "Assistant";
+        Citation: {
+            /** Format: int32 */
+            number: number;
+            /** Format: uuid */
+            documentId: string;
+            documentTitle: string;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageEnd: number;
+            section?: string | null;
+            excerpt: string;
+            isVisualElement: boolean;
+        };
         ConfirmEmailRequest: {
             /** Format: uuid */
             userId: string;
             token: string;
+        };
+        ConversationDetail: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            documents: components["schemas"]["ConversationDocumentInfo"][];
+            messages: components["schemas"]["ChatMessageResponse"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ConversationDocumentInfo: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: int32 */
+            pageCount?: number | null;
+            indexStatus: string;
+        };
+        ConversationSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            documents: components["schemas"]["ConversationDocumentInfo"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CoverageReport: {
+            /** Format: uuid */
+            documentId: string;
+            /** Format: int32 */
+            pageCount: number;
+            /** Format: int32 */
+            pagesWithText: number;
+            /** Format: int32 */
+            pagesFromOcr: number;
+            /** Format: int32 */
+            pagesWithoutText: number;
+            /** Format: int32 */
+            pagesFailed: number;
+            /** Format: int32 */
+            pagesWithVisuals: number;
+            /** Format: int32 */
+            pagesVisualDone: number;
+            /** Format: int32 */
+            pagesVisualMissing: number;
+            /** Format: int32 */
+            elementCount: number;
+            indexStatus: string;
+            /** Format: int32 */
+            chunkCount: number;
+            visualStatus: string;
+            visualStatusReason?: string | null;
+            pages: components["schemas"]["PageCoverage"][];
+        };
+        CreateAnalysisRequest: {
+            mode: components["schemas"]["AnalysisMode"];
+            instruction?: string | null;
+        };
+        CreateConversationRequest: {
+            documentIds: string[];
+            title?: string | null;
         };
         CsrfTokenResponse: {
             token: string;
@@ -1986,6 +3099,11 @@ export interface components {
             lastOpenedAt?: string | null;
             /** Format: date-time */
             processedAt?: string | null;
+            /** Format: int32 */
+            pagesFromOcr: number;
+            indexStatus: string;
+            visualStatus: string;
+            visualStatusReason?: string | null;
         };
         DocumentResponsePagedResponse: {
             items: components["schemas"]["DocumentResponse"][];
@@ -2000,6 +3118,26 @@ export interface components {
         DocumentSort: "Recent" | "Title" | "Created" | "Size" | "LastOpened";
         /** @enum {string} */
         DocumentStatus: "Uploaded" | "Queued" | "Processing" | "Ready" | "Failed";
+        /** @enum {string} */
+        ElementKind: "Chart" | "Table" | "Diagram" | "Flowchart" | "Image" | "Formula" | "Annotation" | "Other";
+        ElementResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            page: number;
+            kind: components["schemas"]["ElementKind"];
+            title?: string | null;
+            explanation: string;
+            facts: string[];
+            interpretation: string[];
+            hasApproximateValues: boolean;
+            continuesFromPreviousPage: boolean;
+            table?: components["schemas"]["TableData"];
+            chart?: components["schemas"]["ChartData"];
+            formula?: components["schemas"]["FormulaData"];
+            model: string;
+            promptVersion: string;
+        };
         EmailOnlyRequest: {
             email: string;
         };
@@ -2022,6 +3160,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        FormulaData: {
+            latex: string;
+            symbols: string[];
+        };
+        /** @enum {string} */
+        Grounding: "Grounded" | "Partial" | "NotFound" | "Unanswered";
         LoginRequest: {
             email: string;
             password: string;
@@ -2031,6 +3175,20 @@ export interface components {
             /** Format: uuid */
             folderId?: string | null;
         };
+        PageCoverage: {
+            /** Format: int32 */
+            number: number;
+            textStatus: string;
+            textSource: string;
+            /** Format: int32 */
+            wordCount: number;
+            /** Format: double */
+            ocrConfidence?: number | null;
+            textLimitation?: string | null;
+            visualStatus: string;
+            visualLimitation?: string | null;
+            elements: string[];
+        };
         PageResponse: {
             /** Format: int32 */
             number: number;
@@ -2039,6 +3197,13 @@ export interface components {
             /** Format: int32 */
             wordCount: number;
             limitation?: string | null;
+            textSource: string;
+            /** Format: double */
+            ocrConfidence?: number | null;
+        };
+        PointData: {
+            label: string;
+            value: string;
         };
         ProblemDetails: {
             type?: string | null;
@@ -2071,6 +3236,9 @@ export interface components {
             password: string;
             displayName: string;
         };
+        RenameConversationRequest: {
+            title: string;
+        };
         RenameRequest: {
             title: string;
         };
@@ -2080,9 +3248,20 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        SeriesData: {
+            name: string;
+            points: components["schemas"]["PointData"][];
+        };
         SystemInfoResponse: {
             version: string;
             environment: string;
+        };
+        TableData: {
+            headers: string[];
+            rows: string[][];
+            totals: string[];
+            units: string[];
+            keyFindings: string[];
         };
         TagResponse: {
             /** Format: uuid */

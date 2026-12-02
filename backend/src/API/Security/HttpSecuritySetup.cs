@@ -21,6 +21,10 @@ public sealed class HttpSecurityOptions
     /// <summary>Tentativas por minuto por IP em cadastro, login e recuperação de senha.</summary>
     [Range(1, 10_000)]
     public int AuthAttemptsPerMinute { get; set; } = 10;
+
+    /// <summary>Perguntas ao chat e pedidos de análise por usuário por minuto.</summary>
+    [Range(1, 1000)]
+    public int AiRequestsPerMinute { get; set; } = 20;
 }
 
 /// <summary>Limites de uso, CORS restrito e cabeçalhos de segurança.</summary>
@@ -28,6 +32,9 @@ public static class HttpSecuritySetup
 {
     public const string CorsPolicy = "Frontend";
     public const string AuthRateLimit = "auth";
+
+    /// <summary>Rotas que chamam a IA (custo por chamada): limite por usuário.</summary>
+    public const string AiRateLimit = "ai";
 
     public static IServiceCollection AddHttpSecurity(this IServiceCollection services, IConfiguration configuration)
     {
@@ -78,6 +85,14 @@ public static class HttpSecuritySetup
                 RateLimitPartition.GetFixedWindowLimiter("ip:" + ClientIp(ctx), _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = options.AuthAttemptsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+
+            limiter.AddPolicy(AiRateLimit, ctx =>
+                RateLimitPartition.GetFixedWindowLimiter("ai:" + PartitionKey(ctx), _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = options.AiRequestsPerMinute,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));

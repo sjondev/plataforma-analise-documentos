@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Infrastructure.Ai;
 using System.Text.Json;
 using AnaliseDocumentos.Infrastructure.Configuration;
 using AnaliseDocumentos.Infrastructure.Security;
@@ -65,6 +66,20 @@ public static class HealthCheckSetup
                 timeout: timeout);
         }
 
+        // Busca do chat: se cair, a plataforma continua (biblioteca, leitor); fica "Degraded", não "Unhealthy".
+        checks.AddCheck<QdrantHealthCheck>("qdrant", failureStatus: HealthStatus.Degraded, tags: [ReadyTag], timeout: timeout);
+
+        var embeddings = configuration.GetSection(EmbeddingOptions.Section).Get<EmbeddingOptions>() ?? new();
+        if (embeddings.Provider == EmbeddingProvider.Local)
+        {
+            checks.AddUrlGroup(
+                new Uri(embeddings.LocalUrl.ToString().TrimEnd('/') + "/.well-known/ready"),
+                name: "embeddings",
+                failureStatus: HealthStatus.Degraded,
+                tags: [ReadyTag],
+                timeout: timeout);
+        }
+
         return services;
     }
 
@@ -99,5 +114,22 @@ public static class HealthCheckSetup
             }),
         };
         return context.Response.WriteAsync(JsonSerializer.Serialize(body, JsonOptions));
+    }
+}
+
+/// <summary>Banco vetorial: fora do ar deixa a plataforma "Degraded" (o chat cai para a busca por palavras).</summary>
+internal sealed class QdrantHealthCheck(Qdrant.Client.QdrantClient client) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await client.HealthAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
+        catch (Exception e) when (e is Grpc.Core.RpcException or InvalidOperationException or HttpRequestException)
+        {
+            return new HealthCheckResult(context.Registration.FailureStatus, "Banco vetorial inacessível.");
+        }
     }
 }

@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Domain.Analysis;
 using AnaliseDocumentos.Application.Common.Persistence;
 using AnaliseDocumentos.Domain.Auditing;
 using AnaliseDocumentos.Domain.Documents;
@@ -29,6 +30,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
 
     public DbSet<Bookmark> Bookmarks => Set<Bookmark>();
+
+    public DbSet<PageElement> PageElements => Set<PageElement>();
+
+    public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
+
+    public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+
+    public DbSet<DocumentAnalysis> DocumentAnalyses => Set<DocumentAnalysis>();
+
+    public DbSet<SectionSummary> SectionSummaries => Set<SectionSummary>();
+
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     /// <summary>Chaves que protegem cookies e tokens. Ficam no banco para sobreviver a reinícios e funcionar com várias instâncias.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

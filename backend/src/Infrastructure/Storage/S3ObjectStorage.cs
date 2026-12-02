@@ -54,6 +54,24 @@ internal sealed class S3ObjectStorage(IAmazonS3 s3, IOptions<StorageOptions> opt
     public async Task DeleteAsync(string key, CancellationToken cancellationToken) =>
         await s3.DeleteObjectAsync(Bucket, key, cancellationToken);
 
+    public async Task DeletePrefixAsync(string prefix, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
+        string? token = null;
+        do
+        {
+            var page = await s3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = Bucket, Prefix = prefix, ContinuationToken = token }, cancellationToken);
+            // Apaga um a um: nem todo S3 compatível aceita DeleteObjects (que exige Content-MD5).
+            foreach (var item in page.S3Objects ?? [])
+            {
+                await s3.DeleteObjectAsync(Bucket, item.Key, cancellationToken);
+            }
+
+            token = page.IsTruncated == true ? page.NextContinuationToken : null;
+        }
+        while (token is not null);
+    }
+
     /// <summary>"bytes 0-99/1234" → 1234.</summary>
     private static long? ParseTotal(string? contentRange)
     {

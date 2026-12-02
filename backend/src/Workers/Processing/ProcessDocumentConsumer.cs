@@ -1,14 +1,15 @@
 using System.Diagnostics;
+using AnaliseDocumentos.Application.Analysis;
 using AnaliseDocumentos.Application.Common.Persistence;
 using AnaliseDocumentos.Application.Common.Storage;
 using AnaliseDocumentos.Application.Documents;
 using AnaliseDocumentos.Domain.Documents;
+using AnaliseDocumentos.Workers.Pdf;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
-using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 using UglyToad.PdfPig.Exceptions;
 
 namespace AnaliseDocumentos.Workers.Processing;
@@ -23,6 +24,8 @@ public sealed partial class ProcessDocumentConsumer(
     IObjectStorage storage,
     IOptions<WorkerOptions> workerOptions,
     IOptions<DocumentOptions> documentOptions,
+    IOptions<OcrOptions> ocrOptions,
+    TesseractOcr ocr,
     TimeProvider clock,
     ILogger<ProcessDocumentConsumer> logger) : IConsumer<ProcessDocument>
 {
@@ -59,7 +62,11 @@ public sealed partial class ProcessDocumentConsumer(
 
             document.BeginFinishing(clock.GetUtcNow());
             document.Complete(clock.GetUtcNow());
+            document.StartIndexing(clock.GetUtcNow());
             await SaveAndReportAsync(context, document, force: true, ct);
+
+            // Só depois de salvar: o worker de índice precisa ver o documento já pronto (o worker não usa outbox).
+            await context.Publish(new IndexDocument(document.Id, document.OwnerId), ct);
             LogProcessed(logger, document.Id, document.PageCount ?? 0, document.ProcessingAttempts);
         }
         catch (PermanentProcessingException e)
@@ -114,12 +121,18 @@ public sealed partial class ProcessDocumentConsumer(
             document.SetPageCount(count, clock.GetUtcNow());
             await SaveAndReportAsync(context, document, force: true, ct);
 
+            // 1. Texto, estrutura e indícios visuais de cada página.
             foreach (var page in document.Pages.Where(p => p.Status == PageStatus.Pending).OrderBy(p => p.Number).ToList())
             {
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    page.SetText(ContentOrderTextExtractor.GetText(pdf.GetPage(page.Number)));
+                    var pdfPage = pdf.GetPage(page.Number);
+                    var content = PageAnalyzer.Analyze(pdfPage);
+                    page.SetText(content.Text, content.Blocks.Count > 0 ? PageBlocks.Serialize(content.Blocks) : null);
+                    var scanned = page.Status == PageStatus.NoText && content.ImageCount > 0;
+                    page.SetVisuals(content.ImageCount, content.VectorPathCount,
+                        PageAnalyzer.NeedsVisualAnalysis(content.ImageCount, content.VectorPathCount, content.ImageAreaRatio, scanned));
                 }
                 catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException)
                 {
@@ -130,8 +143,95 @@ public sealed partial class ProcessDocumentConsumer(
                 document.PageCompleted(clock.GetUtcNow());
                 await SaveAndReportAsync(context, document, force: false, ct);
             }
+
+            // 2. OCR das páginas sem texto selecionável; imagens das páginas que terão análise visual.
+            var sizes = document.Pages.ToDictionary(p => p.Number, p => SafeSize(pdf, p.Number));
+            var needOcr = document.Pages.Where(p => p.Status == PageStatus.NoText && p.OcrConfidence is null).OrderBy(p => p.Number).ToList();
+            if (needOcr.Count > 0)
+            {
+                document.BeginOcr(clock.GetUtcNow());
+                await SaveAndReportAsync(context, document, force: true, ct);
+                foreach (var page in needOcr)
+                {
+                    await OcrPageAsync(document, page, path, sizes[page.Number], ct);
+                    await SaveAndReportAsync(context, document, force: false, ct);
+                }
+            }
+
+            foreach (var page in document.Pages.Where(p => p.VisualStatus == PageVisualStatus.Pending).OrderBy(p => p.Number))
+            {
+                await StorePageImageAsync(document, page, path, sizes[page.Number], ct);
+            }
         }
     }
+
+    private async Task OcrPageAsync(Document document, DocumentPage page, string path, (double W, double H) size, CancellationToken ct)
+    {
+        if (!CanRender)
+        {
+            page.SetOcrUnavailable("Esta página não tem texto selecionável e o reconhecimento de texto (OCR) não está disponível neste servidor.");
+            return;
+        }
+
+        try
+        {
+            var png = await PageRenderer.RenderPngAsync(path, page.Number, size.W, size.H, ocrOptions.Value.Dpi, ct);
+            var result = await ocr.RecognizeAsync(png, ct);
+            page.SetOcrText(result.Text, result.Confidence, result.Blocks.Count > 0 ? PageBlocks.Serialize(result.Blocks) : null);
+        }
+        catch (OcrUnavailableException e)
+        {
+            LogOcrUnavailable(logger, e, document.Id);
+            page.SetOcrUnavailable($"Esta página não tem texto selecionável e não foi possível reconhecer o texto: {e.Message}");
+        }
+        catch (Exception e) when (e is TimeoutException or InvalidOperationException)
+        {
+            LogPageFailed(logger, e, document.Id, page.Number);
+            page.SetOcrText(string.Empty, 0);
+            page.SetOcrUnavailable("O reconhecimento de texto (OCR) desta página falhou. A página pode estar danificada ou ser complexa demais.");
+        }
+    }
+
+    private async Task StorePageImageAsync(Document document, DocumentPage page, string path, (double W, double H) size, CancellationToken ct)
+    {
+        if (!CanRender)
+        {
+            page.VisualUnavailable("Não foi possível gerar a imagem desta página neste servidor.");
+            return;
+        }
+
+        try
+        {
+            var longest = Math.Max(size.W, size.H);
+            var dpi = Math.Min(workerOptions.Value.VisualDpi, (int)(1600 * 72 / Math.Max(1, longest)));
+            var png = await PageRenderer.RenderPngAsync(path, page.Number, size.W, size.H, Math.Max(50, dpi), ct);
+            await using var stream = new MemoryStream(png);
+            await storage.PutAsync(PageImages.Key(document.StorageKey, page.Number), stream, "image/png", ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException and not IOException)
+        {
+            LogPageFailed(logger, e, document.Id, page.Number);
+            page.VisualFailed("Não foi possível gerar a imagem desta página para a análise visual.");
+        }
+    }
+
+    private static (double W, double H) SafeSize(PdfDocument pdf, int number)
+    {
+        try
+        {
+            var page = pdf.GetPage(number);
+            return (page.Width, page.Height);
+        }
+        catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return (595, 842); // A4
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("macos")]
+    private static bool CanRender => OperatingSystem.IsLinux() || OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
     private long _lastReport;
 
@@ -173,6 +273,9 @@ public sealed partial class ProcessDocumentConsumer(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Página {Page} do documento {DocumentId} não pôde ser lida")]
     private static partial void LogPageFailed(ILogger logger, Exception exception, Guid documentId, int page);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OCR indisponível para o documento {DocumentId}")]
+    private static partial void LogOcrUnavailable(ILogger logger, Exception exception, Guid documentId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Documento {DocumentId} foi apagado durante o processamento")]
     private static partial void LogDeletedDuringProcessing(ILogger logger, Guid documentId);
@@ -217,7 +320,13 @@ public sealed class DeleteStoredFileConsumer(IObjectStorage storage) : IConsumer
     public Task Consume(ConsumeContext<DeleteStoredFile> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return storage.DeleteAsync(context.Message.StorageKey, context.CancellationToken);
+        return DeleteAllAsync(context.Message.StorageKey, context.CancellationToken);
+    }
+
+    private async Task DeleteAllAsync(string key, CancellationToken ct)
+    {
+        await storage.DeleteAsync(key, ct);
+        await storage.DeletePrefixAsync(PageImages.Prefix(key), ct);
     }
 }
 

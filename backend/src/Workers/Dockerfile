@@ -13,6 +13,10 @@ RUN dotnet publish src/Workers/AnaliseDocumentos.Workers.csproj -c Release -o /a
 
 # aspnet (e não runtime) porque a Infrastructure usa o ASP.NET Core Identity.
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+# OCR em português (Tesseract). Só o binário e o idioma, sem recomendados.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 ENV DOTNET_RUNNING_IN_CONTAINER=true

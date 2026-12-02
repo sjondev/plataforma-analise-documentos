@@ -9,6 +9,9 @@ public interface IObjectStorage
     Task<StoredObject?> OpenReadAsync(string key, ByteRange? range, CancellationToken cancellationToken);
 
     Task DeleteAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Apaga todos os arquivos cujo nome começa com o prefixo (ex.: imagens das páginas de um documento).</summary>
+    Task DeletePrefixAsync(string prefix, CancellationToken cancellationToken);
 }
 
 public readonly record struct ByteRange(long From, long To);

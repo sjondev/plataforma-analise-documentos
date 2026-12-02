@@ -15,6 +15,8 @@ public sealed class DocumentsHub : Hub
 {
     public const string Path = "/api/hubs/documents";
     public const string ProgressMethod = "documentProgress";
+    public const string InsightsMethod = "documentInsights";
+    public const string AnalysisMethod = "analysisProgress";
 
     public static string GroupFor(Guid userId) => $"user:{userId:N}";
 
@@ -41,5 +43,27 @@ public sealed class DocumentProgressConsumer(IHubContext<DocumentsHub> hub) : IC
         var message = context.Message;
         return hub.Clients.Group(DocumentsHub.GroupFor(message.OwnerId))
             .SendAsync(DocumentsHub.ProgressMethod, message, context.CancellationToken);
+    }
+}
+
+/// <summary>Índice de busca e análise visual: repassa "documentInsights" ao dono.</summary>
+public sealed class DocumentInsightsConsumer(IHubContext<DocumentsHub> hub) : IConsumer<AnaliseDocumentos.Application.Analysis.DocumentInsightsChanged>
+{
+    public Task Consume(ConsumeContext<AnaliseDocumentos.Application.Analysis.DocumentInsightsChanged> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return hub.Clients.Group(DocumentsHub.GroupFor(context.Message.OwnerId))
+            .SendAsync(DocumentsHub.InsightsMethod, context.Message, context.CancellationToken);
+    }
+}
+
+/// <summary>Andamento das análises: repassa "analysisProgress" ao dono.</summary>
+public sealed class AnalysisProgressConsumer(IHubContext<DocumentsHub> hub) : IConsumer<AnaliseDocumentos.Application.Analysis.AnalysisProgressChanged>
+{
+    public Task Consume(ConsumeContext<AnaliseDocumentos.Application.Analysis.AnalysisProgressChanged> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return hub.Clients.Group(DocumentsHub.GroupFor(context.Message.OwnerId))
+            .SendAsync(DocumentsHub.AnalysisMethod, context.Message, context.CancellationToken);
     }
 }

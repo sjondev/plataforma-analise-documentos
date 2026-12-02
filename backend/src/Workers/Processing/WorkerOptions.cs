@@ -2,9 +2,36 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AnaliseDocumentos.Workers.Processing;
 
+/// <summary>Papel do processo. Separar isola o leitor de PDF (sem internet) das chamadas à IA (com internet).</summary>
+public enum WorkerRole
+{
+    /// <summary>Tudo no mesmo processo (desenvolvimento e testes).</summary>
+    All,
+
+    /// <summary>Lê PDFs, OCR, imagens das páginas e índice de busca. Roda sem acesso à internet.</summary>
+    Pdf,
+
+    /// <summary>Análise visual e modos de análise com IA. Não abre PDFs.</summary>
+    Ai,
+}
+
 public sealed class WorkerOptions
 {
     public const string Section = "Worker";
+
+    public WorkerRole Role { get; set; } = WorkerRole.All;
+
+    /// <summary>Análises de IA ao mesmo tempo por processo.</summary>
+    [Range(1, 32)]
+    public int ConcurrentAiJobs { get; set; } = 2;
+
+    /// <summary>Tempo máximo de uma análise ou análise visual de documento.</summary>
+    [Range(typeof(TimeSpan), "00:01:00", "06:00:00")]
+    public TimeSpan AiJobTimeout { get; set; } = TimeSpan.FromHours(1);
+
+    /// <summary>Resolução das imagens de página para a análise visual (o lado maior é limitado a 1600 px).</summary>
+    [Range(72, 300)]
+    public int VisualDpi { get; set; } = 150;
 
     /// <summary>Quantos documentos este worker processa ao mesmo tempo.</summary>
     [Range(1, 64)]

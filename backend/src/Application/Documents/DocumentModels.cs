@@ -21,11 +21,15 @@ public sealed record DocumentResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LastOpenedAt,
-    DateTimeOffset? ProcessedAt);
+    DateTimeOffset? ProcessedAt,
+    int PagesFromOcr,
+    string IndexStatus,
+    string VisualStatus,
+    string? VisualStatusReason);
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 
-public sealed record PageResponse(int Number, string Status, string? Text, int WordCount, string? Limitation);
+public sealed record PageResponse(int Number, string Status, string? Text, int WordCount, string? Limitation, string TextSource, double? OcrConfidence);
 
 public sealed record FolderResponse(Guid Id, string Name, Guid? ParentId, int DocumentCount, DateTimeOffset CreatedAt);
 

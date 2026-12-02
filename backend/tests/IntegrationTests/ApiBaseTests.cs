@@ -29,7 +29,7 @@ public sealed class ApiBaseTests(PlatformFactory factory)
         var body = document.RootElement;
         body.GetProperty("status").GetString().Should().Be("Healthy");
         body.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString())
-            .Should().BeEquivalentTo("self", "sqlserver", "redis", "masstransit-bus", "storage", "antivirus");
+            .Should().BeEquivalentTo("self", "sqlserver", "redis", "masstransit-bus", "storage", "antivirus", "qdrant", "embeddings");
         text.Should().NotContain("exception", because: "detalhes internos não podem vazar");
     }
 
@@ -89,7 +89,8 @@ public sealed class ApiBaseTests(PlatformFactory factory)
         var response = await _client.GetAsync("/swagger/v1/swagger.json");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var text = await response.Content.ReadAsStringAsync();
-        text.Should().Contain("/api/v1/system/info").And.Contain("/api/v1/documents/{id}/file").And.Contain("/api/v1/folders");
+        text.Should().Contain("/api/v1/system/info").And.Contain("/api/v1/documents/{id}/file").And.Contain("/api/v1/folders")
+            .And.Contain("/api/v1/conversations/{id}/messages").And.Contain("/api/v1/documents/{documentId}/coverage");
 
         // OPENAPI_EXPORT=caminho grava o contrato (usado para gerar os tipos do frontend: npm run api:types).
         var export = Environment.GetEnvironmentVariable("OPENAPI_EXPORT");

@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Domain.Analysis;
 using AnaliseDocumentos.Domain.Documents;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,20 @@ public interface IAppDbContext
     DbSet<ReadingProgress> ReadingProgress { get; }
 
     DbSet<Bookmark> Bookmarks { get; }
+
+    DbSet<PageElement> PageElements { get; }
+
+    DbSet<DocumentChunk> DocumentChunks { get; }
+
+    DbSet<AiUsage> AiUsages { get; }
+
+    DbSet<DocumentAnalysis> DocumentAnalyses { get; }
+
+    DbSet<SectionSummary> SectionSummaries { get; }
+
+    DbSet<Conversation> Conversations { get; }
+
+    DbSet<ChatMessage> ChatMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

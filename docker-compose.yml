@@ -20,6 +20,20 @@ x-dotnet-env: &dotnet-env
   MalwareScan__Port: "3310"
   App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:3000}"
   Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:3000}"
+  Qdrant__Host: "qdrant"
+  Qdrant__Port: "6334"
+  Embeddings__Provider: "${EMBEDDINGS_PROVIDER:-Local}"
+  Embeddings__LocalUrl: "http://embeddings:8080"
+  Ai__Provider: "${AI_PROVIDER:-Anthropic}"
+  Ai__MonthlyBudgetUsdPerUser: "${AI_MONTHLY_BUDGET_USD:-5}"
+  Ai__AutoAnalyzeVisuals: "${AI_AUTO_ANALYZE_VISUALS:-true}"
+
+# Chaves de IA: só a API (chat) e o worker de IA recebem. O worker de PDF não tem chave nem internet.
+x-ai-keys: &ai-keys
+  Ai__Anthropic__ApiKey: "${ANTHROPIC_API_KEY:-}"
+  Ai__Anthropic__Model: "${ANTHROPIC_MODEL:-claude-opus-5-5}"
+  Ai__OpenAI__ApiKey: "${OPENAI_API_KEY:-}"
+  Ai__OpenAI__Model: "${OPENAI_MODEL:-}"
 
 services:
   sqlserver:
@@ -99,6 +113,38 @@ services:
       retries: 5
       start_period: 180s
 
+  # Banco vetorial da busca do chat. Só na rede interna.
+  qdrant:
+    image: qdrant/qdrant:v1.15.5
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks: [dados]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Embeddings com modelo multilíngue (paraphrase-multilingual-MiniLM-L12-v2) já dentro da imagem:
+  # roda sem internet, sem chave e sem custo; o texto dos documentos não sai do servidor.
+  embeddings:
+    image: semitechnologies/transformers-inference:sentence-transformers-paraphrase-multilingual-MiniLM-L12-v2
+    environment:
+      ENABLE_CUDA: "0"
+    networks: [dados]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/.well-known/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2g }
+
   # Caixa de e-mail falsa para desenvolvimento: todo e-mail enviado aparece em http://127.0.0.1:8025
   mailpit:
     image: axllent/mailpit:v1.21
@@ -111,7 +157,7 @@ services:
       context: ./backend
       dockerfile: src/API/Dockerfile
     environment:
-      <<: *dotnet-env
+      <<: [*dotnet-env, *ai-keys]
       ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
       Database__ApplyMigrationsOnStartup: "true"
     ports:
@@ -123,6 +169,8 @@ services:
       rabbitmq: { condition: service_healthy }
       storage: { condition: service_healthy }
       clamav: { condition: service_healthy }
+      qdrant: { condition: service_healthy }
+      embeddings: { condition: service_started }
     restart: unless-stopped
 
   # App web (React) servido pelo nginx, que encaminha /api para a API na mesma origem.
@@ -137,6 +185,8 @@ services:
       api: { condition: service_healthy }
     restart: unless-stopped
 
+  # Worker de PDF: lê os arquivos enviados, faz OCR, desenha as páginas e monta o índice de busca.
+  # Sem internet, sem chave de IA, sistema de arquivos somente leitura (só /tmp gravável), sem root.
   worker:
     build:
       context: ./backend
@@ -144,16 +194,38 @@ services:
     environment:
       <<: *dotnet-env
       DOTNET_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
-    # Processa PDFs enviados por usuários: sem internet, sistema de arquivos somente leitura (só /tmp gravável), sem root.
+      Worker__Role: "Pdf"
     networks: [dados]
     read_only: true
     tmpfs:
       - /tmp:size=512m
     depends_on:
       api: { condition: service_healthy }
+      embeddings: { condition: service_healthy }
     deploy:
       resources:
         limits: { cpus: "2", memory: 2g }
+    restart: unless-stopped
+
+  # Worker de IA: análise de gráficos e tabelas e modos de análise. Precisa de internet para o provedor de IA,
+  # mas não abre PDFs (recebe só as imagens das páginas já desenhadas pelo worker de PDF).
+  worker-ai:
+    build:
+      context: ./backend
+      dockerfile: src/Workers/Dockerfile
+    environment:
+      <<: [*dotnet-env, *ai-keys]
+      DOTNET_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
+      Worker__Role: "Ai"
+    networks: [dados, publica]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    depends_on:
+      api: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1g }
     restart: unless-stopped
 
 networks:
@@ -167,3 +239,4 @@ volumes:
   rabbitmq-data:
   storage-data:
   clamav-data:
+  qdrant-data:

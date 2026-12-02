@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Application.Documents;
 #pragma warning disable CA1861 // arrays constantes em InlineData de teste
 using AnaliseDocumentos.Application.Ai;
 using AnaliseDocumentos.Application.Analysis;
@@ -72,6 +73,31 @@ public sealed class OcrParsingTests
 
         result.Blocks.Select(b => b.Text).Should().Equal("A informação", "Fim.");
         result.Confidence.Should().Be(75);
+    }
+
+    [Fact]
+    public void Tsv_keeps_word_positions_relative_to_the_page_for_the_text_layer()
+    {
+        const string tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+            + "1\t1\t0\t0\t0\t0\t0\t0\t1000\t2000\t-1\t\n"
+            + "5\t1\t1\t1\t1\t2\t300\t110\t200\t40\t90\tmundo\n"
+            + "5\t1\t1\t1\t1\t1\t100\t100\t150\t50\t90\tOlá\n"
+            + "5\t1\t1\t1\t2\t1\t100\t400\t100\t50\t90\tFim\n";
+
+        var lines = TesseractOcr.ParseTsv(tsv).Lines;
+
+        lines.Should().HaveCount(2);
+        lines[0].Y.Should().Be(0.05);
+        lines[0].H.Should().Be(0.025, "do topo da palavra mais alta ao fim da mais baixa");
+        lines[0].Words.Select(w => w.Text).Should().Equal("Olá", "mundo");
+        lines[0].Words[0].X.Should().Be(0.1);
+        lines[0].Words[1].W.Should().Be(0.2);
+        lines[1].Y.Should().Be(0.2);
+
+        var json = OcrLayout.Serialize(lines);
+        OcrLayout.Parse(json).Should().BeEquivalentTo(lines);
+        OcrLayout.Parse("lixo").Should().BeEmpty();
+        TesseractOcr.ParseTsv(tsv.Replace("1\t1\t0\t0\t0\t0\t0\t0\t1000\t2000\t-1\t\n", string.Empty, StringComparison.Ordinal)).Lines.Should().BeEmpty("sem o tamanho da página não dá para posicionar");
     }
 }
 

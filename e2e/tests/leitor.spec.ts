@@ -64,3 +64,25 @@ test("link com ?pagina=N abre direto naquela página", async ({ page }) => {
   await expect(page.getByLabel(/^Página 3 de 4/)).toBeVisible();
   await expect(page.locator('[data-page="3"] canvas')).toBeInViewport();
 });
+
+test("página digitalizada: o texto do OCR pode ser selecionado e destacado", async ({
+  page,
+}) => {
+  await signUpAndLogin(page);
+  const doc = await uploadPdf(page, "oficio-digitalizado.pdf");
+  await page.goto(`/documentos/${doc.id}`);
+
+  // A camada de texto vem das posições do OCR (a página é só imagem).
+  await expect(
+    page.locator('[data-page="1"] [data-source="ocr"]'),
+  ).toBeAttached({ timeout: 30_000 });
+  await selectText(page, 1, "fornecimento");
+  await page.getByRole("button", { name: "Destacar em amarelo" }).click();
+  const overlay = page.locator('[data-page="1"] [aria-hidden="true"] span');
+  await expect(overlay.first()).toBeVisible();
+
+  await page.reload();
+  await expect(overlay.first()).toBeVisible();
+  await page.goto(`/documentos/${doc.id}?painel=notas`);
+  await expect(page.getByText("fornecimento").last()).toBeVisible();
+});

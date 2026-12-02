@@ -51,6 +51,17 @@ public sealed class IntelligenceTests(PlatformFactory factory)
         scanned.GetProperty("ocrConfidence").GetDouble().Should().BeGreaterThan(50);
         pages.EnumerateArray().First().GetProperty("textSource").GetString().Should().Be("TextLayer");
 
+        // Posição das palavras do OCR, para selecionar e destacar trechos na página escaneada.
+        var layout = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/documents/{created.Id()}/pages/3/ocr-layout");
+        var words = layout.GetProperty("lines").EnumerateArray().SelectMany(l => l.GetProperty("words").EnumerateArray()).ToList();
+        words.Select(w => w.GetProperty("text").GetString()).Should().Contain("Contrato").And.Contain("fornecimento");
+        layout.GetProperty("lines").EnumerateArray().Should().OnlyContain(l => l.GetProperty("y").GetDouble() > 0 && l.GetProperty("y").GetDouble() < 1 && l.GetProperty("h").GetDouble() > 0);
+        words.Should().OnlyContain(w => w.GetProperty("x").GetDouble() >= 0 && w.GetProperty("x").GetDouble() + w.GetProperty("w").GetDouble() <= 1);
+        (await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/documents/{created.Id()}/pages/1/ocr-layout")).GetProperty("lines").GetArrayLength().Should().Be(0, "página com texto próprio usa a camada do PDF");
+        (await client.Http.GetAsync($"/api/v1/documents/{created.Id()}/pages/9/ocr-layout")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var stranger = await DocumentClient.NewUserAsync(factory);
+        (await stranger.Http.GetAsync($"/api/v1/documents/{created.Id()}/pages/3/ocr-layout")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
         // Relatório de cobertura: nenhuma página ignorada em silêncio.
         var coverage = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/documents/{created.Id()}/coverage");
         coverage.GetProperty("pageCount").GetInt32().Should().Be(3);

@@ -114,6 +114,7 @@ O envio só coloca o documento na fila. Os workers fazem o resto e avisam o nave
 | --- | --- |
 | `GET /documents/{id}/file` | PDF original, com `Range` (206) para o leitor baixar por partes. |
 | `GET /documents/{id}/pages?from=&to=` | Texto das páginas (até 50 por vez), inclusive o texto do OCR. Usado pelo "Ouvir" e pela busca no texto. |
+| `GET /documents/{id}/pages/{page}/ocr-layout` | Posição das palavras de uma página digitalizada (`lines`: `y`, `h` e `words` com `text`, `x`, `w`, tudo em frações da página, 0 a 1). O leitor monta com isso uma camada de texto invisível sobre a imagem, para selecionar, copiar e destacar trechos como numa página com texto. Vazia em páginas com texto próprio e em páginas digitalizadas processadas antes da fase 7. 404 se o documento não é seu ou a página não existe. |
 | `GET/PUT /documents/{id}/progress` | Onde parou (página e frase do "Ouvir"). |
 | `GET/POST /documents/{id}/bookmarks`, `DELETE .../{bookmarkId}` | Marcadores. |
 

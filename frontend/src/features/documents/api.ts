@@ -59,6 +59,14 @@ export async function reprocessDocument(id: string) {
   return data!;
 }
 
+export type OcrLine = components['schemas']['OcrLine'];
+
+/** Posição das palavras reconhecidas pelo OCR numa página digitalizada (vazia nas outras). */
+export async function getOcrLayout(id: string, page: number) {
+  const { data } = await api.GET('/api/v1/documents/{id}/pages/{page}/ocr-layout', { params: { path: { id, page } } });
+  return data!.lines;
+}
+
 export async function getPages(id: string, from: number, to: number) {
   const { data } = await api.GET('/api/v1/documents/{id}/pages', { params: { path: { id }, query: { from, to } } });
   return data!;

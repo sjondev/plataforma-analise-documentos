@@ -2629,6 +2629,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{id}/pages/{page}/ocr-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posição das palavras de uma página digitalizada (OCR), para a camada de texto invisível do leitor: assim dá para
+         *     selecionar, copiar e destacar trechos. Vazia quando a página tem texto próprio ou foi processada antes da fase 7. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    page: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OcrLayoutResponse"];
+                        "application/json": components["schemas"]["OcrLayoutResponse"];
+                        "text/json": components["schemas"]["OcrLayoutResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{id}/file": {
         parameters: {
             query?: never;
@@ -5771,6 +5835,25 @@ export interface components {
         MoveRequest: {
             /** Format: uuid */
             folderId?: string | null;
+        };
+        OcrLayoutResponse: {
+            /** Format: int32 */
+            page: number;
+            lines: components["schemas"]["OcrLine"][];
+        };
+        OcrLine: {
+            /** Format: double */
+            y: number;
+            /** Format: double */
+            h: number;
+            words: components["schemas"]["OcrWord"][];
+        };
+        OcrWord: {
+            text: string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            w: number;
         };
         PageCoverage: {
             /** Format: int32 */

@@ -603,6 +603,9 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.Property<double?>("OcrConfidence")
                         .HasColumnType("float");
 
+                    b.Property<string>("OcrLayoutJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

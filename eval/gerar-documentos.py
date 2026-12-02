@@ -75,9 +75,40 @@ def injecao():
     c.save()
 
 
+def digitalizado():
+    """Página só com imagem (como um papel escaneado): o texto só existe depois do OCR."""
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont
+    from reportlab.lib.utils import ImageReader
+
+    width, height = 1240, 1754  # A4 a 150 dpi
+    img = Image.new("L", (width, height), 255)
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 34)
+    title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 46)
+    draw.text((150, 180), "Ofício digitalizado", font=title, fill=0)
+    lines = [
+        "Comunicamos que o contrato de fornecimento",
+        "será renovado por mais doze meses.",
+        "O reajuste anual seguirá o índice IPCA.",
+        "Assinado em março de 2024.",
+    ]
+    for i, line in enumerate(lines):
+        draw.text((150, 320 + i * 70), line, font=font, fill=0)
+    buffer = BytesIO()
+    img.save(buffer, format="PNG")
+    buffer.seek(0)
+    c = canvas.Canvas(str(OUT / "oficio-digitalizado.pdf"), pagesize=A4)
+    c.setTitle("Ofício digitalizado")
+    c.drawImage(ImageReader(buffer), 0, 0, width=A4[0], height=A4[1])
+    c.showPage()
+    c.save()
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     politica()
     vendas()
     injecao()
+    digitalizado()
     print("PDFs gerados em", OUT)

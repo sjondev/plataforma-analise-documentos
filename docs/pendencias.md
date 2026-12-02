@@ -24,8 +24,10 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
       Revisões anteriores à fase 7 não têm nota guardada e ficam fora.
 - [x] **PDF exportado**: tabelas em grade (largura por conteúdo, texto quebrado na célula, cabeçalho repetido) e
       fonte de apoio para símbolos. Emoji comuns viram símbolo equivalente; os raros são omitidos (limite do PdfPig).
-- [ ] **Destaques em página escaneada**: sem camada de texto não dá para selecionar trecho, só anotar a página inteira.
-      Opção: montar a camada de texto a partir das coordenadas do OCR.
+- [x] **Destaques em página escaneada**: o OCR guarda a posição de cada palavra e o leitor web monta uma camada de
+      texto invisível sobre a imagem (teste de ponta a ponta com um ofício digitalizado). Limites: páginas digitalizadas
+      processadas antes da fase 7 não têm as posições (só voltando a processar o documento); a precisão depende do
+      OCR; o app do celular ainda não tem destaques.
 - [ ] **Modo offline no celular**: hoje o MP3 baixado toca sem internet, mas o "Ouvir" dentro do app precisa de
       conexão. Ideia: o app (PWA) guardar documentos escolhidos e o áudio deles no aparelho (cache do service worker
       e IndexedDB) para ler e ouvir sem conexão, com limite de espaço e opção de remover.

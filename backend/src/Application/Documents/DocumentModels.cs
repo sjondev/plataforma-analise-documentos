@@ -178,3 +178,6 @@ public sealed class CategoryRequestValidator : AbstractValidator<CategoryRequest
         RuleFor(r => r.Color).NotEmpty().Must(c => Category.Colors.Contains(c)).WithMessage("Cor inválida.");
     }
 }
+
+/// <summary>Linhas e palavras reconhecidas pelo OCR numa página, com posições relativas (0 a 1, a partir do topo).</summary>
+public sealed record OcrLayoutResponse(int Page, IReadOnlyList<OcrLine> Lines);

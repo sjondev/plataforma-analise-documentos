@@ -10,7 +10,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { Spinner } from '../components/Spinner';
 import { AssistantPanel, type AssistantTab } from '../features/ai/AssistantPanel';
 import { DocumentActions } from '../features/documents/DocumentActions';
-import { documentFileUrl, getProgress, saveProgress } from '../features/documents/api';
+import { documentFileUrl, getOcrLayout, getProgress, saveProgress } from '../features/documents/api';
 import { statusInfo } from '../features/documents/format';
 import { documentKeys, useDocument } from '../features/documents/hooks';
 import { ListenBar } from '../features/reader/ListenBar';
@@ -393,6 +393,7 @@ export function ReaderPage() {
               onPageChange={onViewerPageChange}
               highlights={highlights.data}
               onSelection={setSelection}
+              loadOcrLayout={(page) => getOcrLayout(id, page)}
             />
           ) : (
             <div className={styles.center} role="status">

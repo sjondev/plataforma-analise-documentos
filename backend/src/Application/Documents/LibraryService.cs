@@ -234,6 +234,20 @@ public sealed class LibraryService(
     }
 
     /// <summary>
+    /// Posição das palavras de uma página digitalizada (OCR). Página com texto próprio ou processada antes da fase 7
+    /// devolve a lista vazia: o leitor usa a camada de texto do PDF ou só permite anotar a página inteira.
+    /// </summary>
+    public async Task<OcrLayoutResponse> GetOcrLayoutAsync(Guid id, int page, CancellationToken ct)
+    {
+        await EnsureOwnedAsync(id, ct);
+        var row = await db.DocumentPages.AsNoTracking()
+            .Where(p => p.DocumentId == id && p.Number == page)
+            .Select(p => new { p.TextSource, p.OcrLayoutJson })
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Página não encontrada.");
+        return new OcrLayoutResponse(page, row.TextSource == TextSource.Ocr ? OcrLayout.Parse(row.OcrLayoutJson) : []);
+    }
+
+    /// <summary>
     /// Abre o PDF para o leitor. <paramref name="from"/>/<paramref name="to"/> vêm do cabeçalho Range
     /// (from nulo = últimos <paramref name="to"/> bytes). Sem range, devolve o arquivo inteiro.
     /// </summary>

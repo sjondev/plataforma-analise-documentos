@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/generated/api_client.dart';
 import '../../core/cache/cached.dart';
@@ -9,6 +10,7 @@ import '../../core/cache/json_cache.dart';
 import '../../core/providers.dart';
 import '../../core/sync/pending_sync.dart';
 import 'sentences.dart';
+import 'speakable.dart';
 
 enum ListeningStatus { stopped, loading, playing, paused }
 
@@ -20,6 +22,8 @@ class ListeningState {
     this.text = '',
     this.rate = 1.0,
     this.notice,
+    this.voices = const [],
+    this.voice,
   });
 
   final ListeningStatus status;
@@ -31,6 +35,12 @@ class ListeningState {
   final double rate;
   final String? notice;
 
+  /// Vozes em português disponíveis, da mais natural para a mais robótica.
+  final List<TtsVoice> voices;
+
+  /// Voz em uso (nome).
+  final String? voice;
+
   ListeningState copyWith({
     ListeningStatus? status,
     int? page,
@@ -39,6 +49,8 @@ class ListeningState {
     double? rate,
     String? notice,
     bool clearNotice = false,
+    List<TtsVoice>? voices,
+    String? voice,
   }) => ListeningState(
     status: status ?? this.status,
     page: page ?? this.page,
@@ -46,7 +58,77 @@ class ListeningState {
     text: text ?? this.text,
     rate: rate ?? this.rate,
     notice: clearNotice ? null : (notice ?? this.notice),
+    voices: voices ?? this.voices,
+    voice: voice ?? this.voice,
   );
+}
+
+/// Uma voz do aparelho, como o flutter_tts informa.
+class TtsVoice {
+  const TtsVoice({required this.name, required this.locale, this.identifier, this.quality = '', this.network = false});
+
+  final String name;
+  final String locale;
+  final String? identifier;
+
+  /// Android: "very high", "high", "normal"...; iPhone: "premium", "enhanced", "default".
+  final String quality;
+
+  /// Precisa de internet (Android). Manda o texto para o servidor da voz.
+  final bool network;
+
+  Map<String, String> toMap() => {'name': name, 'locale': locale, 'identifier': ?identifier};
+
+  /// Nome para mostrar: qualidade, sotaque e se precisa de internet.
+  String get label {
+    final tier = switch (quality) {
+      'premium' || 'very high' => 'Natural',
+      'enhanced' || 'high' => 'Melhorada',
+      _ => 'Básica',
+    };
+    final pt = locale.toLowerCase().replaceAll('_', '-') == 'pt-br' ? 'Brasil' : 'Portugal';
+    return '$tier · $pt · ${_shortName(name)}${network ? ' · online' : ''}';
+  }
+
+  static String _shortName(String name) {
+    // Android: "pt-br-x-afs-network" → "afs"; iPhone: "Luciana".
+    final parts = name.split('-');
+    return parts.length >= 4 && parts[2] == 'x' ? parts[3].toUpperCase() : name;
+  }
+
+  int get score {
+    final q = switch (quality) {
+      'premium' || 'very high' => 4,
+      'enhanced' || 'high' => 3,
+      'normal' || 'default' => 1,
+      _ => 0,
+    };
+    return (locale.toLowerCase().replaceAll('_', '-') == 'pt-br' ? 10 : 0) + q;
+  }
+}
+
+/// Vozes em português do aparelho, da mais natural para a mais robótica. Com [localOnly] (modo sigiloso),
+/// tira as que precisam de internet, porque elas mandam o texto para fora.
+List<TtsVoice> rankVoices(List<Object?> voices, {bool localOnly = false}) {
+  final list = voices
+      .whereType<Map<Object?, Object?>>()
+      .map((v) => v.map((k, value) => MapEntry('$k', '$value')))
+      .where((v) => (v['locale'] ?? '').toLowerCase().replaceAll('_', '-').startsWith('pt'))
+      .where((v) => !(v['features'] ?? '').contains('notInstalled'))
+      .map(
+        (v) => TtsVoice(
+          name: v['name'] ?? '',
+          locale: v['locale'] ?? '',
+          identifier: v['identifier'],
+          quality: (v['quality'] ?? '').toLowerCase(),
+          network: v['network_required'] == '1',
+        ),
+      )
+      .where((v) => !localOnly || !v.network)
+      .toList();
+  // Mais natural primeiro; empate: a do aparelho antes da online (funciona sem internet).
+  list.sort((a, b) => b.score != a.score ? b.score - a.score : (a.network ? 1 : 0) - (b.network ? 1 : 0));
+  return list;
 }
 
 /// De onde vem o texto de cada página, já dividido em frases.
@@ -89,23 +171,7 @@ Future<List<PageResponse>> loadPageBlock(JsonCache cache, ApiClient api, String 
 
 /// Escolhe uma voz em português que funciona sem internet (Android informa `network_required`; no iPhone
 /// todas as vozes são do aparelho). Vozes online mandam o texto para um servidor: no modo sigiloso, não servem.
-Map<String, String>? pickLocalVoice(List<Object?> voices) {
-  final candidates = voices
-      .whereType<Map<Object?, Object?>>()
-      .map((v) => v.map((k, value) => MapEntry('$k', '$value')))
-      .where((v) => (v['locale'] ?? '').toLowerCase().replaceAll('_', '-').startsWith('pt'))
-      .where((v) => v['network_required'] != '1' && !(v['features'] ?? '').contains('notInstalled'))
-      .toList();
-  if (candidates.isEmpty) return null;
-  int score(Map<String, String> v) => v['locale']!.toLowerCase().replaceAll('_', '-') == 'pt-br' ? 1 : 0;
-  candidates.sort((a, b) => score(b) - score(a));
-  final voice = candidates.first;
-  return {
-    'name': voice['name'] ?? '',
-    'locale': voice['locale'] ?? '',
-    if (voice['identifier'] != null) 'identifier': voice['identifier']!,
-  };
-}
+Map<String, String>? pickLocalVoice(List<Object?> voices) => rankVoices(voices, localOnly: true).firstOrNull?.toMap();
 
 /// "Ouvir": lê o texto do documento em voz alta com a voz do próprio aparelho (português do Brasil),
 /// frase por frase, e guarda a página e a frase no progresso para continuar de onde parou.
@@ -143,13 +209,39 @@ class ListeningController extends Notifier<ListeningState> {
     await _tts.awaitSpeakCompletion(true);
     await _tts.setLanguage('pt-BR');
     await _tts.setSpeechRate(_platformRate(state.rate));
-    if (_confidential) {
-      final voice = pickLocalVoice((await _tts.getVoices as List?) ?? const []);
-      if (voice == null) {
-        _noLocalVoice = true;
-      } else {
-        await _tts.setVoice(voice);
-      }
+    // Escolhe a voz mais natural instalada (ou a que a pessoa escolheu antes), em vez da padrão do aparelho,
+    // que costuma ser a mais robótica.
+    final voices = rankVoices((await _tts.getVoices as List?) ?? const [], localOnly: _confidential);
+    if (voices.isEmpty) {
+      _noLocalVoice = _confidential;
+      return;
+    }
+
+    final saved = _prefs?.getString(_voiceKey);
+    final voice = voices.where((v) => v.name == saved).firstOrNull ?? voices.first;
+    await _tts.setVoice(voice.toMap());
+    state = state.copyWith(voices: voices, voice: voice.name);
+  }
+
+  static const _voiceKey = 'ouvir.voz';
+
+  SharedPreferences? get _prefs {
+    try {
+      return ref.read(preferencesProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Troca a voz e lembra a escolha neste aparelho.
+  Future<void> setVoice(TtsVoice voice) async {
+    await _tts.setVoice(voice.toMap());
+    state = state.copyWith(voice: voice.name);
+    await _prefs?.setString(_voiceKey, voice.name);
+    if (state.status == ListeningStatus.playing) {
+      _token++;
+      await _tts.stop();
+      await play(page: state.page, sentence: state.sentence);
     }
   }
 
@@ -195,7 +287,7 @@ class ListeningController extends Notifier<ListeningState> {
 
         state = state.copyWith(status: ListeningStatus.playing, page: p, sentence: s, text: sentences[s]);
         if (!_confidential) unawaited(ref.read(pendingSyncProvider).saveProgress(documentId, p, s));
-        await _tts.speak(sentences[s]);
+        await _tts.speak(speakable(sentences[s]));
         if (token != _token) return;
         s++;
       }

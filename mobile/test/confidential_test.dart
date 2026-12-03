@@ -49,6 +49,26 @@ void main() {
     );
   });
 
+  test('Ouvir escolhe a voz mais natural instalada, e no modo sigiloso só as do aparelho', () {
+    final voices = <Object?>[
+      {'name': 'pt-br-x-afs-local', 'locale': 'pt-BR', 'quality': 'normal', 'network_required': '0', 'features': ''},
+      {'name': 'pt-br-x-ptd-network', 'locale': 'pt-BR', 'quality': 'very high', 'network_required': '1', 'features': ''},
+      {'name': 'pt-br-x-ptd-local', 'locale': 'pt-BR', 'quality': 'high', 'network_required': '0', 'features': ''},
+      {'name': 'pt-pt-x-sfs-local', 'locale': 'pt-PT', 'quality': 'very high', 'network_required': '0', 'features': ''},
+      {'name': 'en-us-x-local', 'locale': 'en-US', 'quality': 'very high', 'network_required': '0', 'features': ''},
+    ];
+    expect(rankVoices(voices).map((v) => v.name), ['pt-br-x-ptd-network', 'pt-br-x-ptd-local', 'pt-br-x-afs-local', 'pt-pt-x-sfs-local']);
+    expect(rankVoices(voices, localOnly: true).first.name, 'pt-br-x-ptd-local');
+    expect(rankVoices(voices).first.label, 'Natural · Brasil · PTD · online');
+    // iPhone: "premium" e "enhanced" vêm antes da voz padrão.
+    final ios = rankVoices([
+      {'name': 'Luciana', 'locale': 'pt-BR', 'quality': 'default', 'identifier': 'a'},
+      {'name': 'Fernanda', 'locale': 'pt-BR', 'quality': 'enhanced', 'identifier': 'b'},
+    ]);
+    expect(ios.first.name, 'Fernanda');
+    expect(ios.first.toMap(), {'name': 'Fernanda', 'locale': 'pt-BR', 'identifier': 'b'});
+  });
+
   test('proteção da tela liga e desliga pelo canal nativo e tolera falta de suporte', () async {
     const channel = MethodChannel('teste/tela');
     final calls = <Object?>[];

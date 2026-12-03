@@ -24,6 +24,7 @@ const paths = {
   play: 'M7 4.5v15l12-7.5z',
   pause: 'M8 5v14m8-14v14',
   prev: 'M18 6 10 12l8 6zM6 6v12',
+  restart: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
   next: 'M6 6l8 6-8 6zM18 6v12',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',

@@ -5,10 +5,12 @@ import 'package:analise_documentos/core/providers.dart';
 import 'package:analise_documentos/core/sync/pending_sync.dart';
 import 'package:analise_documentos/features/library/quick_listen.dart';
 import 'package:analise_documentos/features/reader/listening.dart';
+import 'package:analise_documentos/features/reader/reader_page.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 DocumentResponse _doc(String status, {int? pages = 2}) => DocumentResponse(
@@ -101,5 +103,58 @@ void main() {
     await container.read(quickListenProvider.notifier).close();
     expect(container.read(quickListenProvider), isNull);
     expect(calls.last, 'stop');
+  });
+
+  testWidgets('"Voltar ao início" recomeça da primeira frase e a barra cabe num celular estreito', (tester) async {
+    final spoken = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+      call,
+    ) async {
+      if (call.method == 'speak') spoken.add(call.arguments as String);
+      if (call.method == 'getVoices') return <Object?>[];
+      return 1;
+    });
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final dio = Dio(BaseOptions(baseUrl: 'http://teste'))
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: options.path.endsWith('/pages')
+                  ? [_page(1, 'Primeira frase do contrato. Segunda frase do contrato.'), _page(2, 'Frase da página dois.')]
+                  : <String, Object?>{},
+            ),
+          ),
+        ),
+      );
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    const args = (documentId: 'doc-1', pageCount: 2, source: null);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          preferencesProvider.overrideWithValue(prefs),
+          dioProvider.overrideWithValue(dio),
+          pendingSyncProvider.overrideWith((ref) => PendingSync(prefs, ref.watch(apiProvider))),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: const SizedBox.expand(),
+            bottomNavigationBar: ListenBar(args: args, currentPage: 2, onFollow: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // sem estouro de largura em 320 px
+
+    await tester.tap(find.byTooltip('Voltar ao início'));
+    await tester.pumpAndSettle();
+    expect(spoken.first, 'Primeira frase do contrato.');
   });
 }

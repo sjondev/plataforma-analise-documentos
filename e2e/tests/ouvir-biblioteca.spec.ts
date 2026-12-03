@@ -105,4 +105,17 @@ test("ouvir um PDF direto da biblioteca, sem abrir, e continuar de onde parou", 
       () => (window as unknown as { spoken: string[] }).spoken[0],
     ),
   ).not.toBe(first);
+
+  // "Voltar ao início" recomeça da primeira frase do documento.
+  await page.evaluate(
+    () => ((window as unknown as { spoken: string[] }).spoken.length = 0),
+  );
+  await page.getByRole("button", { name: "Voltar ao início" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { spoken: string[] }).spoken[0] ?? "",
+      ),
+    )
+    .toBe(first);
 });

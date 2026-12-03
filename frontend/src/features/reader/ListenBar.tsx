@@ -25,6 +25,15 @@ export function ListenBar({ listening, onClose, onDownload }: { listening: Liste
         <button
           type="button"
           className={styles.round}
+          onClick={() => play({ page: 1, sentence: 0 })}
+          aria-label="Voltar ao início"
+          title="Voltar ao início do documento"
+        >
+          <Icon name="restart" size={20} />
+        </button>
+        <button
+          type="button"
+          className={styles.round}
           onClick={() => void skip(-1)}
           aria-label="Frase anterior"
           disabled={status === 'idle'}

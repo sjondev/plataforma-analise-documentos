@@ -103,9 +103,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         children: [
           if (state.savedAt != null) OfflineBanner(savedAt: state.savedAt!),
           Expanded(child: _body(state, controller)),
-          if (listening != null) QuickListenBar(doc: listening),
         ],
       ),
+      // Na barra de baixo, o botão "Enviar PDF" sobe junto e não cobre os controles do Ouvir.
+      bottomNavigationBar: listening == null ? null : QuickListenBar(doc: listening),
     );
   }
 

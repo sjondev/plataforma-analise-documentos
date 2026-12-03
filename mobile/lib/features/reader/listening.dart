@@ -10,6 +10,7 @@ import '../../core/cache/json_cache.dart';
 import '../../core/providers.dart';
 import '../../core/sync/pending_sync.dart';
 import 'sentences.dart';
+import 'speakable.dart';
 
 enum ListeningStatus { stopped, loading, playing, paused }
 
@@ -286,7 +287,7 @@ class ListeningController extends Notifier<ListeningState> {
 
         state = state.copyWith(status: ListeningStatus.playing, page: p, sentence: s, text: sentences[s]);
         if (!_confidential) unawaited(ref.read(pendingSyncProvider).saveProgress(documentId, p, s));
-        await _tts.speak(sentences[s]);
+        await _tts.speak(speakable(sentences[s]));
         if (token != _token) return;
         s++;
       }

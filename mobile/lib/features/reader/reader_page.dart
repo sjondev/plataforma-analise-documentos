@@ -218,60 +218,70 @@ class _ListenBarState extends ConsumerState<ListenBar> {
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Frase anterior',
-                    icon: const Icon(Icons.skip_previous),
-                    onPressed: playing ? () => controller.skip(-1) : null,
-                  ),
-                  IconButton.filled(
-                    tooltip: playing ? 'Pausar' : 'Ouvir',
-                    icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                    onPressed: () {
-                      // Só uma leitura por vez: para o que estiver tocando pela biblioteca (outro documento).
-                      final quick = ref.read(quickListenProvider);
-                      if (!playing && quick != null && quick.id != widget.args.documentId) {
-                        unawaited(ref.read(quickListenProvider.notifier).close());
-                      }
-                      if (playing) {
-                        controller.pause();
-                      } else if (state.status == ListeningStatus.paused && state.page == widget.currentPage) {
-                        controller.play();
-                      } else {
-                        // Começa na página que está na tela (na frase salva, se for a página onde parou).
-                        controller.play(page: widget.currentPage, sentence: widget.startSentence ?? 0);
-                      }
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Próxima frase',
-                    icon: const Icon(Icons.skip_next),
-                    onPressed: playing ? () => controller.skip(1) : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Parar',
-                    icon: const Icon(Icons.stop),
-                    onPressed: state.status == ListeningStatus.stopped ? null : controller.stop,
-                  ),
-                  const Spacer(),
-                  if (state.voices.length > 1)
-                    PopupMenuButton<TtsVoice>(
-                      tooltip: 'Voz',
-                      icon: const Icon(Icons.record_voice_over_outlined),
-                      onSelected: controller.setVoice,
-                      itemBuilder: (_) => [
-                        for (final v in state.voices) CheckedPopupMenuItem(value: v, checked: v.name == state.voice, child: Text(v.label)),
-                      ],
+              // Botões compactos: são sete e precisam caber em celulares estreitos.
+              IconButtonTheme(
+                data: const IconButtonThemeData(style: ButtonStyle(visualDensity: VisualDensity.compact)),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Voltar ao início',
+                      icon: const Icon(Icons.replay),
+                      onPressed: () => controller.play(page: 1, sentence: 0),
                     ),
-                  PopupMenuButton<double>(
-                    tooltip: 'Velocidade',
-                    initialValue: state.rate,
-                    onSelected: controller.setRate,
-                    itemBuilder: (_) => [for (final r in _rates) PopupMenuItem(value: r, child: Text(_rateLabel(r)))],
-                    child: Padding(padding: const EdgeInsets.all(12), child: Text(_rateLabel(state.rate))),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Frase anterior',
+                      icon: const Icon(Icons.skip_previous),
+                      onPressed: playing ? () => controller.skip(-1) : null,
+                    ),
+                    IconButton.filled(
+                      tooltip: playing ? 'Pausar' : 'Ouvir',
+                      icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                      onPressed: () {
+                        // Só uma leitura por vez: para o que estiver tocando pela biblioteca (outro documento).
+                        final quick = ref.read(quickListenProvider);
+                        if (!playing && quick != null && quick.id != widget.args.documentId) {
+                          unawaited(ref.read(quickListenProvider.notifier).close());
+                        }
+                        if (playing) {
+                          controller.pause();
+                        } else if (state.status == ListeningStatus.paused && state.page == widget.currentPage) {
+                          controller.play();
+                        } else {
+                          // Começa na página que está na tela (na frase salva, se for a página onde parou).
+                          controller.play(page: widget.currentPage, sentence: widget.startSentence ?? 0);
+                        }
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Próxima frase',
+                      icon: const Icon(Icons.skip_next),
+                      onPressed: playing ? () => controller.skip(1) : null,
+                    ),
+                    IconButton(
+                      tooltip: 'Parar',
+                      icon: const Icon(Icons.stop),
+                      onPressed: state.status == ListeningStatus.stopped ? null : controller.stop,
+                    ),
+                    const Spacer(),
+                    if (state.voices.length > 1)
+                      PopupMenuButton<TtsVoice>(
+                        tooltip: 'Voz',
+                        icon: const Icon(Icons.record_voice_over_outlined),
+                        onSelected: controller.setVoice,
+                        itemBuilder: (_) => [
+                          for (final v in state.voices)
+                            CheckedPopupMenuItem(value: v, checked: v.name == state.voice, child: Text(v.label)),
+                        ],
+                      ),
+                    PopupMenuButton<double>(
+                      tooltip: 'Velocidade',
+                      initialValue: state.rate,
+                      onSelected: controller.setRate,
+                      itemBuilder: (_) => [for (final r in _rates) PopupMenuItem(value: r, child: Text(_rateLabel(r)))],
+                      child: Padding(padding: const EdgeInsets.all(12), child: Text(_rateLabel(state.rate))),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -106,7 +106,8 @@ test("ouvir um PDF direto da biblioteca, sem abrir, e continuar de onde parou", 
     ),
   ).not.toBe(first);
 
-  // "Voltar ao início" recomeça da primeira frase do documento.
+  // "Voltar ao início" recomeça da primeira frase do documento. A leitura continua enquanto o clique acontece (uma
+  // frase seguinte pode entrar na lista antes), então basta a primeira frase aparecer depois do clique.
   await page.evaluate(
     () => ((window as unknown as { spoken: string[] }).spoken.length = 0),
   );
@@ -114,8 +115,10 @@ test("ouvir um PDF direto da biblioteca, sem abrir, e continuar de onde parou", 
   await expect
     .poll(() =>
       page.evaluate(
-        () => (window as unknown as { spoken: string[] }).spoken[0] ?? "",
+        (text) =>
+          (window as unknown as { spoken: string[] }).spoken.includes(text),
+        first,
       ),
     )
-    .toBe(first);
+    .toBe(true);
 });

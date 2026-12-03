@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:analise_documentos/core/api/generated/api_client.dart';
@@ -156,5 +157,69 @@ void main() {
     await tester.tap(find.byTooltip('Voltar ao início'));
     await tester.pumpAndSettle();
     expect(spoken.first, 'Primeira frase do contrato.');
+  });
+
+  test('pular ou voltar ao início com a leitura tocando para a frase atual antes (sem correr até o fim)', () async {
+    // Imita o Android: a fala só termina quando alguém chama stop; uma fala nova durante outra volta na hora, sem falar.
+    final spoken = <String>[];
+    Completer<Object?>? current;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+      call,
+    ) async {
+      switch (call.method) {
+        case 'getVoices':
+          return <Object?>[];
+        case 'speak':
+          if (current != null) return 0;
+          spoken.add(call.arguments as String);
+          return (current = Completer<Object?>()).future;
+        case 'stop':
+          current?.complete(0);
+          current = null;
+          return 1;
+      }
+      return 1;
+    });
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final dio = Dio(BaseOptions(baseUrl: 'http://teste'))
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: options.path.endsWith('/pages')
+                  ? [_page(1, 'Primeira frase do contrato. Segunda frase do contrato.'), _page(2, 'Frase da página dois.')]
+                  : <String, Object?>{},
+            ),
+          ),
+        ),
+      );
+    final container = ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(prefs),
+        dioProvider.overrideWithValue(dio),
+        pendingSyncProvider.overrideWith((ref) => PendingSync(prefs, ref.watch(apiProvider))),
+      ],
+    );
+    addTearDown(container.dispose);
+    const args = (documentId: 'doc-1', pageCount: 2, source: null);
+    container.listen(listeningProvider(args), (_, _) {});
+    final controller = container.read(listeningProvider(args).notifier);
+
+    unawaited(controller.play(page: 1, sentence: 0));
+    await pumpEventQueue();
+    unawaited(controller.skip(1));
+    await pumpEventQueue();
+    expect(spoken, ['Primeira frase do contrato.', 'Segunda frase do contrato.']);
+    expect(container.read(listeningProvider(args)).status, ListeningStatus.playing);
+
+    unawaited(controller.play(page: 1, sentence: 0)); // "Voltar ao início"
+    await pumpEventQueue();
+    expect(spoken.last, 'Primeira frase do contrato.');
+    expect(container.read(listeningProvider(args)).sentence, 0);
+    expect(container.read(listeningProvider(args)).notice, isNull);
+    await controller.stop();
   });
 }

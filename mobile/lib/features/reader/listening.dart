@@ -264,6 +264,13 @@ class ListeningController extends Notifier<ListeningState> {
       return;
     }
 
+    // Para a frase que está tocando antes de começar outra. Sem isso, o Android (flutter_tts com espera de
+    // conclusão) responde na hora às falas novas sem falar nada, e a leitura corre até o fim do documento.
+    if (state.status == ListeningStatus.playing || state.status == ListeningStatus.loading) {
+      await _tts.stop();
+      if (token != _token) return;
+    }
+
     var p = page ?? state.page;
     var s = sentence ?? state.sentence;
     state = state.copyWith(status: ListeningStatus.loading, clearNotice: true);

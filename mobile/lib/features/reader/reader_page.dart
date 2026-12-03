@@ -249,6 +249,15 @@ class _ListenBarState extends ConsumerState<ListenBar> {
                     onPressed: state.status == ListeningStatus.stopped ? null : controller.stop,
                   ),
                   const Spacer(),
+                  if (state.voices.length > 1)
+                    PopupMenuButton<TtsVoice>(
+                      tooltip: 'Voz',
+                      icon: const Icon(Icons.record_voice_over_outlined),
+                      onSelected: controller.setVoice,
+                      itemBuilder: (_) => [
+                        for (final v in state.voices) CheckedPopupMenuItem(value: v, checked: v.name == state.voice, child: Text(v.label)),
+                      ],
+                    ),
                   PopupMenuButton<double>(
                     tooltip: 'Velocidade',
                     initialValue: state.rate,

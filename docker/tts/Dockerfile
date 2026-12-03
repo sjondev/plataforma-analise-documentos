@@ -4,18 +4,19 @@
 # em execução o container não tem internet nem chave, e o texto dos documentos não sai do servidor.
 
 FROM python:3.12-slim AS voz
-# Voz padrão: Faber, português do Brasil, qualidade média (22 kHz). Para trocar, mude os 4 argumentos
-# (os SHA-256 aparecem no log do build; vozes em https://huggingface.co/rhasspy/piper-voices).
-ARG VOICE=pt_BR-faber-medium
-ARG VOICE_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR/faber/medium
-ARG VOICE_ONNX_SHA256=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
-ARG VOICE_JSON_SHA256=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+# Vozes grátis em português do Brasil, qualidade média (22 kHz), todas com dataset CC0. Para incluir outra, acrescente
+# uma linha "nome sha256_onnx sha256_json" (os SHA-256 aparecem no log do build; vozes em
+# https://huggingface.co/rhasspy/piper-voices). A voz padrão é DEFAULT_VOICE, no estágio final.
+ARG VOICES_BASE_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0
+ARG VOICES="pt_BR-faber-medium 858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7 7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f\n\
+pt_BR-cadu-medium 765f0809a6ea9035d4a6d0d008dbf8876e68b2dd32029312672fa8f405bdb535 5fe03aa3d4901880554905b12075713cd552598c8a350455a1ec73f8b4e6be19\n\
+pt_BR-jeff-medium 3a6f4c46355813c2b7bbc4d16b6d13d60ed72074b952a393baace82a7d0c94b5 7bf8145b572b36806f5ce0f1d3322b6711975bc7d0473e8d36fced4a9ec0030d"
 WORKDIR /voices
 COPY baixar_voz.py /tmp/baixar_voz.py
 RUN python /tmp/baixar_voz.py && rm /tmp/baixar_voz.py
 
 FROM python:3.12-slim AS runtime
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV DEFAULT_VOICE=pt_BR-faber-medium PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 COPY --from=voz /voices /voices

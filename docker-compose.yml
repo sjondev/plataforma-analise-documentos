@@ -20,6 +20,13 @@ x-dotnet-env: &dotnet-env
   MalwareScan__Port: "3310"
   App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:3000}"
   Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:3000}"
+  # Tentativas de login/cadastro por minuto por IP. Só aumente em ambiente de teste (e2e).
+  Security__AuthAttemptsPerMinute: "${AUTH_ATTEMPTS_PER_MINUTE:-10}"
+  # O nginx do app web (e o Caddy em produção) ficam em redes privadas do Docker: a API confia no X-Forwarded-For
+  # deles para saber o IP real. A porta da API só escuta em 127.0.0.1, então ninguém de fora fala direto com ela.
+  Security__TrustedProxies__0: "172.16.0.0/12"
+  Security__TrustedProxies__1: "10.0.0.0/8"
+  Security__TrustedProxies__2: "192.168.0.0/16"
   Qdrant__Host: "qdrant"
   Qdrant__Port: "6334"
   Embeddings__Provider: "${EMBEDDINGS_PROVIDER:-Local}"
@@ -27,6 +34,8 @@ x-dotnet-env: &dotnet-env
   Ai__Provider: "${AI_PROVIDER:-Anthropic}"
   Ai__MonthlyBudgetUsdPerUser: "${AI_MONTHLY_BUDGET_USD:-5}"
   Ai__AutoAnalyzeVisuals: "${AI_AUTO_ANALYZE_VISUALS:-true}"
+  # OpenTelemetry (traces, métricas e logs). Vazio = desligado. Com o perfil "observabilidade": http://observabilidade:4317
+  Observability__OtlpEndpoint: "${OTLP_ENDPOINT:-}"
   Tts__Provider: "${TTS_PROVIDER:-Local}"
   Tts__LocalUrl: "http://tts:8080"
   Tts__HttpUrl: "${TTS_HTTP_URL:-}"
@@ -38,6 +47,10 @@ x-ai-keys: &ai-keys
   Ai__Anthropic__Model: "${ANTHROPIC_MODEL:-claude-opus-5-5}"
   Ai__OpenAI__ApiKey: "${OPENAI_API_KEY:-}"
   Ai__OpenAI__Model: "${OPENAI_MODEL:-}"
+  # Voz neural paga (Azure) do áudio baixável: desligada sem chave. A API só lista as vozes; o worker de IA gera.
+  Tts__Azure__Key: "${AZURE_SPEECH_KEY:-}"
+  Tts__Azure__Region: "${AZURE_SPEECH_REGION:-}"
+  Audio__PaidCharactersPerUserPerMonth: "${TTS_PAID_CHARACTERS_PER_MONTH:-300000}"
 
 services:
   sqlserver:
@@ -96,11 +109,12 @@ services:
       - storage-data:/data
     networks: [dados]
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8333/healthz"]
+      # 127.0.0.1 e não "localhost": em alguns hosts "localhost" resolve para IPv6 (::1) primeiro.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
       interval: 10s
       timeout: 3s
-      retries: 10
-      start_period: 15s
+      retries: 12
+      start_period: 60s
 
   # Antivírus. Todo PDF passa por aqui antes de ser aceito. Fica também na rede "publica" só para baixar
   # atualizações de assinaturas (freshclam); não publica porta e não recebe nada de fora.
@@ -134,17 +148,19 @@ services:
 
   # Embeddings com modelo multilíngue (paraphrase-multilingual-MiniLM-L12-v2) já dentro da imagem:
   # roda sem internet, sem chave e sem custo; o texto dos documentos não sai do servidor.
+  # Imagem própria em ONNX só com CPU (1,5 GB em vez dos 21 GB da semitechnologies), com os mesmos vetores
+  # e a mesma API: ver docs/avaliacoes/embeddings-imagem-menor.md.
   embeddings:
-    image: semitechnologies/transformers-inference:sentence-transformers-paraphrase-multilingual-MiniLM-L12-v2
-    environment:
-      ENABLE_CUDA: "0"
+    build:
+      context: ./docker/embeddings
+    image: analise-documentos-embeddings:latest
     networks: [dados]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/.well-known/ready')"]
       interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 20s
     deploy:
       resources:
         limits: { cpus: "2", memory: 2g }
@@ -195,6 +211,11 @@ services:
       clamav: { condition: service_healthy }
       qdrant: { condition: service_healthy }
       embeddings: { condition: service_started }
+    # Sem limite, o coletor de lixo do .NET usa a memória da máquina toda como referência e quase não coleta
+    # (medido: 1,4 GB parado). Com o limite, ele se ajusta ao contêiner.
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
     restart: unless-stopped
 
   # App web (React) servido pelo nginx, que encaminha /api para a API na mesma origem.
@@ -236,6 +257,7 @@ services:
 
   # Worker de IA: análise de gráficos e tabelas e modos de análise. Precisa de internet para o provedor de IA,
   # mas não abre PDFs (recebe só as imagens das páginas já desenhadas pelo worker de PDF).
+  # Também gera o áudio baixável com voz online (voz paga da Azure ou serviço de voz externo), que precisa de internet.
   worker-ai:
     build:
       context: ./backend
@@ -247,13 +269,29 @@ services:
     networks: [dados, publica]
     read_only: true
     tmpfs:
-      - /tmp:size=64m
+      # MP3 do áudio com voz online enquanto é gerado (~22 MB por hora; a cota mensal padrão dá ~5 h).
+      - /tmp:size=256m
     depends_on:
       api: { condition: service_healthy }
     deploy:
       resources:
         limits: { cpus: "1", memory: 1g }
     restart: unless-stopped
+
+  # Observabilidade (opcional): docker compose --profile observabilidade up -d e OTLP_ENDPOINT=http://observabilidade:4317 no .env.
+  # Grafana com Prometheus (métricas), Tempo (traces) e Loki (logs) num container só, para desenvolvimento e servidor pequeno.
+  observabilidade:
+    image: grafana/otel-lgtm:0.41.2
+    profiles: [observabilidade]
+    volumes:
+      - ./docker/observabilidade/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./docker/observabilidade/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/plataforma.yaml:ro
+      - ./docker/observabilidade/painel-plataforma.json:/otel-lgtm/plataforma/dashboards/painel-plataforma.json:ro
+      - ./docker/observabilidade/alertas.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/plataforma.yaml:ro
+      - observabilidade-data:/data
+    networks: [dados, publica]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
 
 networks:
   dados:
@@ -267,3 +305,4 @@ volumes:
   storage-data:
   clamav-data:
   qdrant-data:
+  observabilidade-data:

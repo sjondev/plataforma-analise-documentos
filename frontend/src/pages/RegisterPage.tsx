@@ -110,6 +110,10 @@ export function RegisterPage() {
         <Button type="submit" fullWidth loading={busy}>
           Criar conta
         </Button>
+        <p className={styles.legalNote}>
+          Ao criar a conta, você concorda com os <Link to="/termos">termos de uso</Link> e a{' '}
+          <Link to="/privacidade">política de privacidade</Link>.
+        </p>
       </form>
     </AuthLayout>
   );

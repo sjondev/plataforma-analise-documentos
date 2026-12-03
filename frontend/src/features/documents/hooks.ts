@@ -12,6 +12,8 @@ export const documentKeys = {
   bookmarks: (id: string) => ['documents', 'bookmarks', id] as const,
   folders: ['folders'] as const,
   tags: ['tags'] as const,
+  categories: ['categories'] as const,
+  search: (q: string) => ['documents', 'search', q] as const,
 };
 
 export function useDocumentList(query: Omit<DocumentListQuery, 'Page' | 'PageSize'>) {
@@ -33,6 +35,21 @@ export function useDocument(id: string) {
 
 export function useFolders() {
   return useQuery({ queryKey: documentKeys.folders, queryFn: api.listFolders, staleTime: 60_000 });
+}
+
+export function useCategories() {
+  return useQuery({ queryKey: documentKeys.categories, queryFn: api.listCategories, staleTime: 60_000 });
+}
+
+/** Busca no conteúdo (texto das páginas). Só roda com 2 caracteres ou mais. */
+export function useContentSearch(q: string) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: documentKeys.search(term),
+    queryFn: () => api.searchContent(term),
+    enabled: term.length >= 2,
+    staleTime: 30_000,
+  });
 }
 
 export function useTags() {
@@ -58,6 +75,7 @@ export function useDocumentActions() {
     void client.invalidateQueries({ queryKey: documentKeys.lists });
     void client.invalidateQueries({ queryKey: documentKeys.folders });
     void client.invalidateQueries({ queryKey: documentKeys.tags });
+    void client.invalidateQueries({ queryKey: documentKeys.categories });
   };
 
   return {
@@ -73,6 +91,13 @@ export function useDocumentActions() {
     }),
     move: useMutation({
       mutationFn: (v: { id: string; folderId: string | null }) => api.moveDocument(v.id, v.folderId),
+      onSuccess: (doc) => {
+        replace(doc);
+        refreshLists();
+      },
+    }),
+    category: useMutation({
+      mutationFn: (v: { id: string; categoryId: string | null }) => api.setCategory(v.id, v.categoryId),
       onSuccess: (doc) => {
         replace(doc);
         refreshLists();

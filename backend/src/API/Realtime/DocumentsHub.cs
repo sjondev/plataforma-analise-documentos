@@ -17,6 +17,7 @@ public sealed class DocumentsHub : Hub
     public const string ProgressMethod = "documentProgress";
     public const string InsightsMethod = "documentInsights";
     public const string AnalysisMethod = "analysisProgress";
+    public const string StudyMethod = "studyProgress";
     public const string AudioMethod = "audioProgress";
 
     public static string GroupFor(Guid userId) => $"user:{userId:N}";
@@ -66,6 +67,17 @@ public sealed class AnalysisProgressConsumer(IHubContext<DocumentsHub> hub) : IC
         ArgumentNullException.ThrowIfNull(context);
         return hub.Clients.Group(DocumentsHub.GroupFor(context.Message.OwnerId))
             .SendAsync(DocumentsHub.AnalysisMethod, context.Message, context.CancellationToken);
+    }
+}
+
+/// <summary>Geração de flashcards/questionário e comparações: repassa "studyProgress" ao dono.</summary>
+public sealed class StudyProgressConsumer(IHubContext<DocumentsHub> hub) : IConsumer<AnaliseDocumentos.Application.Study.StudyJobChanged>
+{
+    public Task Consume(ConsumeContext<AnaliseDocumentos.Application.Study.StudyJobChanged> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return hub.Clients.Group(DocumentsHub.GroupFor(context.Message.OwnerId))
+            .SendAsync(DocumentsHub.StudyMethod, context.Message, context.CancellationToken);
     }
 }
 

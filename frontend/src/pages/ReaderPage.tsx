@@ -8,23 +8,35 @@ import { EmptyState } from '../components/EmptyState';
 import { Icon, type IconName } from '../components/Icon';
 import { ProgressBar } from '../components/ProgressBar';
 import { Spinner } from '../components/Spinner';
-import { AssistantPanel } from '../features/ai/AssistantPanel';
+import { AssistantPanel, type AssistantTab } from '../features/ai/AssistantPanel';
 import { AudioDialog } from '../features/audio/AudioDialog';
 import { DocumentActions } from '../features/documents/DocumentActions';
-import { documentFileUrl, getProgress, saveProgress } from '../features/documents/api';
+import { documentFileUrl, getOcrLayout, getProgress, saveProgress } from '../features/documents/api';
 import { statusInfo } from '../features/documents/format';
 import { documentKeys, useDocument } from '../features/documents/hooks';
 import { ListenBar } from '../features/reader/ListenBar';
-import { openPdf } from '../features/reader/pdf';
+import { openPdf, openPdfData } from '../features/reader/pdf';
+import { offlinePdf } from '../features/offline/offlineStore';
 import { PdfViewer, type PdfViewerHandle } from '../features/reader/PdfViewer';
 import { BookmarksPanel, SearchPanel, ThumbnailsPanel } from '../features/reader/ReaderPanels';
+import type { TextSelection } from '../features/reader/selection';
 import { useListening } from '../features/reader/useListening';
+import { HighlightsPanel } from '../features/study/HighlightsPanel';
+import { useHighlights } from '../features/study/hooks';
+import { SelectionBar } from '../features/study/SelectionBar';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ApiError, errorMessage } from '../services/api/errors';
 import styles from './ReaderPage.module.css';
 
-type Panel = 'thumbs' | 'search' | 'bookmarks' | null;
+type Panel = 'thumbs' | 'search' | 'bookmarks' | 'notes' | null;
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+const TAB_PARAM: Record<string, AssistantTab> = { chat: 'chat', analises: 'analyses', estudo: 'study', cobertura: 'coverage' };
+const PANEL_TITLES: Record<NonNullable<Panel>, string> = {
+  thumbs: 'Páginas',
+  search: 'Buscar no texto',
+  bookmarks: 'Marcadores',
+  notes: 'Destaques e anotações',
+};
 
 export function ReaderPage() {
   const { id = '' } = useParams();
@@ -39,19 +51,31 @@ export function ReaderPage() {
   const [containerWidth, setContainerWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState(1);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(params.get('painel') === 'notas' ? 'notes' : null);
   const [listenOpen, setListenOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [focus, setFocus] = useState(false);
   // Assistente (chat, análises, cobertura): ao lado do PDF no computador, em aba no celular.
   const [assistant, setAssistant] = useState(params.get('assistente') === '1');
   const [pageInput, setPageInput] = useState('');
+  const [selection, setSelection] = useState<TextSelection | null>(null);
+  const highlights = useHighlights(id);
   const mobile = useMediaQuery('(max-width: 899px)');
 
   const viewer = useRef<PdfViewerHandle>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
+  // Página pedida ao abrir (?pagina=N ou onde parou). Até a tela chegar nela, a página "atual" vinda da rolagem é
+  // ignorada; senão um ajuste de zoom no meio do caminho levava de volta para a página 1.
+  const jumpTarget = useRef<number | null>(null);
+  const jumpTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(jumpTimer.current), []);
+  const onViewerPageChange = useCallback((p: number) => {
+    if (jumpTarget.current !== null && p !== jumpTarget.current) return;
+    jumpTarget.current = null;
+    setPage(p);
+  }, []);
   const sentenceRef = useRef<number | null>(null);
   const savedPage = useRef<number | null>(null);
 
@@ -61,7 +85,10 @@ export function ReaderPage() {
     let opened: PDFDocumentProxy | null = null;
     setPdf(null);
     setPdfError(null);
-    openPdf(documentFileUrl(id))
+    // Guardado no aparelho: abre a cópia local (funciona sem internet e não baixa de novo).
+    offlinePdf(id)
+      .catch(() => null)
+      .then((saved) => (saved ? openPdfData(saved) : openPdf(documentFileUrl(id))))
       .then(async (loaded) => {
         opened = loaded;
         const first = await loaded.getPage(1);
@@ -101,22 +128,26 @@ export function ReaderPage() {
 
   // Volta para onde a pessoa parou.
   useEffect(() => {
-    if (!pdf || !progress.data || !containerWidth || restored.current) return;
+    // Espera o zoom final (largura da página): mudar o zoom depois faria a tela voltar para a página 1.
+    if (!pdf || !progress.data || !containerWidth || !pageWidth || restored.current) return;
     restored.current = true;
     sentenceRef.current = progress.data.listeningSentence ?? null;
     savedPage.current = progress.data.currentPage;
     // Links com ?pagina=N (ex.: referência de outra tela) têm prioridade sobre onde a pessoa parou.
     const requested = Number(params.get('pagina'));
     const target = Math.min(requested >= 1 ? requested : progress.data.currentPage, pdf.numPages);
+    setPage(target);
+    jumpTarget.current = target;
+    jumpTimer.current = setTimeout(() => (jumpTarget.current = null), 2000);
     requestAnimationFrame(() => viewer.current?.goToPage(target));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só na primeira abertura
-  }, [pdf, progress.data, containerWidth]);
+  }, [pdf, progress.data, containerWidth, pageWidth]);
 
   // Ao mudar o zoom, mantém a página atual na tela.
   const pageRef = useRef(page);
   pageRef.current = page;
   useEffect(() => {
-    if (restored.current) requestAnimationFrame(() => viewer.current?.goToPage(pageRef.current));
+    if (restored.current) requestAnimationFrame(() => viewer.current?.goToPage(jumpTarget.current ?? pageRef.current));
   }, [scale]);
 
   // Salva a posição (página e frase do "Ouvir") sem chamar a API a cada rolagem.
@@ -192,6 +223,7 @@ export function ReaderPage() {
           disabled={!ready}
         />
         <ToolButton icon="bookmark" label="Marcadores" pressed={panel === 'bookmarks'} onClick={() => togglePanel('bookmarks')} />
+        <ToolButton icon="highlight" label="Destaques e anotações" pressed={panel === 'notes'} onClick={() => togglePanel('notes')} />
         <ToolButton icon="download" label="Baixar áudio" pressed={audioOpen} onClick={() => setAudioOpen(true)} disabled={!ready} />
         {!mobile && <ToolButton icon="sparkle" label="Assistente" pressed={assistant} onClick={() => setAssistant((a) => !a)} />}
         {canFullscreen ? (
@@ -339,15 +371,16 @@ export function ReaderPage() {
 
       <div className={styles.body}>
         {panel && (
-          <aside className={styles.panel} aria-label={panel === 'thumbs' ? 'Miniaturas' : panel === 'search' ? 'Buscar' : 'Marcadores'}>
+          <aside className={styles.panel} aria-label={PANEL_TITLES[panel]}>
             <div className={styles.panelHeader}>
-              <h2>{panel === 'thumbs' ? 'Páginas' : panel === 'search' ? 'Buscar no texto' : 'Marcadores'}</h2>
+              <h2>{PANEL_TITLES[panel]}</h2>
               <ToolButton icon="x" label="Fechar painel" onClick={() => setPanel(null)} />
             </div>
             <div className={styles.panelContent}>
               {panel === 'thumbs' && pdf && <ThumbnailsPanel pdf={pdf} current={page} onSelect={goTo} />}
               {panel === 'search' && <SearchPanel documentId={id} pageCount={pageCount} onSelect={goTo} />}
               {panel === 'bookmarks' && <BookmarksPanel documentId={id} current={page} onSelect={goTo} />}
+              {panel === 'notes' && <HighlightsPanel documentId={id} current={page} onSelect={goTo} />}
             </div>
           </aside>
         )}
@@ -360,7 +393,15 @@ export function ReaderPage() {
               </Alert>
             </div>
           ) : pdf ? (
-            <PdfViewer ref={viewer} pdf={pdf} scale={scale} onPageChange={setPage} />
+            <PdfViewer
+              ref={viewer}
+              pdf={pdf}
+              scale={scale}
+              onPageChange={onViewerPageChange}
+              highlights={highlights.data}
+              onSelection={setSelection}
+              loadOcrLayout={(page) => getOcrLayout(id, page)}
+            />
           ) : (
             <div className={styles.center} role="status">
               <Spinner size={28} />
@@ -371,7 +412,7 @@ export function ReaderPage() {
 
         {assistant && doc.data && (
           <aside className={mobile ? styles.assistantMobile : styles.assistant} aria-label="Assistente do documento">
-            <AssistantPanel doc={doc.data} onOpenPage={openCitedPage} />
+            <AssistantPanel doc={doc.data} onOpenPage={openCitedPage} initialTab={TAB_PARAM[params.get('aba') ?? ''] ?? 'chat'} />
           </aside>
         )}
       </div>
@@ -381,6 +422,8 @@ export function ReaderPage() {
           {secondary}
         </nav>
       )}
+
+      {selection && !listenOpen && <SelectionBar documentId={id} selection={selection} onDone={() => setSelection(null)} />}
 
       {listenOpen && (
         <ListenBar

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
@@ -12,8 +12,11 @@ import { DeleteFolderDialog, FolderNameDialog } from '../features/documents/Fold
 import { UploadButton } from '../features/documents/UploadButton';
 import { UploadTray } from '../features/documents/UploadTray';
 import type { DocumentListQuery } from '../features/documents/api';
-import { useDocumentList, useFolders, useTags } from '../features/documents/hooks';
+import { CategoriesDialog, CategoryDot } from '../features/documents/CategoryDialogs';
+import { ContentSearchResults } from '../features/documents/ContentSearchResults';
+import { useCategories, useDocumentList, useFolders, useTags } from '../features/documents/hooks';
 import { uploads } from '../features/documents/upload';
+import { OfflineDocuments } from '../features/offline/OfflineDocuments';
 import { useDebounced } from '../hooks/useDebounced';
 import { errorMessage } from '../services/api/errors';
 import styles from './LibraryPage.module.css';
@@ -27,15 +30,17 @@ const sorts: { value: NonNullable<DocumentListQuery['Sort']>; label: string }[] 
 ];
 
 /**
- * Biblioteca: busca (título e texto das páginas), filtros por pasta, etiqueta e favoritos, ordenação
+ * Biblioteca: busca (título e texto das páginas, com os trechos encontrados), filtros por pasta, categoria, etiqueta e favoritos, ordenação
  * e lista virtualizada com carregamento contínuo. Os filtros ficam na URL (voltar mantém a tela).
  */
 export function LibraryPage() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const debouncedSearch = useDebounced(search.trim());
   const folder = params.get('pasta'); // id, "sem" ou null
   const tag = params.get('etiqueta');
+  const category = params.get('categoria'); // id, "sem" ou null
   const favorites = params.get('favoritos') === '1';
   const sort = (params.get('ordem') as DocumentListQuery['Sort']) ?? 'Recent';
 
@@ -57,20 +62,24 @@ export function LibraryPage() {
       Search: debouncedSearch || undefined,
       FolderId: folder && folder !== 'sem' ? folder : undefined,
       Unfiled: folder === 'sem' ? true : undefined,
+      CategoryId: category && category !== 'sem' ? category : undefined,
+      Uncategorized: category === 'sem' ? true : undefined,
       Tag: tag ?? undefined,
       Favorite: favorites ? true : undefined,
       Sort: sort,
     }),
-    [debouncedSearch, folder, tag, favorites, sort],
+    [debouncedSearch, folder, category, tag, favorites, sort],
   );
 
   const list = useDocumentList(query);
   const folders = useFolders();
   const tags = useTags();
+  const categories = useCategories();
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const total = list.data?.pages[0]?.totalCount ?? 0;
   // Pasta escolhida sozinha não conta como filtro: mostra "Pasta vazia" em vez de "Nada encontrado".
-  const filtered = Boolean(debouncedSearch || tag || favorites || folder === 'sem');
+  const filtered = Boolean(debouncedSearch || tag || favorites || folder === 'sem' || category);
   const currentFolder = folders.data?.find((f) => f.id === folder);
 
   const [folderDialog, setFolderDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
@@ -113,7 +122,17 @@ export function LibraryPage() {
           <h1>Biblioteca</h1>
           <p className={styles.subtitle}>{list.isSuccess ? (total === 1 ? '1 documento' : `${total} documentos`) : ' '}</p>
         </div>
-        <UploadButton folderId={currentFolder?.id ?? null} />
+        <div className={styles.headerActions}>
+          <Button
+            variant="ghost"
+            icon={<Icon name="lock" size={18} />}
+            onClick={() => navigate('/sigiloso')}
+            title="Ler e ouvir um PDF sem enviar ao servidor"
+          >
+            Modo sigiloso
+          </Button>
+          <UploadButton folderId={currentFolder?.id ?? null} />
+        </div>
       </header>
 
       <UploadTray />
@@ -144,7 +163,7 @@ export function LibraryPage() {
 
       <nav className={styles.chips} aria-label="Filtros">
         <Chip
-          active={!folder && !favorites && !tag}
+          active={!folder && !favorites && !tag && !category}
           onClick={() => setParams(debouncedSearch ? { q: debouncedSearch } : {}, { replace: true })}
         >
           Todos
@@ -171,6 +190,25 @@ export function LibraryPage() {
         </button>
       </nav>
 
+      <nav className={styles.chips} aria-label="Categorias">
+        {categories.data?.map((c) => (
+          <Chip key={c.id} active={category === c.id} onClick={() => setParam('categoria', category === c.id ? null : c.id)}>
+            <CategoryDot color={c.color} /> {c.name}
+            <span className={styles.count}>{c.documentCount}</span>
+          </Chip>
+        ))}
+        {(categories.data?.length ?? 0) > 0 && (
+          <Chip active={category === 'sem'} onClick={() => setParam('categoria', category === 'sem' ? null : 'sem')}>
+            Sem categoria
+          </Chip>
+        )}
+        <button type="button" className={styles.newFolder} onClick={() => setCategoriesOpen(true)}>
+          <Icon name={categories.data?.length ? 'edit' : 'plus'} size={14} /> {categories.data?.length ? 'Categorias' : 'Nova categoria'}
+        </button>
+      </nav>
+
+      {debouncedSearch.length >= 2 && <ContentSearchResults query={debouncedSearch} />}
+
       {currentFolder && (
         <div className={styles.folderBar}>
           <span>
@@ -189,12 +227,15 @@ export function LibraryPage() {
       {list.isPending && <ListSkeleton />}
 
       {list.isError && (
-        <Alert tone="danger" title="Não foi possível carregar a biblioteca">
-          {errorMessage(list.error)}{' '}
-          <Button variant="secondary" onClick={() => void list.refetch()}>
-            Tentar de novo
-          </Button>
-        </Alert>
+        <>
+          <Alert tone="danger" title="Não foi possível carregar a biblioteca">
+            {errorMessage(list.error)}{' '}
+            <Button variant="secondary" onClick={() => void list.refetch()}>
+              Tentar de novo
+            </Button>
+          </Alert>
+          <OfflineDocuments compact />
+        </>
       )}
 
       {list.isSuccess &&
@@ -240,6 +281,7 @@ export function LibraryPage() {
         </div>
       )}
 
+      {categoriesOpen && <CategoriesDialog onClose={() => setCategoriesOpen(false)} />}
       {folderDialog === 'new' && <FolderNameDialog onClose={() => setFolderDialog(null)} onSaved={(f) => setParam('pasta', f.id)} />}
       {folderDialog === 'rename' && currentFolder && <FolderNameDialog folder={currentFolder} onClose={() => setFolderDialog(null)} />}
       {folderDialog === 'delete' && currentFolder && (

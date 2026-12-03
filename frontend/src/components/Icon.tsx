@@ -14,7 +14,6 @@ const paths = {
   sparkle: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6',
   headphones: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2zm16 0a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z',
   upload: 'M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
-  download: 'M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm5-2 5 5',
   star: 'm12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   folder: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z',
@@ -31,6 +30,7 @@ const paths = {
   chevronLeft: 'm15 5-7 7 7 7',
   chevronRight: 'm9 5 7 7-7 7',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
+  lock: 'M6 11h12v10H6zm3 0V7a3 3 0 0 1 6 0v4',
   x: 'M6 6l12 12M18 6 6 18',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5m11-5v5h-5',
   grid: 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',
@@ -39,6 +39,13 @@ const paths = {
   arrowLeft: 'M19 12H5m6-6-6 6 6 6',
   library: 'M4 4h4v16H4zm6 0h4v16h-4zm5.5 1.5 3.8-1 3.7 14.5-3.8 1z',
   fit: 'M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3',
+  download: 'M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+  cards: 'M8 4h11a1 1 0 0 1 1 1v11M5 7h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z',
+  quiz: 'M9 6h11M9 12h11M9 18h11M4 5.5l1 1 2-2M4 11.5l1 1 2-2M4 17.5l1 1 2-2',
+  compare: 'M4 4h6v16H4zm10 0h6v16h-6zM12 2v20',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v4l3 2',
+  note: 'M5 4h14v11l-5 5H5zm9 16v-5h5M8 9h8M8 13h5',
+  highlight: 'M4 20h16M7 16l9.5-9.5a2.1 2.1 0 0 0-3-3L4 13v3zm6.5-10.5 3 3',
 } as const;
 
 export type IconName = keyof typeof paths;

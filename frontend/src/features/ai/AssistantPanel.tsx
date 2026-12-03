@@ -4,19 +4,29 @@ import { AnalysisView } from './AnalysisView';
 import { ChatView } from './ChatView';
 import { CoverageView } from './CoverageView';
 import { useInsightsRealtime } from './hooks';
+import { StudyView } from '../study/StudyView';
 import styles from './Assistant.module.css';
 
-export type AssistantTab = 'chat' | 'analyses' | 'coverage';
+export type AssistantTab = 'chat' | 'analyses' | 'study' | 'coverage';
 
 const TABS: { id: AssistantTab; label: string }[] = [
   { id: 'chat', label: 'Chat' },
   { id: 'analyses', label: 'Análises' },
+  { id: 'study', label: 'Estudo' },
   { id: 'coverage', label: 'Cobertura' },
 ];
 
-/** Assistente do documento: chat com referências, modos de análise e relatório de cobertura. */
-export function AssistantPanel({ doc, onOpenPage }: { doc: DocumentItem; onOpenPage: (page: number) => void }) {
-  const [tab, setTab] = useState<AssistantTab>('chat');
+/** Assistente do documento: chat com referências, modos de análise, estudo (flashcards e questionários) e cobertura. */
+export function AssistantPanel({
+  doc,
+  onOpenPage,
+  initialTab = 'chat',
+}: {
+  doc: DocumentItem;
+  onOpenPage: (page: number) => void;
+  initialTab?: AssistantTab;
+}) {
+  const [tab, setTab] = useState<AssistantTab>(initialTab);
   useInsightsRealtime(doc.id);
 
   return (
@@ -40,6 +50,7 @@ export function AssistantPanel({ doc, onOpenPage }: { doc: DocumentItem; onOpenP
       <div id="assistant-content" role="tabpanel" aria-labelledby={`assistant-tab-${tab}`} className={styles.content}>
         {tab === 'chat' && <ChatView doc={doc} onOpenPage={onOpenPage} />}
         {tab === 'analyses' && <AnalysisView doc={doc} onOpenPage={onOpenPage} />}
+        {tab === 'study' && <StudyView doc={doc} onOpenPage={onOpenPage} />}
         {tab === 'coverage' && <CoverageView doc={doc} onOpenPage={onOpenPage} />}
       </div>
     </div>

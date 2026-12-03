@@ -27,6 +27,10 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddInfrastructureCore(configuration);
+        services.AddOptions<Privacy.RetentionOptions>().Bind(configuration.GetSection(Privacy.RetentionOptions.Section));
+        services.AddScoped<Privacy.AccountDataService>();
+        services.AddSingleton<Privacy.RetentionService>();
+        services.AddHostedService(sp => sp.GetRequiredService<Privacy.RetentionService>());
         return services.AddIdentityServices(configuration);
     }
 
@@ -92,6 +96,7 @@ public static class DependencyInjection
             .PersistKeysToDbContext<AppDbContext>();
 
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddSingleton<AnaliseDocumentos.Application.Export.IPdfExporter, Export.PdfExporter>();
         services.AddScoped<SessionStore>();
 
         services.AddIdentityCore<ApplicationUser>(options =>

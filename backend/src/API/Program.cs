@@ -16,6 +16,9 @@ using AnaliseDocumentos.Infrastructure.Identity;
 using AnaliseDocumentos.Infrastructure.Persistence;
 using System.Globalization;
 using Asp.Versioning;
+using AnaliseDocumentos.Infrastructure.Observability;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -30,7 +33,8 @@ try
         logger.ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
-            .Enrich.WithProperty("Application", "AnaliseDocumentos.Api");
+            .Enrich.WithProperty("Application", "AnaliseDocumentos.Api")
+            .WriteToOtlpIfEnabled(context.Configuration, "analise-documentos-api");
 
         if (context.HostingEnvironment.IsDevelopment())
         {
@@ -79,6 +83,11 @@ try
 
     builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddPlatformObservability(
+        builder.Configuration,
+        "analise-documentos-api",
+        tracing: t => t.AddAspNetCoreInstrumentation(o => o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal)),
+        metrics: m => m.AddAspNetCoreInstrumentation());
     builder.Services.AddAiInfrastructure(builder.Configuration);
     builder.Services.AddPlatformMessaging(
         builder.Configuration,
@@ -88,6 +97,7 @@ try
             x.AddConsumer<DocumentProgressConsumer>();
             x.AddConsumer<DocumentInsightsConsumer>();
             x.AddConsumer<AnalysisProgressConsumer>();
+            x.AddConsumer<StudyProgressConsumer>();
             x.AddConsumer<AudioProgressConsumer>();
         });
     builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024)
@@ -102,10 +112,19 @@ try
 
     // Valida a configuração antes de tocar no banco, para o erro dizer o que falta.
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IStartupValidator>().Validate();
+    if (args.Contains("--migrar"))
+    {
+        // Modo do deploy: só aplica as migrações e sai (código 0 = sucesso). A API não sobe.
+        var applied = await app.Services.MigrateAsync();
+        Log.Information("Migrações aplicadas: {Count} {Migrations}", applied.Count, string.Join(", ", applied));
+        return;
+    }
+
     await app.Services.ApplyMigrationsIfEnabledAsync();
     await app.Services.EnsureRolesAsync();
     await app.Services.GetRequiredService<StorageBucketInitializer>().EnsureBucketAsync(CancellationToken.None);
 
+    app.UseTrustedProxies();
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();
@@ -124,6 +143,7 @@ try
     }
 
     app.UseAuthentication();
+    app.UseAppSessionValidation();
     app.UseRateLimiter();
     app.UseAuthorization();
 

@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AnaliseDocumentos.IntegrationTests;
 
 /// <summary>
-/// Áudio baixável do "Ouvir" (adição da Fase 2): voz real (Piper no container "tts"), storage real e worker real.
+/// Áudio baixável do "Ouvir" (melhoria da Fase 8): voz real (Piper no container "tts"), storage real e worker real.
 /// </summary>
 [Collection(PlatformTestGroup.Name)]
 public sealed class AudioTests(PlatformFactory factory)
@@ -145,6 +145,46 @@ public sealed class AudioTests(PlatformFactory factory)
         // Sem login, nada.
         var anonymous = factory.CreateClient();
         (await anonymous.GetAsync("/api/v1/audio/status")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Voz_paga_vai_para_o_worker_de_ia_e_respeita_a_cota_do_mes()
+    {
+        var client = await DocumentClient.NewUserAsync(factory);
+        var doc = await client.UploadOkAsync(Book(), "livro.pdf");
+        (await client.WaitProcessedAsync(doc.Id(), Slow)).GetProperty("status").GetString().Should().Be("Ready");
+
+        // As vozes pagas aparecem marcadas, mas a padrão continua a grátis.
+        var status = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/audio/status");
+        var voices = status.GetProperty("voices").EnumerateArray().ToList();
+        voices.Single(v => v.GetProperty("isDefault").GetBoolean()).GetProperty("id").GetString().Should().Be("pt_BR-faber-medium");
+        var paid = voices.Single(v => v.GetProperty("id").GetString() == "azure:pt-BR-FranciscaNeural");
+        paid.GetProperty("isPaid").GetBoolean().Should().BeTrue();
+        status.GetProperty("paidQuota").GetProperty("usedCharacters").GetInt32().Should().Be(0);
+        status.GetProperty("paidQuota").GetProperty("limitCharacters").GetInt32().Should().Be(300);
+
+        var url = $"/api/v1/documents/{doc.Id()}/audios";
+        var response = await client.SendJsonAsync(HttpMethod.Post, url, new { pageStart = 1, pageEnd = 1, voice = "azure:pt-BR-FranciscaNeural", speed = 1.25 });
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+        var audio = await response.Content.ReadFromJsonAsync<JsonElement>();
+        audio.GetProperty("isPaid").GetBoolean().Should().BeTrue();
+        audio.GetProperty("provider").GetString().Should().Be("Azure");
+
+        var ready = await WaitAudioAsync(client, doc.Id(), audio.Id());
+        ready.GetProperty("status").GetString().Should().Be("Ready", ready.ToString());
+        ready.GetProperty("sizeBytes").GetInt64().Should().BeGreaterThan(5_000);
+        factory.Azure.Requests.Should().Contain(s => s.Contains("<voice name=\"pt-BR-FranciscaNeural\">", StringComparison.Ordinal)
+            && s.Contains("rate=\"+25%\"", StringComparison.Ordinal) && s.Contains("plataforma", StringComparison.Ordinal));
+
+        // O que foi gasto entra na cota; outro trecho passaria do limite do mês (300 caracteres no teste).
+        status = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/audio/status");
+        status.GetProperty("paidQuota").GetProperty("usedCharacters").GetInt32().Should().BeGreaterThan(100);
+        var over = await client.SendJsonAsync(HttpMethod.Post, url, new { pageStart = 3, pageEnd = 3, voice = "azure:pt-BR-FranciscaNeural" });
+        over.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await over.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("tts_quota_exceeded");
+
+        // A voz grátis não tem cota.
+        (await client.SendJsonAsync(HttpMethod.Post, url, new { pageStart = 3, pageEnd = 3 })).StatusCode.Should().Be(HttpStatusCode.Accepted);
     }
 
     private static async Task<JsonElement> WaitAudioAsync(AuthClient client, Guid documentId, Guid audioId)

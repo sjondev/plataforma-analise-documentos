@@ -27,7 +27,13 @@ public sealed class AudioService(
     public async Task<AudioStatusResponse> GetStatusAsync(CancellationToken ct)
     {
         var status = await tts.GetStatusAsync(ct);
-        return new AudioStatusResponse(status.Available, status.Provider, status.Reason, status.Voices);
+        PaidVoiceQuota? quota = null;
+        if (status.Voices.Any(v => v.IsPaid))
+        {
+            quota = new PaidVoiceQuota(await PaidCharactersThisMonthAsync(currentUser.RequiredId, ct), options.Value.PaidCharactersPerUserPerMonth);
+        }
+
+        return new AudioStatusResponse(status.Available, status.Provider, status.Reason, status.Voices, quota);
     }
 
     public async Task<IReadOnlyList<AudioResponse>> ListAsync(Guid documentId, CancellationToken ct)
@@ -77,7 +83,8 @@ public sealed class AudioService(
         }
 
         var voice = string.IsNullOrWhiteSpace(request.Voice) ? status.DefaultVoice?.Id : request.Voice.Trim();
-        if (voice is null || status.Voices.All(v => v.Id != voice))
+        var chosen = status.Voices.FirstOrDefault(v => v.Id == voice);
+        if (voice is null || chosen is null)
         {
             throw new ValidationFailedException(new Dictionary<string, string[]>
             {
@@ -86,9 +93,10 @@ public sealed class AudioService(
         }
 
         var speed = Math.Round(request.Speed ?? 1.0, 2);
+        var provider = tts.ProviderFor(voice);
         var existing = await db.DocumentAudios
             .Where(a => a.DocumentId == documentId && a.OwnerId == ownerId && a.PageStart == start && a.PageEnd == end
-                && a.Provider == tts.Provider && a.Voice == voice && a.Speed == speed && a.Status != AudioStatus.Failed)
+                && a.Provider == provider && a.Voice == voice && a.Speed == speed && a.Status != AudioStatus.Failed)
             .FirstOrDefaultAsync(ct);
         if (existing is not null)
         {
@@ -108,9 +116,22 @@ public sealed class AudioService(
             throw new ConflictException($"Este documento já tem {limits.MaxAudiosPerDocument} áudios. Apague algum para gerar outro.");
         }
 
-        var audio = new DocumentAudio(documentId, ownerId, start, end, request.Title, tts.Provider, voice, speed, clock.GetUtcNow());
+        var estimated = 0;
+        if (chosen.IsPaid)
+        {
+            // A voz paga cobra por caractere: confere a cota do mês antes de enfileirar (estimativa pelo texto das páginas).
+            estimated = await db.DocumentPages.Where(p => p.DocumentId == documentId && p.Number >= start && p.Number <= end && p.Text != null)
+                .SumAsync(p => p.Text!.Length, ct);
+            var used = await PaidCharactersThisMonthAsync(ownerId, ct);
+            if (used + estimated > limits.PaidCharactersPerUserPerMonth)
+            {
+                throw AudioErrors.PaidQuotaExceeded(used, limits.PaidCharactersPerUserPerMonth, estimated);
+            }
+        }
+
+        var audio = new DocumentAudio(documentId, ownerId, start, end, request.Title, provider, voice, speed, clock.GetUtcNow(), chosen.IsPaid, estimated);
         db.DocumentAudios.Add(audio);
-        await publisher.PublishAsync(new GenerateDocumentAudio(audio.Id, ownerId), ct);
+        await PublishGenerateAsync(audio, ct);
         await db.SaveChangesAsync(ct);
         return (audio.ToResponse(), true);
     }
@@ -124,8 +145,19 @@ public sealed class AudioService(
             throw new ConflictException("Só é possível tentar de novo um áudio que falhou.");
         }
 
+        if (audio.IsPaid)
+        {
+            // O áudio falho não conta na cota; ao tentar de novo, volta a contar.
+            var used = await PaidCharactersThisMonthAsync(audio.OwnerId, ct);
+            var limit = options.Value.PaidCharactersPerUserPerMonth;
+            if (used + audio.CharacterCount > limit)
+            {
+                throw AudioErrors.PaidQuotaExceeded(used, limit, audio.CharacterCount);
+            }
+        }
+
         audio.Retry(clock.GetUtcNow());
-        await publisher.PublishAsync(new GenerateDocumentAudio(audio.Id, audio.OwnerId), ct);
+        await PublishGenerateAsync(audio, ct);
         await db.SaveChangesAsync(ct);
         return audio.ToResponse();
     }
@@ -197,6 +229,22 @@ public sealed class AudioService(
         }
 
         return (safe.Length == 0 ? "audio" : safe) + ".mp3";
+    }
+
+    /// <summary>Voz local vai para o worker de PDF (sem internet); voz online, para o worker de IA (com internet).</summary>
+    private Task PublishGenerateAsync(DocumentAudio audio, CancellationToken ct) =>
+        TextToSpeechProviders.IsOnline(audio.Provider)
+            ? publisher.PublishAsync(new GenerateOnlineDocumentAudio(audio.Id, audio.OwnerId), ct)
+            : publisher.PublishAsync(new GenerateDocumentAudio(audio.Id, audio.OwnerId), ct);
+
+    /// <summary>Caracteres das vozes pagas no mês corrente (UTC), contando os áudios na fila pela estimativa. Falhas não contam.</summary>
+    private async Task<int> PaidCharactersThisMonthAsync(Guid ownerId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        return await db.DocumentAudios
+            .Where(a => a.OwnerId == ownerId && a.IsPaid && a.CreatedAt >= monthStart && a.Status != AudioStatus.Failed)
+            .SumAsync(a => a.CharacterCount, ct);
     }
 
     private async Task<DocumentAudio> FindOwnedAsync(Guid documentId, Guid audioId, CancellationToken ct)

@@ -1,6 +1,6 @@
 """Baixa as vozes do Piper no build da imagem e confere o SHA-256 de cada arquivo (usado só no Dockerfile).
 
-VOICES: uma voz por linha, no formato "nome sha256_do_onnx sha256_do_json" (ex.: "pt_BR-faber-medium abc... def...").
+VOICES: vozes separadas por ";", cada uma no formato "nome sha256_do_onnx sha256_do_json" (ex.: "pt_BR-faber-medium abc... def...").
 O endereço sai do nome: <VOICES_BASE_URL>/<idioma>/<idioma_região>/<voz>/<qualidade>/<nome>.onnx
 """
 
@@ -10,7 +10,7 @@ import sys
 import urllib.request
 
 base = os.environ["VOICES_BASE_URL"].rstrip("/")
-for line in os.environ["VOICES"].split("\n"):
+for line in os.environ["VOICES"].split(";"):
     if not line.strip():
         continue
     name, onnx_sha, json_sha = line.split()

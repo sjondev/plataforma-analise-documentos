@@ -46,6 +46,15 @@ public sealed class LibraryService(
             documents = documents.Where(d => d.FolderId == null);
         }
 
+        if (query.CategoryId is not null)
+        {
+            documents = documents.Where(d => d.CategoryId == query.CategoryId);
+        }
+        else if (query.Uncategorized == true)
+        {
+            documents = documents.Where(d => d.CategoryId == null);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Tag))
         {
             var normalized = query.Tag.Trim().ToUpperInvariant();
@@ -106,6 +115,37 @@ public sealed class LibraryService(
         return await GetAsync(id, ct);
     }
 
+    public async Task<DocumentResponse> SetCategoryAsync(Guid id, CategoryAssignRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var ownerId = currentUser.RequiredId;
+        var document = await FindOwnedAsync(id, ct);
+        if (request.CategoryId is not null && !await db.Categories.AnyAsync(c => c.Id == request.CategoryId && c.OwnerId == ownerId, ct))
+        {
+            throw DocumentErrors.CategoryNotFound();
+        }
+
+        document.SetCategory(request.CategoryId, clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    /// <summary>Trecho de ~240 caracteres em volta da primeira ocorrência (sem diferenciar maiúsculas nem acentos).</summary>
+    internal static string Snippet(string text, string term)
+    {
+        var compare = System.Globalization.CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
+        var index = compare.IndexOf(text, term, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        var start = Math.Max(0, index - 100);
+        var end = Math.Min(text.Length, index + term.Length + 140);
+        var snippet = string.Join(' ', text[start..end].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return (start > 0 ? "… " : string.Empty) + snippet + (end < text.Length ? " …" : string.Empty);
+    }
+
     public async Task<DocumentResponse> MoveAsync(Guid id, MoveRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -158,6 +198,8 @@ public sealed class LibraryService(
         // Tira o documento das conversas (as conversas continuam, com os outros documentos).
         await db.Conversations.Where(c => c.OwnerId == document.OwnerId).SelectMany(c => c.Documents)
             .Where(cd => cd.DocumentId == id).ExecuteDeleteAsync(ct);
+        // Comparações que usavam o documento perdem o sentido sem ele: são apagadas.
+        await db.Comparisons.Where(c => c.OwnerId == document.OwnerId && c.Documents.Any(cd => cd.DocumentId == id)).ExecuteDeleteAsync(ct);
         db.Documents.Remove(document);
         await publisher.PublishAsync(new DeleteStoredFile(document.StorageKey), ct);
         await publisher.PublishAsync(new DeleteDocumentIndex(document.Id, document.OwnerId), ct);
@@ -189,6 +231,20 @@ public sealed class LibraryService(
             .OrderBy(p => p.Number)
             .Select(p => new PageResponse(p.Number, p.Status.ToString(), p.Text, p.WordCount, p.Limitation, p.TextSource.ToString(), p.OcrConfidence))
             .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Posição das palavras de uma página digitalizada (OCR). Página com texto próprio ou processada antes da fase 7
+    /// devolve a lista vazia: o leitor usa a camada de texto do PDF ou só permite anotar a página inteira.
+    /// </summary>
+    public async Task<OcrLayoutResponse> GetOcrLayoutAsync(Guid id, int page, CancellationToken ct)
+    {
+        await EnsureOwnedAsync(id, ct);
+        var row = await db.DocumentPages.AsNoTracking()
+            .Where(p => p.DocumentId == id && p.Number == page)
+            .Select(p => new { p.TextSource, p.OcrLayoutJson })
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Página não encontrada.");
+        return new OcrLayoutResponse(page, row.TextSource == TextSource.Ocr ? OcrLayout.Parse(row.OcrLayoutJson) : []);
     }
 
     /// <summary>

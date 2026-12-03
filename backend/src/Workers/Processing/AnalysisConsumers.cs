@@ -25,6 +25,7 @@ public static class InsightMessages
 public sealed partial class IndexDocumentConsumer(
     IAppDbContext db,
     DocumentIndexer indexer,
+    IVectorIndex vectors,
     IOptions<Infrastructure.Ai.AiOptions> aiOptions,
     TimeProvider clock,
     ILogger<IndexDocumentConsumer> logger) : IConsumer<IndexDocument>
@@ -40,6 +41,26 @@ public sealed partial class IndexDocumentConsumer(
             return;
         }
 
+        try
+        {
+            await IndexAsync(context, document, ct);
+        }
+        catch (DbUpdateException)
+        {
+            if (await db.Documents.AnyAsync(d => d.Id == document.Id, CancellationToken.None))
+            {
+                throw;
+            }
+
+            // O documento (ou a conta) foi apagado durante a indexação. O DeleteDocumentIndex pode ter rodado antes
+            // de os vetores serem gravados: apaga de novo para não sobrar trecho de documento excluído na busca.
+            LogDeletedDuringIndexing(logger, document.Id);
+            await vectors.DeleteDocumentAsync(document.OwnerId, document.Id, CancellationToken.None);
+        }
+    }
+
+    private async Task IndexAsync(ConsumeContext<IndexDocument> context, Document document, CancellationToken ct)
+    {
         document.StartIndexing(clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await context.Publish(document.ToInsights(), ct);
@@ -83,6 +104,9 @@ public sealed partial class IndexDocumentConsumer(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Documento {DocumentId} indexado: {Chunks} trechos")]
     private static partial void LogIndexed(ILogger logger, Guid documentId, int chunks);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Documento {DocumentId} apagado durante a indexação; índice removido")]
+    private static partial void LogDeletedDuringIndexing(ILogger logger, Guid documentId);
 }
 
 public sealed class IndexDocumentFaultConsumer(IAppDbContext db, TimeProvider clock) : IConsumer<Fault<IndexDocument>>
@@ -187,6 +211,76 @@ public sealed class RunDocumentAnalysisFaultConsumer(IAppDbContext db, TimeProvi
         analysis.Fail("O serviço de IA não respondeu. Tente de novo em alguns minutos.", clock.GetUtcNow());
         await db.SaveChangesAsync(context.CancellationToken);
         await context.Publish(new AnalysisProgressChanged(analysis.Id, analysis.DocumentId, analysis.OwnerId, analysis.Status.ToString(), 100, "Falhou"), context.CancellationToken);
+    }
+}
+
+/// <summary>Gera flashcards ou um questionário (worker de IA), avisando o andamento pelo SignalR.</summary>
+public sealed class RunStudyGenerationConsumer(AnaliseDocumentos.Application.Study.StudyGenerator generator, IOptions<WorkerOptions> workerOptions)
+    : IConsumer<AnaliseDocumentos.Application.Study.RunStudyGeneration>
+{
+    public async Task Consume(ConsumeContext<AnaliseDocumentos.Application.Study.RunStudyGeneration> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        timeout.CancelAfter(workerOptions.Value.AiJobTimeout);
+        await generator.RunAsync(context.Message.GenerationId, context.Message.OwnerId,
+            (g, percent, step) => context.Publish(
+                new AnaliseDocumentos.Application.Study.StudyJobChanged(g.Id, g.Kind.ToString(), g.DocumentId, g.OwnerId, g.Status.ToString(), percent, step), timeout.Token),
+            timeout.Token);
+    }
+}
+
+public sealed class RunStudyGenerationFaultConsumer(IAppDbContext db, TimeProvider clock) : IConsumer<Fault<AnaliseDocumentos.Application.Study.RunStudyGeneration>>
+{
+    public async Task Consume(ConsumeContext<Fault<AnaliseDocumentos.Application.Study.RunStudyGeneration>> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var generation = await db.StudyGenerations.SingleOrDefaultAsync(g => g.Id == context.Message.Message.GenerationId, context.CancellationToken);
+        if (generation is null || generation.Status is AnalysisStatus.Done or AnalysisStatus.Failed)
+        {
+            return;
+        }
+
+        generation.Fail("O serviço de IA não respondeu. Tente de novo em alguns minutos.", clock.GetUtcNow());
+        await db.SaveChangesAsync(context.CancellationToken);
+        await context.Publish(
+            new AnaliseDocumentos.Application.Study.StudyJobChanged(generation.Id, generation.Kind.ToString(), generation.DocumentId, generation.OwnerId, generation.Status.ToString(), 100, "Falhou"),
+            context.CancellationToken);
+    }
+}
+
+/// <summary>Compara documentos (worker de IA), avisando o andamento pelo SignalR.</summary>
+public sealed class RunComparisonConsumer(AnaliseDocumentos.Application.Study.ComparisonRunner runner, IOptions<WorkerOptions> workerOptions)
+    : IConsumer<AnaliseDocumentos.Application.Study.RunComparison>
+{
+    public async Task Consume(ConsumeContext<AnaliseDocumentos.Application.Study.RunComparison> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        timeout.CancelAfter(workerOptions.Value.AiJobTimeout);
+        await runner.RunAsync(context.Message.ComparisonId, context.Message.OwnerId,
+            (c, percent, step) => context.Publish(
+                new AnaliseDocumentos.Application.Study.StudyJobChanged(c.Id, "Comparison", null, c.OwnerId, c.Status.ToString(), percent, step), timeout.Token),
+            timeout.Token);
+    }
+}
+
+public sealed class RunComparisonFaultConsumer(IAppDbContext db, TimeProvider clock) : IConsumer<Fault<AnaliseDocumentos.Application.Study.RunComparison>>
+{
+    public async Task Consume(ConsumeContext<Fault<AnaliseDocumentos.Application.Study.RunComparison>> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var comparison = await db.Comparisons.SingleOrDefaultAsync(c => c.Id == context.Message.Message.ComparisonId, context.CancellationToken);
+        if (comparison is null || comparison.Status is AnalysisStatus.Done or AnalysisStatus.Failed)
+        {
+            return;
+        }
+
+        comparison.Fail("O serviço de IA não respondeu. Tente de novo em alguns minutos.", clock.GetUtcNow());
+        await db.SaveChangesAsync(context.CancellationToken);
+        await context.Publish(
+            new AnaliseDocumentos.Application.Study.StudyJobChanged(comparison.Id, "Comparison", null, comparison.OwnerId, comparison.Status.ToString(), 100, "Falhou"),
+            context.CancellationToken);
     }
 }
 

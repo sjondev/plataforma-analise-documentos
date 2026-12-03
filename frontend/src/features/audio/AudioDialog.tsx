@@ -78,6 +78,11 @@ export function AudioDialog({
 
   const available = status.data?.available;
   const voices = status.data?.voices ?? [];
+  const freeVoices = voices.filter((v) => !v.isPaid);
+  const paidVoices = voices.filter((v) => v.isPaid);
+  const defaultVoice = voices.find((v) => v.isDefault);
+  const chosenVoice = voices.find((v) => v.id === voice);
+  const quota = status.data?.paidQuota;
   const hasChapters = (chapters?.length ?? 0) > 0;
 
   return (
@@ -181,18 +186,49 @@ export function AudioDialog({
                     Voz
                   </label>
                   <select id={ids.voice} className={formStyles.select} value={voice} onChange={(e) => setVoice(e.target.value)}>
-                    <option value="">Padrão</option>
-                    {voices.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}
-                        {v.isPaid ? ' (paga)' : ''}
-                      </option>
-                    ))}
+                    <option value="">Padrão{defaultVoice ? ` (${shortName(defaultVoice.name)})` : ''}</option>
+                    {paidVoices.length > 0 ? (
+                      <>
+                        <optgroup label="Grátis (no servidor)">
+                          {freeVoices.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Pagas (online, mais naturais)">
+                          {paidVoices.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} (paga)
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : (
+                      freeVoices.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
               )}
             </div>
 
+            {chosenVoice?.isPaid && (
+              <Alert tone="warning" title="Voz paga e online">
+                O texto deste trecho é enviado à Microsoft (Azure) para gerar o áudio. As vozes grátis não enviam nada para fora do
+                servidor.
+                {quota && (
+                  <>
+                    {' '}
+                    Uso no mês: {quota.usedCharacters.toLocaleString('pt-BR')} de {quota.limitCharacters.toLocaleString('pt-BR')}{' '}
+                    caracteres.
+                  </>
+                )}
+              </Alert>
+            )}
             {create.error && <Alert tone="danger">{errorMessage(create.error)}</Alert>}
             <div className={formStyles.actions}>
               <Button type="submit" loading={create.isPending} icon={<Icon name="headphones" size={18} />}>
@@ -232,6 +268,7 @@ function AudioRow({ audio, documentId, pageCount }: { audio: Audio; documentId: 
               <>
                 {formatDuration(audio.durationSeconds)} · {formatBytes(audio.sizeBytes)}
                 {speed}
+                {audio.isPaid && ' · voz paga'}
                 {audio.skippedPages > 0 &&
                   ` · ${audio.skippedPages} ${audio.skippedPages === 1 ? 'página sem texto ficou' : 'páginas sem texto ficaram'} de fora`}
               </>
@@ -285,6 +322,11 @@ function AudioRow({ audio, documentId, pageCount }: { audio: Audio; documentId: 
       {(retry.error ?? remove.error) && <Alert tone="danger">{errorMessage(retry.error ?? remove.error)}</Alert>}
     </article>
   );
+}
+
+/** "Faber (masculina, português do Brasil)" → "Faber". */
+function shortName(name: string) {
+  return name.split(' (')[0];
 }
 
 function clamp(value: number, max: number) {

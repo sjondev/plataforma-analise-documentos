@@ -117,7 +117,7 @@ Rotas que alteram dados exigem o cabeçalho `X-XSRF-TOKEN`.
 | `GET /api/v1/documents/{id}/audios/{audioId}` e `.../file` | Situação do áudio e o MP3 (com `Range`) | 200, 206, 404, 409, 416 |
 | `POST .../audios/{audioId}/retry`, `DELETE .../audios/{audioId}` | Tenta de novo um áudio com falha; apaga | 202, 204, 404, 409 |
 
-Fluxo e regras do áudio baixável: [`docs/api/rotas.md`](../docs/api/rotas.md#41-áudio-baixável-do-ouvir-adição-da-fase-2) e [ADR-0006](../docs/adr/0006-audio-baixavel.md).
+Fluxo e regras do áudio baixável: [`docs/api/rotas.md`](../docs/api/rotas.md#41-áudio-baixável-do-ouvir-melhoria-da-fase-8) e [ADR-0013](../docs/adr/0013-audio-baixavel.md).
 
 ## Configuração
 

@@ -163,6 +163,9 @@ public static partial class AudioText
 
         text = Url().Replace(text, m => "endereço " + m.Groups["host"].Value.TrimEnd('.', ','));
         text = CitationMarks().Replace(text, string.Empty);
+        // Documentos (CPF, RG, CNPJ, CEP): dígito a dígito, por grupos. Antes de dinheiro/datas/intervalos.
+        text = LabeledDocumentNumber().Replace(text, m => m.Groups["label"].Value + SpellDigits(m.Groups["n"].Value));
+        text = DocumentNumber().Replace(text, m => SpellDigits(m.Value));
         text = DotLeaders().Replace(text, " ");
         text = Money().Replace(text, SpeakMoney);
         text = Date().Replace(text, SpeakDate);
@@ -385,6 +388,38 @@ public static partial class AudioText
     private static partial Regex CitationMarks();
 
     // Pontilhado de sumário: "Introdução ........ 5".
+    /// <summary>
+    /// Número de documento lido como números grandes ("493 milhões...") soa errado. Lê dígito a dígito, com pausa entre
+    /// os grupos: "493.824.838-70" vira "4 9 3, 8 2 4, 8 3 8, traço 7 0".
+    /// </summary>
+    internal static string SpellDigits(string value)
+    {
+        var builder = new StringBuilder();
+        foreach (var c in value)
+        {
+            var piece = c switch
+            {
+                >= '0' and <= '9' => builder.Length == 0 || builder[^1] == ' ' ? c.ToString() : " " + c,
+                'x' or 'X' => " xis",
+                '.' or ' ' => ",",
+                '-' => ", traço",
+                '/' => ", barra",
+                _ => string.Empty,
+            };
+            builder.Append(piece);
+        }
+
+        return builder.ToString().Trim().Replace(",,", ",", StringComparison.Ordinal);
+    }
+
+    // CPF 000.000.000-00, CNPJ 00.000.000/0000-00, RG 00.000.000-0 (ou -X), CEP 00000-000.
+    [GeneratedRegex(@"(?<![\d.,/-])(?:\d{2,3}(?:\.\d{3}){2}(?:/\d{4})?-[\dXx]{1,2}|\d{1,2}\.\d{3}\.\d{3}-[\dXx]|\d{5}-\d{3})(?![\d.,/-]\d|\d)")]
+    private static partial Regex DocumentNumber();
+
+    // "CPF 49382483870", "RG nº 549555112": só dígitos, logo depois do nome do documento.
+    [GeneratedRegex(@"(?<label>\b(?:CPF|CNPJ|RG|CEP|PIS|NIS|CNH|RENAVAM|matr[íi]cula)(?:\s*(?:n[º°.]|número))?\s*:?\s*)(?<n>\d{5,14})(?![.,/-]?\d)", RegexOptions.IgnoreCase)]
+    private static partial Regex LabeledDocumentNumber();
+
     [GeneratedRegex(@"\.{4,}|(?:\. ){3,}")]
     private static partial Regex DotLeaders();
 

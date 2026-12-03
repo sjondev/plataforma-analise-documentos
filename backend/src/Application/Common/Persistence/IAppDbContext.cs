@@ -1,5 +1,7 @@
 using AnaliseDocumentos.Domain.Analysis;
 using AnaliseDocumentos.Domain.Documents;
+using AnaliseDocumentos.Domain.Study;
+using AnaliseDocumentos.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnaliseDocumentos.Application.Common.Persistence;
@@ -32,6 +34,24 @@ public interface IAppDbContext
     DbSet<Conversation> Conversations { get; }
 
     DbSet<ChatMessage> ChatMessages { get; }
+
+    DbSet<Category> Categories { get; }
+
+    DbSet<Highlight> Highlights { get; }
+
+    DbSet<Flashcard> Flashcards { get; }
+
+    DbSet<FlashcardReview> FlashcardReviews { get; }
+
+    DbSet<TermAcceptance> TermAcceptances { get; }
+
+    DbSet<StudyGeneration> StudyGenerations { get; }
+
+    DbSet<Quiz> Quizzes { get; }
+
+    DbSet<QuizAttempt> QuizAttempts { get; }
+
+    DbSet<Comparison> Comparisons { get; }
 
     DbSet<DocumentAudio> DocumentAudios { get; }
 

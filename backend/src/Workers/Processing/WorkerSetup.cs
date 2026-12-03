@@ -42,7 +42,7 @@ public static class WorkerSetup
                     x.AddConsumer<IndexDocumentConsumer>(typeof(IndexJobDefinition<IndexDocumentConsumer>));
                     x.AddConsumer<IndexDocumentFaultConsumer>();
                     x.AddConsumer<DeleteDocumentIndexConsumer>(typeof(IndexJobDefinition<DeleteDocumentIndexConsumer>));
-                    x.AddConsumer<GenerateDocumentAudioConsumer>(typeof(GenerateDocumentAudioConsumerDefinition));
+                    x.AddConsumer<GenerateDocumentAudioConsumer>(typeof(AudioJobDefinition<GenerateDocumentAudioConsumer>));
                     x.AddConsumer<GenerateDocumentAudioFaultConsumer>();
                 }
 
@@ -52,6 +52,13 @@ public static class WorkerSetup
                     x.AddConsumer<AnalyzeDocumentVisualsFaultConsumer>();
                     x.AddConsumer<RunDocumentAnalysisConsumer>(typeof(AiJobDefinition<RunDocumentAnalysisConsumer>));
                     x.AddConsumer<RunDocumentAnalysisFaultConsumer>();
+                    x.AddConsumer<RunStudyGenerationConsumer>(typeof(AiJobDefinition<RunStudyGenerationConsumer>));
+                    x.AddConsumer<RunStudyGenerationFaultConsumer>();
+                    x.AddConsumer<RunComparisonConsumer>(typeof(AiJobDefinition<RunComparisonConsumer>));
+                    x.AddConsumer<RunComparisonFaultConsumer>();
+                    // Áudio com voz online (paga ou serviço externo): precisa de internet, por isso fica no worker de IA.
+                    x.AddConsumer<GenerateOnlineDocumentAudioConsumer>(typeof(AudioJobDefinition<GenerateOnlineDocumentAudioConsumer>));
+                    x.AddConsumer<GenerateOnlineDocumentAudioFaultConsumer>();
                 }
             });
         return services;

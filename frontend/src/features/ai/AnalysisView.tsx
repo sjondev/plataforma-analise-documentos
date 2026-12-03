@@ -10,6 +10,9 @@ import * as ai from './api';
 import type { Analysis, AnalysisMode } from './api';
 import { aiKeys, useAiStatus, type AnalysisProgress } from './hooks';
 import { RichText } from './RichText';
+import { splitAnswerKey } from './answerKey';
+import { ExportButtons } from '../study/ExportButtons';
+import { exportUrls } from '../study/api';
 import styles from './Assistant.module.css';
 
 const MODES: { mode: AnalysisMode; label: string; description: string }[] = [
@@ -19,6 +22,7 @@ const MODES: { mode: AnalysisMode; label: string; description: string }[] = [
   { mode: 'Technical', label: 'Técnico', description: 'Métodos, dados, fórmulas e limitações' },
   { mode: 'Critical', label: 'Crítico', description: 'Pontos fortes, lacunas e contradições' },
   { mode: 'Custom', label: 'Personalizado', description: 'Você diz o que quer analisar' },
+  { mode: 'Study', label: 'Estudo', description: 'Explicações, exemplos, glossário e revisão' },
 ];
 
 const label = (mode: AnalysisMode) => MODES.find((m) => m.mode === mode)?.label ?? mode;
@@ -39,7 +43,7 @@ export function AnalysisView({ doc, onOpenPage }: { doc: DocumentItem; onOpenPag
   });
 
   const run = useMutation({
-    mutationFn: () => ai.requestAnalysis(doc.id, mode, mode === 'Custom' ? instruction.trim() : null),
+    mutationFn: () => ai.requestAnalysis(doc.id, mode, mode === 'Custom' || mode === 'Study' ? instruction.trim() || null : null),
     onSuccess: (analysis) => {
       setOpenId(analysis.id);
       void client.invalidateQueries({ queryKey: aiKeys.analyses(doc.id) });
@@ -77,6 +81,19 @@ export function AnalysisView({ doc, onOpenPage }: { doc: DocumentItem; onOpenPag
         ))}
       </div>
 
+      {mode === 'Study' && (
+        <label>
+          <span className={styles.small}>Assunto (opcional)</span>
+          <input
+            className={styles.input}
+            maxLength={2000}
+            value={instruction}
+            placeholder="Ex.: capítulo 2, juros compostos. Em branco: o documento inteiro"
+            onChange={(e) => setInstruction(e.target.value)}
+          />
+        </label>
+      )}
+
       {mode === 'Custom' && (
         <label>
           <span className={styles.small}>O que você quer saber?</span>
@@ -105,7 +122,7 @@ export function AnalysisView({ doc, onOpenPage }: { doc: DocumentItem; onOpenPag
         </p>
       )}
 
-      {opened && <AnalysisResult analysis={opened} onOpenPage={onOpenPage} />}
+      {opened && <AnalysisResult analysis={opened} documentId={doc.id} onOpenPage={onOpenPage} />}
 
       {analyses.data && analyses.data.length > 0 && (
         <>
@@ -148,7 +165,15 @@ function statusText(a: Analysis) {
   return a.status === 'Queued' ? 'Na fila' : 'Gerando…';
 }
 
-function AnalysisResult({ analysis, onOpenPage }: { analysis: Analysis; onOpenPage: (page: number) => void }) {
+function AnalysisResult({
+  analysis,
+  documentId,
+  onOpenPage,
+}: {
+  analysis: Analysis;
+  documentId: string;
+  onOpenPage: (page: number) => void;
+}) {
   const progress = useQuery<AnalysisProgress | null>({
     queryKey: aiKeys.progress(analysis.id),
     queryFn: () => null,
@@ -174,12 +199,41 @@ function AnalysisResult({ analysis, onOpenPage }: { analysis: Analysis; onOpenPa
       {analysis.status === 'Failed' && <Alert tone="danger">{analysis.failureReason ?? 'A análise falhou.'}</Alert>}
       {analysis.status === 'Done' && analysis.result && (
         <>
-          <RichText text={analysis.result} onPage={onOpenPage} />
+          {analysis.mode === 'Study' ? (
+            <StudyMaterial text={analysis.result} onOpenPage={onOpenPage} />
+          ) : (
+            <RichText text={analysis.result} onPage={onOpenPage} />
+          )}
           <p className={styles.small}>
             Gerado por {analysis.model} · prompt {analysis.promptVersion}. Confira as páginas citadas: a IA pode errar.
           </p>
+          <ExportButtons urlFor={(format) => exportUrls.analysis(documentId, analysis.id, format)} />
         </>
       )}
     </article>
+  );
+}
+
+/** Material de estudo com o gabarito escondido até a pessoa pedir, para tentar responder antes. */
+export function StudyMaterial({ text, onOpenPage }: { text: string; onOpenPage: (page: number) => void }) {
+  const [showKey, setShowKey] = useState(false);
+  const { body, answerKey } = splitAnswerKey(text);
+  return (
+    <>
+      <RichText text={body} onPage={onOpenPage} />
+      {answerKey && (
+        <section aria-label="Gabarito">
+          <Button variant="secondary" aria-expanded={showKey} onClick={() => setShowKey((v) => !v)}>
+            {showKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
+          </Button>
+          {showKey && (
+            <>
+              <h2>Gabarito</h2>
+              <RichText text={answerKey} onPage={onOpenPage} />
+            </>
+          )}
+        </section>
+      )}
+    </>
   );
 }

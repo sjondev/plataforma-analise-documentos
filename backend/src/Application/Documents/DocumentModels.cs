@@ -16,6 +16,7 @@ public sealed record DocumentResponse(
     int PagesWithoutText,
     string? FailureReason,
     Guid? FolderId,
+    Guid? CategoryId,
     bool IsFavorite,
     IReadOnlyList<string> Tags,
     DateTimeOffset CreatedAt,
@@ -58,6 +59,11 @@ public sealed class DocumentQuery
 
     public Guid? FolderId { get; set; }
 
+    public Guid? CategoryId { get; set; }
+
+    /// <summary>true = só documentos sem categoria.</summary>
+    public bool? Uncategorized { get; set; }
+
     /// <summary>true = só documentos fora de pastas.</summary>
     public bool? Unfiled { get; set; }
 
@@ -77,6 +83,31 @@ public sealed class DocumentQuery
 public sealed record RenameRequest(string Title);
 
 public sealed record MoveRequest(Guid? FolderId);
+
+public sealed record CategoryAssignRequest(Guid? CategoryId);
+
+public sealed record CategoryRequest(string Name, string Color);
+
+public sealed record CategoryResponse(Guid Id, string Name, string Color, int DocumentCount, DateTimeOffset CreatedAt);
+
+/// <summary>Por que a página apareceu na busca.</summary>
+public enum SearchMatch
+{
+    /// <summary>Tem a frase exata (sem diferenciar acentos e maiúsculas).</summary>
+    Exact,
+
+    /// <summary>Tem as palavras, mas não a frase inteira junta.</summary>
+    Words,
+
+    /// <summary>Não tem as palavras, mas fala do mesmo assunto (busca por sentido).</summary>
+    Meaning,
+}
+
+/// <summary>Uma página encontrada, com um trecho em volta, na ordem de relevância.</summary>
+public sealed record SearchHit(Guid DocumentId, string Title, int Page, string Snippet, SearchMatch Match);
+
+/// <summary>Resultado da busca. <c>MeaningAvailable</c> = false quando a busca por sentido estava fora do ar.</summary>
+public sealed record SearchResponse(string Query, IReadOnlyList<SearchHit> Hits, bool Truncated, bool MeaningAvailable);
 
 public sealed record FavoriteRequest(bool IsFavorite);
 
@@ -138,3 +169,15 @@ public sealed class BookmarkRequestValidator : AbstractValidator<BookmarkRequest
         RuleFor(r => r.Label).MaximumLength(Bookmark.MaxLabelLength);
     }
 }
+
+public sealed class CategoryRequestValidator : AbstractValidator<CategoryRequest>
+{
+    public CategoryRequestValidator()
+    {
+        RuleFor(r => r.Name).NotEmpty().WithMessage("Informe o nome da categoria.").MaximumLength(Category.MaxNameLength);
+        RuleFor(r => r.Color).NotEmpty().Must(c => Category.Colors.Contains(c)).WithMessage("Cor inválida.");
+    }
+}
+
+/// <summary>Linhas e palavras reconhecidas pelo OCR numa página, com posições relativas (0 a 1, a partir do topo).</summary>
+public sealed record OcrLayoutResponse(int Page, IReadOnlyList<OcrLine> Lines);

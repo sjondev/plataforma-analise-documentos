@@ -29,6 +29,7 @@ const base = {
   provider: 'Local',
   voice: 'pt_BR-faber-medium',
   speed: 1,
+  isPaid: false,
   sizeBytes: 0,
   durationSeconds: 0,
   skippedPages: 0,
@@ -117,4 +118,40 @@ it('explica quando o serviço de voz está fora do ar', async () => {
   expect(await screen.findByText('O serviço de voz está fora do ar agora.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Gerar áudio' })).not.toBeInTheDocument();
   expect(screen.getByText('Nenhum áudio gerado ainda.')).toBeInTheDocument();
+});
+
+it('avisa que a voz paga envia o texto e mostra o uso do mês', async () => {
+  const user = userEvent.setup();
+  const calls = mockApi({
+    'GET /api/v1/audio/status': () =>
+      json(200, {
+        available: true,
+        provider: 'Local',
+        reason: null,
+        voices: [
+          { id: 'pt_BR-faber-medium', name: 'Faber (masculina, português do Brasil)', language: 'pt-BR', isDefault: true, isPaid: false },
+          { id: 'pt_BR-cadu-medium', name: 'Cadu (masculina, português do Brasil)', language: 'pt-BR', isDefault: false, isPaid: false },
+          { id: 'azure:pt-BR-FranciscaNeural', name: 'Francisca (feminina, neural)', language: 'pt-BR', isDefault: false, isPaid: true },
+        ],
+        paidQuota: { usedCharacters: 12000, limitCharacters: 300000 },
+      }),
+    [`GET /api/v1/documents/${DOC}/audios`]: () => json(200, []),
+    'GET /api/v1/auth/csrf': () => json(200, { token: 't' }),
+    [`POST /api/v1/documents/${DOC}/audios`]: () =>
+      json(202, { ...base, id: 'a9', pageStart: 1, pageEnd: 40, isPaid: true, status: 'Queued', progressPercent: 0 }),
+  });
+  renderDialog();
+
+  const select = await screen.findByLabelText('Voz');
+  expect(within(select).getByRole('option', { name: 'Padrão (Faber)' })).toBeInTheDocument();
+  expect(within(select).getByRole('group', { name: 'Pagas (online, mais naturais)' })).toBeInTheDocument();
+  expect(screen.queryByText('Voz paga e online')).not.toBeInTheDocument();
+
+  await user.selectOptions(select, 'azure:pt-BR-FranciscaNeural');
+  expect(screen.getByText('Voz paga e online')).toBeInTheDocument();
+  expect(screen.getByText(/enviado à Microsoft/)).toHaveTextContent('12.000 de 300.000');
+
+  await user.click(screen.getByRole('button', { name: 'Gerar áudio' }));
+  const post = calls.find((c) => c.method === 'POST')!;
+  expect(await post.json()).toEqual({ speed: 1, voice: 'azure:pt-BR-FranciscaNeural' });
 });

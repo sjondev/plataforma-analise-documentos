@@ -62,6 +62,18 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
 
     private IHost? _worker;
 
+    /// <summary>Azure de mentira: registra cada pedido de voz paga e responde com a fala do Piper real.</summary>
+    public FakeAzureSpeech Azure { get; } = new();
+
+    private void UseFakeAzure(IServiceCollection services) =>
+        services.ConfigureAll<Microsoft.Extensions.Http.HttpClientFactoryOptions>(o => o.HttpMessageHandlerBuilderActions.Add(b =>
+        {
+            if (b.Name == "AzureTextToSpeech")
+            {
+                b.PrimaryHandler = Azure.Handler(new Uri($"http://{_tts.Hostname}:{_tts.GetMappedPublicPort(8080)}/"));
+            }
+        }));
+
     /// <summary>Provedor de IA de teste (o único serviço simulado: não há chave de API nos testes).</summary>
     public FakeAiChatClient Ai { get; } = new();
 
@@ -84,6 +96,7 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.Configuration.AddInMemoryCollection(Settings());
         builder.Services.AddDocumentWorker(builder.Configuration);
         builder.Services.AddKeyedSingleton<Microsoft.Extensions.AI.IChatClient>(AiChatClientHolder.OverrideKey, Ai);
+        UseFakeAzure(builder.Services);
         _worker = builder.Build();
         await _worker.StartAsync();
     }
@@ -142,6 +155,10 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
             ["Tts:LocalUrl"] = $"http://{_tts.Hostname}:{_tts.GetMappedPublicPort(8080)}",
             // Partes pequenas para o teste passar pelo caminho de várias partes concatenadas.
             ["Tts:MaxCharactersPerRequest"] = "300",
+            // Voz paga com uma Azure de mentira (FakeAzureSpeech), que gera a fala com o Piper real. Cota baixa para o teste.
+            ["Tts:Azure:Key"] = FakeAzureSpeech.Key,
+            ["Tts:Azure:Endpoint"] = "http://azure-falsa.teste/",
+            ["Audio:PaidCharactersPerUserPerMonth"] = "300",
         };
     }
 
@@ -176,6 +193,7 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
             services.AddKeyedSingleton<Microsoft.Extensions.AI.IChatClient>(AiChatClientHolder.OverrideKey, Ai);
+            UseFakeAzure(services);
         });
     }
 }

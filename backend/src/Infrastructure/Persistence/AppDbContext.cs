@@ -2,6 +2,7 @@ using AnaliseDocumentos.Domain.Analysis;
 using AnaliseDocumentos.Application.Common.Persistence;
 using AnaliseDocumentos.Domain.Auditing;
 using AnaliseDocumentos.Domain.Documents;
+using AnaliseDocumentos.Domain.Study;
 using AnaliseDocumentos.Domain.Users;
 using AnaliseDocumentos.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -16,6 +17,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext, IAppDbContext
 {
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+    public DbSet<TermAcceptance> TermAcceptances => Set<TermAcceptance>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
@@ -44,6 +47,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Conversation> Conversations => Set<Conversation>();
 
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Highlight> Highlights => Set<Highlight>();
+
+    public DbSet<Flashcard> Flashcards => Set<Flashcard>();
+
+    public DbSet<FlashcardReview> FlashcardReviews => Set<FlashcardReview>();
+
+    public DbSet<StudyGeneration> StudyGenerations => Set<StudyGeneration>();
+
+    public DbSet<Quiz> Quizzes => Set<Quiz>();
+
+    public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
+
+    public DbSet<Comparison> Comparisons => Set<Comparison>();
 
     public DbSet<DocumentAudio> DocumentAudios => Set<DocumentAudio>();
 

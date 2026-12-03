@@ -1,26 +1,22 @@
 import { Link } from 'react-router-dom';
 import { useSession } from '../features/auth/useSession';
 import { Alert } from '../components/Alert';
+import { OfflineDocuments } from '../features/offline/OfflineDocuments';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { ProgressBar } from '../components/ProgressBar';
 import { Skeleton } from '../components/Skeleton';
 import { DocumentRow } from '../features/documents/DocumentRow';
 import { UploadButton } from '../features/documents/UploadButton';
 import { UploadTray } from '../features/documents/UploadTray';
-import { formatWhen, pagesLabel } from '../features/documents/format';
+import { formatBytes, formatWhen, pagesLabel } from '../features/documents/format';
+import { ActivityList } from '../features/study/ActivityList';
+import { activityLink } from '../features/study/activity';
+import { useDashboard } from '../features/study/hooks';
 import { useDocumentList, useRecentDocuments } from '../features/documents/hooks';
 import { errorMessage } from '../services/api/errors';
 import styles from './HomePage.module.css';
-
-const roadmap: { icon: IconName; title: string; text: string }[] = [
-  {
-    icon: 'sparkle',
-    title: 'Resumos e chat com IA',
-    text: 'Pergunte sobre o PDF e receba respostas com a página de onde veio cada informação.',
-  },
-  { icon: 'search', title: 'Leitura de páginas escaneadas', text: 'Reconhecimento de texto (OCR) para PDFs que são só imagem.' },
-];
 
 function greeting(date = new Date()) {
   const hour = date.getHours();
@@ -36,6 +32,9 @@ export function HomePage() {
   const latest = useDocumentList({ Sort: 'Created' });
   const latestItems = latest.data?.pages[0]?.items.slice(0, 5) ?? [];
   const total = latest.data?.pages[0]?.totalCount ?? 0;
+  const dashboard = useDashboard();
+  const resume = dashboard.data?.recentActivity.find((item) => activityLink(item));
+  const resumeLink = resume ? activityLink(resume) : null;
 
   return (
     <div className={styles.page}>
@@ -48,6 +47,19 @@ export function HomePage() {
       </header>
 
       <UploadTray />
+
+      {resume && resumeLink && (
+        <Link to={resumeLink} className={styles.resume}>
+          <span className={styles.continueIcon} aria-hidden="true">
+            <Icon name="play" />
+          </span>
+          <span className={styles.continueText}>
+            <span>Continuar de onde parei</span>
+            <strong>{resume.description}</strong>
+            {resume.documentTitle && <span>{resume.documentTitle}</span>}
+          </span>
+        </Link>
+      )}
 
       {recent.data && recent.data.length > 0 && (
         <section aria-labelledby="continuar" className={styles.section}>
@@ -114,24 +126,124 @@ export function HomePage() {
         </section>
       )}
 
-      <section aria-labelledby="em-breve" className={styles.section}>
-        <h2 id="em-breve" className={styles.sectionTitle}>
-          Em breve
+      <Dashboard />
+    </div>
+  );
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  Uploaded: 'Recebidos',
+  Queued: 'Na fila',
+  Processing: 'Processando',
+  Ready: 'Prontos',
+  Failed: 'Com falha',
+};
+
+/** Painel com números reais da conta (nada estimado). */
+function Dashboard() {
+  const dashboard = useDashboard();
+  if (dashboard.isPending) return null;
+  if (dashboard.isError)
+    return (
+      <>
+        <Alert tone="danger">{errorMessage(dashboard.error)}</Alert>
+        <OfflineDocuments compact />
+      </>
+    );
+  const d = dashboard.data;
+  if (d.totalDocuments === 0) return null;
+  const study = d.study;
+  return (
+    <>
+      <section aria-labelledby="painel" className={styles.section}>
+        <h2 id="painel" className={styles.sectionTitle}>
+          Resumo
         </h2>
-        <ul className={styles.grid}>
-          {roadmap.map((item) => (
-            <li key={item.title} className={styles.item}>
-              <span className={styles.itemIcon}>
-                <Icon name={item.icon} />
-              </span>
-              <div>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </div>
+        <ul className={styles.stats}>
+          <li className={styles.stat}>
+            <strong>{d.totalDocuments}</strong>
+            <span>documentos</span>
+            <small>{d.byStatus.map((s) => `${s.count} ${(STATUS_LABELS[s.status] ?? s.status).toLowerCase()}`).join(' · ')}</small>
+          </li>
+          <li className={styles.stat}>
+            <strong>{d.favorites}</strong>
+            <span>favoritos</span>
+          </li>
+          <li className={styles.stat}>
+            <strong>{formatBytes(d.storageBytes)}</strong>
+            <span>armazenamento usado</span>
+            <small>{d.totalPages} páginas</small>
+          </li>
+          <li className={styles.stat}>
+            <Link to="/estudar" className={styles.statLink}>
+              <strong>{study.flashcardsDue}</strong>
+              <span>flashcards para revisar</span>
+              <small>
+                {study.flashcards} no total · {study.flashcardsReviewedLast7Days} revisados em 7 dias
+              </small>
+            </Link>
+          </li>
+          <li className={styles.stat}>
+            <strong>{study.quizAttemptsLast30Days}</strong>
+            <span>questionários respondidos (30 dias)</span>
+            {study.averageQuizPercentLast30Days != null && <small>média de {study.averageQuizPercentLast30Days}% de acertos</small>}
+          </li>
+          <li className={styles.stat}>
+            <strong>{study.highlights}</strong>
+            <span>destaques e anotações</span>
+          </li>
+          {d.ai.configured && (
+            <li className={styles.stat}>
+              <strong>US$ {d.ai.spentThisMonthUsd.toFixed(2)}</strong>
+              <span>de IA usados no mês</span>
+              <small>
+                limite US$ {d.ai.monthlyLimitUsd.toFixed(2)} · {d.ai.analysesDone} análises · {d.ai.comparisons} comparações
+              </small>
             </li>
-          ))}
+          )}
         </ul>
       </section>
-    </div>
+
+      {d.reading.length > 0 && (
+        <section aria-labelledby="progresso" className={styles.section}>
+          <h2 id="progresso" className={styles.sectionTitle}>
+            Progresso de leitura
+          </h2>
+          <Card className={styles.listCard}>
+            <ul className={styles.readingList}>
+              {d.reading.map((r) => (
+                <li key={r.documentId}>
+                  <Link to={`/documentos/${r.documentId}?pagina=${r.currentPage}`} className={styles.reading}>
+                    <span className={styles.readingTitle}>
+                      <strong>{r.title}</strong>
+                      <span>
+                        Página {r.currentPage} de {r.pageCount} · {r.percent}% lido
+                      </span>
+                    </span>
+                    <ProgressBar value={r.percent} label={`${r.percent}% de ${r.title} lido`} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
+
+      {d.recentActivity.length > 0 && (
+        <section aria-labelledby="atividade" className={styles.section}>
+          <div className={styles.sectionHeader}>
+            <h2 id="atividade" className={styles.sectionTitle}>
+              Atividade recente
+            </h2>
+            <Link to="/estudar" className={styles.more}>
+              Ver histórico
+            </Link>
+          </div>
+          <Card className={styles.listCard}>
+            <ActivityList items={d.recentActivity} />
+          </Card>
+        </section>
+      )}
+    </>
   );
 }

@@ -22,7 +22,7 @@ public sealed class DocumentAudio : Entity, IOwnedResource
     {
     }
 
-    public DocumentAudio(Guid documentId, Guid ownerId, int pageStart, int pageEnd, string? title, string provider, string voice, double speed, DateTimeOffset now)
+    public DocumentAudio(Guid documentId, Guid ownerId, int pageStart, int pageEnd, string? title, string provider, string voice, double speed, DateTimeOffset now, bool isPaid = false, int estimatedCharacters = 0)
     {
         if (pageStart < 1 || pageEnd < pageStart)
         {
@@ -39,6 +39,8 @@ public sealed class DocumentAudio : Entity, IOwnedResource
         Provider = provider;
         Voice = voice;
         Speed = speed;
+        IsPaid = isPaid;
+        CharacterCount = Math.Max(0, estimatedCharacters);
         Status = AudioStatus.Queued;
         CreatedAt = now;
     }
@@ -54,7 +56,7 @@ public sealed class DocumentAudio : Entity, IOwnedResource
     /// <summary>Nome do capítulo (quando a pessoa escolheu um capítulo do sumário do PDF).</summary>
     public string? Title { get; private set; }
 
-    /// <summary>Quem gerou a voz: "Local" (Piper, grátis) ou, no futuro, um provedor pago.</summary>
+    /// <summary>Quem gerou a voz: "Local" (Piper, grátis), "Http" (serviço de voz externo) ou "Azure" (voz neural paga).</summary>
     public string Provider { get; private set; } = string.Empty;
 
     public string Voice { get; private set; } = string.Empty;
@@ -75,6 +77,9 @@ public sealed class DocumentAudio : Entity, IOwnedResource
 
     /// <summary>Quantos caracteres de texto viraram áudio (base para custo, se um dia for uma voz paga).</summary>
     public int CharacterCount { get; private set; }
+
+    /// <summary>Voz paga (cobrada por caractere): entra na cota mensal de cada pessoa.</summary>
+    public bool IsPaid { get; private set; }
 
     /// <summary>Páginas sem texto (imagem sem OCR) que ficaram de fora do áudio.</summary>
     public int SkippedPages { get; private set; }

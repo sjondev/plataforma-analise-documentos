@@ -10,6 +10,8 @@ using AnaliseDocumentos.Infrastructure.Configuration;
 using AnaliseDocumentos.Infrastructure.Identity;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +21,7 @@ using Microsoft.Extensions.Options;
 
 namespace AnaliseDocumentos.Api.Controllers.V1;
 
-/// <summary>Cadastro, login e logout do app web (cookie HttpOnly + token antiforgery).</summary>
+/// <summary>Cadastro, login e logout: app web (cookie HttpOnly + token antiforgery) e aplicativo do celular (tokens).</summary>
 [ApiController]
 [ApiVersion(1.0)]
 [Route("api/v{version:apiVersion}/auth")]
@@ -32,6 +34,7 @@ public sealed partial class AuthController(
     IEmailSender email,
     IOptions<AppUrlOptions> urls,
     ILogger<AuthController> logger,
+    IOptionsMonitor<BearerTokenOptions> bearerOptions,
     TimeProvider clock) : ControllerBase
 {
     /// <summary>
@@ -98,44 +101,10 @@ public sealed partial class AuthController(
     public async Task<ActionResult<CurrentUserResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var user = await users.FindByEmailAsync(request.Email.Trim());
+        var (user, error) = await CheckCredentialsAsync(request.Email, request.Password, cancellationToken);
         if (user is null)
         {
-            await audit.RecordAsync(AuditEventTypes.LoginFailed, null, details: new Dictionary<string, string?> { ["reason"] = "unknown_email" }, cancellationToken: cancellationToken);
-            return InvalidCredentials();
-        }
-
-        var check = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-        if (check.IsLockedOut)
-        {
-            await audit.RecordAsync(AuditEventTypes.AccountLockedOut, user.Id, cancellationToken: cancellationToken);
-            return Problem(
-                title: "Conta bloqueada temporariamente",
-                detail: "Muitas tentativas de login erradas. Tente de novo em alguns minutos.",
-                statusCode: StatusCodes.Status423Locked);
-        }
-
-        if (check.IsNotAllowed)
-        {
-            // O Identity checa a confirmação antes da senha. Conferimos a senha para não revelar
-            // a quem não sabe a senha que a conta existe.
-            if (!await users.CheckPasswordAsync(user, request.Password))
-            {
-                await users.AccessFailedAsync(user);
-                await audit.RecordAsync(AuditEventTypes.LoginFailed, user.Id, details: new Dictionary<string, string?> { ["reason"] = "wrong_password" }, cancellationToken: cancellationToken);
-                return InvalidCredentials();
-            }
-
-            return Problem(
-                title: "E-mail não confirmado",
-                detail: "Confirme seu e-mail pelo link que enviamos antes de entrar. Você pode pedir um novo link.",
-                statusCode: StatusCodes.Status403Forbidden);
-        }
-
-        if (!check.Succeeded)
-        {
-            await audit.RecordAsync(AuditEventTypes.LoginFailed, user.Id, details: new Dictionary<string, string?> { ["reason"] = "wrong_password" }, cancellationToken: cancellationToken);
-            return InvalidCredentials();
+            return error!;
         }
 
         var session = await sessions.CreateAsync(user.Id, request.RememberMe, Request.Headers.UserAgent.ToString(), cancellationToken);
@@ -263,6 +232,96 @@ public sealed partial class AuthController(
         return NoContent();
     }
 
+    /// <summary>
+    /// Login do aplicativo do celular. Devolve um access token de 15 minutos (cabeçalho Authorization: Bearer)
+    /// e um refresh token para guardar no armazenamento seguro do aparelho. Não usa cookie nem token antiforgery:
+    /// envie o cabeçalho X-App-Client.
+    /// </summary>
+    [HttpPost("app/login")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
+    [AllowAnonymous]
+    [ProducesResponseType<AppTokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status423Locked)]
+    public async Task<ActionResult<AppTokenResponse>> AppLogin(AppLoginRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (user, error) = await CheckCredentialsAsync(request.Email, request.Password, cancellationToken);
+        if (user is null)
+        {
+            return error!;
+        }
+
+        var (session, refreshToken) = await sessions.CreateForAppAsync(user.Id, Request.Headers.UserAgent.ToString(), cancellationToken);
+        await audit.RecordAsync(AuditEventTypes.LoginSucceeded, user.Id, "session", session.Id.ToString(), new Dictionary<string, string?> { ["client"] = "app" }, cancellationToken);
+        return Ok(await IssueAppTokensAsync(user, session.Id, refreshToken));
+    }
+
+    /// <summary>
+    /// Troca o refresh token por um access token novo e um refresh token novo (o anterior deixa de valer).
+    /// Usar de novo um refresh token já trocado encerra a sessão: é sinal de que foi copiado.
+    /// </summary>
+    [HttpPost("app/refresh")]
+    [EnableRateLimiting(HttpSecuritySetup.AuthRateLimit)]
+    [AllowAnonymous]
+    [ProducesResponseType<AppTokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AppTokenResponse>> AppRefresh(AppRefreshRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await sessions.RefreshAsync(request.RefreshToken, cancellationToken);
+        if (result?.RefreshToken is null)
+        {
+            if (result?.ReuseDetected == true)
+            {
+                await audit.RecordAsync(AuditEventTypes.LoggedOut, result.Session.UserId, "session", result.Session.Id.ToString(),
+                    new Dictionary<string, string?> { ["reason"] = "refresh_token_reused" }, cancellationToken);
+            }
+
+            return SessionExpired();
+        }
+
+        var user = await users.FindByIdAsync(result.Session.UserId.ToString());
+        if (user is null)
+        {
+            return SessionExpired();
+        }
+
+        return Ok(await IssueAppTokensAsync(user, result.Session.Id, result.RefreshToken));
+    }
+
+    /// <summary>Sai da conta no aplicativo: encerra a sessão do refresh token. Sempre 204.</summary>
+    [HttpPost("app/logout")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> AppLogout(AppRefreshRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await sessions.RevokeByRefreshTokenAsync(request.RefreshToken, cancellationToken) is { } userId)
+        {
+            await audit.RecordAsync(AuditEventTypes.LoggedOut, userId, details: new Dictionary<string, string?> { ["client"] = "app" }, cancellationToken: cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    private async Task<AppTokenResponse> IssueAppTokensAsync(ApplicationUser user, Guid sessionId, string refreshToken)
+    {
+        var principal = await signIn.CreateUserPrincipalAsync(user);
+        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(AuthenticationSetup.SessionClaim, sessionId.ToString()));
+        var now = clock.GetUtcNow();
+        var expiresAt = now.Add(AuthenticationSetup.AppAccessTokenLifetime);
+        var protector = bearerOptions.Get(AuthenticationSetup.AppScheme).BearerTokenProtector;
+        var ticket = new AuthenticationTicket(principal, new AuthenticationProperties { IssuedUtc = now, ExpiresUtc = expiresAt }, AuthenticationSetup.AppScheme);
+        return new AppTokenResponse(protector.Protect(ticket), expiresAt, refreshToken, await ToResponseAsync(user));
+    }
+
+    private ObjectResult SessionExpired() => Problem(
+        title: "Sessão encerrada",
+        detail: "Entre de novo na sua conta.",
+        statusCode: StatusCodes.Status401Unauthorized);
+
     /// <summary>Usuário logado. Responde 401 se não houver sessão válida.</summary>
     [HttpGet("me")]
     [Authorize]
@@ -272,6 +331,52 @@ public sealed partial class AuthController(
     {
         var user = await users.GetUserAsync(User);
         return user is null ? Unauthorized() : Ok(await ToResponseAsync(user));
+    }
+
+    /// <summary>Confere e-mail, senha, bloqueio e confirmação. Mesmas regras para o app web e o aplicativo.</summary>
+    private async Task<(ApplicationUser? User, ActionResult? Error)> CheckCredentialsAsync(string email, string password, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByEmailAsync(email.Trim());
+        if (user is null)
+        {
+            await audit.RecordAsync(AuditEventTypes.LoginFailed, null, details: new Dictionary<string, string?> { ["reason"] = "unknown_email" }, cancellationToken: cancellationToken);
+            return (null, InvalidCredentials());
+        }
+
+        var check = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+        if (check.IsLockedOut)
+        {
+            await audit.RecordAsync(AuditEventTypes.AccountLockedOut, user.Id, cancellationToken: cancellationToken);
+            return (null, Problem(
+                title: "Conta bloqueada temporariamente",
+                detail: "Muitas tentativas de login erradas. Tente de novo em alguns minutos.",
+                statusCode: StatusCodes.Status423Locked));
+        }
+
+        if (check.IsNotAllowed)
+        {
+            // O Identity checa a confirmação antes da senha. Conferimos a senha para não revelar
+            // a quem não sabe a senha que a conta existe.
+            if (!await users.CheckPasswordAsync(user, password))
+            {
+                await users.AccessFailedAsync(user);
+                await audit.RecordAsync(AuditEventTypes.LoginFailed, user.Id, details: new Dictionary<string, string?> { ["reason"] = "wrong_password" }, cancellationToken: cancellationToken);
+                return (null, InvalidCredentials());
+            }
+
+            return (null, Problem(
+                title: "E-mail não confirmado",
+                detail: "Confirme seu e-mail pelo link que enviamos antes de entrar. Você pode pedir um novo link.",
+                statusCode: StatusCodes.Status403Forbidden));
+        }
+
+        if (!check.Succeeded)
+        {
+            await audit.RecordAsync(AuditEventTypes.LoginFailed, user.Id, details: new Dictionary<string, string?> { ["reason"] = "wrong_password" }, cancellationToken: cancellationToken);
+            return (null, InvalidCredentials());
+        }
+
+        return (user, null);
     }
 
     private async Task SendConfirmationAsync(ApplicationUser user, CancellationToken cancellationToken)
@@ -343,3 +448,6 @@ public sealed partial class AuthController(
 }
 
 public sealed record CsrfTokenResponse(string Token, string HeaderName);
+
+/// <summary>Tokens do aplicativo. O access token vai no cabeçalho Authorization: Bearer até <see cref="AccessTokenExpiresAt"/>.</summary>
+public sealed record AppTokenResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, CurrentUserResponse User);

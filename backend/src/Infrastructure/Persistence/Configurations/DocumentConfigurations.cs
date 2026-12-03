@@ -29,6 +29,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.OwnerId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Folder>().WithMany().HasForeignKey(d => d.FolderId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Category>().WithMany().HasForeignKey(d => d.CategoryId).OnDelete(DeleteBehavior.NoAction);
 
         builder.HasMany(d => d.Pages).WithOne().HasForeignKey(p => p.DocumentId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(d => d.Pages).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -39,6 +40,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.HasIndex(d => new { d.OwnerId, d.UpdatedAt });
         builder.HasIndex(d => new { d.OwnerId, d.LastOpenedAt });
         builder.HasIndex(d => new { d.OwnerId, d.FolderId });
+        builder.HasIndex(d => new { d.OwnerId, d.CategoryId });
     }
 }
 

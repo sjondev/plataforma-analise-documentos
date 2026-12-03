@@ -45,18 +45,22 @@ public sealed class TextToSpeechOptions
     /// <summary>Tempo máximo de uma parte (CPU lenta + parte grande pode levar dezenas de segundos).</summary>
     [Range(typeof(TimeSpan), "00:00:10", "00:30:00")]
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>Voz neural paga da Azure (opcional). Sem chave, fica desligada e não custa nada.</summary>
+    public AzureSpeechOptions Azure { get; set; } = new();
 }
 
 /// <summary>
-/// Motor de voz por HTTP. Atende os dois provedores, que falam o mesmo contrato (docs/adr/0006-audio-baixavel.md):
+/// Motor de voz por HTTP. Atende os dois provedores, que falam o mesmo contrato (docs/adr/0013-audio-baixavel.md):
 /// Local = Piper no container "tts" (grátis, sem internet; o texto não sai do servidor);
 /// Http = um serviço de voz externo (ex.: voz própria treinada em outro projeto).
 /// </summary>
-internal sealed partial class HttpTextToSpeech(HttpClient http, IOptions<TextToSpeechOptions> options, ILogger<HttpTextToSpeech> logger) : ITextToSpeech
+internal sealed partial class HttpTextToSpeech(HttpClient http, IOptions<TextToSpeechOptions> options, ILogger<HttpTextToSpeech> logger) : ITextToSpeechEngine
 {
     public string Provider => options.Value.Provider.ToString();
 
-    public int MaxCharactersPerRequest => options.Value.MaxCharactersPerRequest;
+    // As vozes do servidor não têm prefixo; as de outros motores têm (ex.: "azure:").
+    public bool Owns(string voice) => !voice.Contains(':', StringComparison.Ordinal);
 
     public async Task<TextToSpeechStatus> GetStatusAsync(CancellationToken ct)
     {
@@ -123,19 +127,68 @@ internal sealed partial class HttpTextToSpeech(HttpClient http, IOptions<TextToS
     private sealed record VoiceDto(string Id, string Name, string Language, bool Default, bool Paid = false);
 }
 
+/// <summary>Um provedor de voz. O <see cref="TextToSpeechRouter"/> junta todos e escolhe pelo id da voz.</summary>
+internal interface ITextToSpeechEngine
+{
+    string Provider { get; }
+
+    bool Owns(string voice);
+
+    Task<TextToSpeechStatus> GetStatusAsync(CancellationToken ct);
+
+    Task<SpeechAudio> SynthesizeAsync(string text, string voice, double speed, CancellationToken ct);
+}
+
+/// <summary>
+/// Junta a voz do servidor (Local ou Http, sempre presente) com as vozes pagas configuradas (Azure, se houver chave).
+/// O serviço fica disponível se qualquer um responder; a voz padrão é sempre a do servidor (grátis).
+/// </summary>
+internal sealed class TextToSpeechRouter(IEnumerable<ITextToSpeechEngine> engines, IOptions<TextToSpeechOptions> options) : ITextToSpeech
+{
+    private readonly ITextToSpeechEngine[] _engines = engines.ToArray();
+
+    public int MaxCharactersPerRequest => options.Value.MaxCharactersPerRequest;
+
+    public string ProviderFor(string voice) => Engine(voice).Provider;
+
+    public async Task<TextToSpeechStatus> GetStatusAsync(CancellationToken ct)
+    {
+        var all = await Task.WhenAll(_engines.Select(e => e.GetStatusAsync(ct)));
+        var primary = all[0];
+        var voices = all.Where(s => s.Available).SelectMany(s => s.Voices)
+            .Select(v => v with { IsDefault = v.IsDefault && !v.IsPaid && primary.Available })
+            .ToList();
+        if (voices.Count > 0 && !voices.Any(v => v.IsDefault))
+        {
+            voices[0] = voices[0] with { IsDefault = true };
+        }
+
+        var available = voices.Count > 0;
+        return new TextToSpeechStatus(available, primary.Provider, available ? null : primary.Reason, voices);
+    }
+
+    public Task<SpeechAudio> SynthesizeAsync(string text, string voice, double speed, CancellationToken ct) =>
+        Engine(voice).SynthesizeAsync(text, voice, speed, ct);
+
+    private ITextToSpeechEngine Engine(string voice) =>
+        _engines.FirstOrDefault(e => e.Owns(voice))
+        ?? throw new InvalidOperationException($"Nenhum provedor de voz configurado atende a voz '{voice}'.");
+}
+
 public static class TextToSpeechServiceCollectionExtensions
 {
     /// <summary>
-    /// Registra o motor de voz conforme Tts:Provider (Local ou Http). Uma voz paga com API própria (OpenAI, Azure) entra
-    /// como nova implementação de <see cref="ITextToSpeech"/> e um valor novo no enum (ver docs/adr/0006-audio-baixavel.md).
+    /// Registra a voz do servidor conforme Tts:Provider (Local ou Http) e, se Tts:Azure tiver chave e região, as vozes
+    /// neurais pagas da Azure (ver docs/adr/0013-audio-baixavel.md).
     /// </summary>
     public static IServiceCollection AddTextToSpeech(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<TextToSpeechOptions>().Bind(configuration.GetSection(TextToSpeechOptions.Section))
             .ValidateDataAnnotations()
             .Validate(o => o.Provider != TextToSpeechProvider.Http || o.HttpUrl is { IsAbsoluteUri: true }, "Tts:Provider=Http exige Tts:HttpUrl (endereço do serviço de voz).")
+            .Validate(o => string.IsNullOrWhiteSpace(o.Azure.Key) || o.Azure.IsConfigured, "Tts:Azure:Key exige Tts:Azure:Region (ex.: brazilsouth) e ao menos uma voz em Tts:Azure:Voices.")
             .ValidateOnStart();
-        services.AddHttpClient<ITextToSpeech, HttpTextToSpeech>((sp, http) =>
+        services.AddHttpClient<HttpTextToSpeech>((sp, http) =>
         {
             var o = sp.GetRequiredService<IOptions<TextToSpeechOptions>>().Value;
             var url = o.Provider == TextToSpeechProvider.Http ? o.HttpUrl! : o.LocalUrl;
@@ -146,6 +199,24 @@ public static class TextToSpeechServiceCollectionExtensions
                 http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.HttpApiKey);
             }
         });
+
+        // A voz do servidor vem primeiro: é a padrão e a única que roda sem internet.
+        services.AddTransient<ITextToSpeechEngine>(sp => sp.GetRequiredService<HttpTextToSpeech>());
+        var azure = configuration.GetSection(TextToSpeechOptions.Section).GetSection(nameof(TextToSpeechOptions.Azure)).Get<AzureSpeechOptions>();
+        if (azure?.IsConfigured == true)
+        {
+            services.AddHttpClient<AzureTextToSpeech>((sp, http) =>
+            {
+                var o = sp.GetRequiredService<IOptions<TextToSpeechOptions>>().Value.Azure;
+                http.BaseAddress = o.EndpointUri();
+                http.Timeout = Timeout.InfiniteTimeSpan;
+                http.DefaultRequestHeaders.Add("Ocp-Apim-Subscription-Key", o.Key);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("analise-documentos");
+            });
+            services.AddTransient<ITextToSpeechEngine>(sp => sp.GetRequiredService<AzureTextToSpeech>());
+        }
+
+        services.AddTransient<ITextToSpeech, TextToSpeechRouter>();
         return services;
     }
 }

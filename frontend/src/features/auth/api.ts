@@ -1,6 +1,7 @@
 import { api, resetCsrfToken } from '../../services/api/client';
 import { ApiError } from '../../services/api/errors';
 import type { components } from '../../services/api/schema';
+import { isNetworkError, offlineUser } from '../offline/offlineStore';
 
 export type CurrentUser = components['schemas']['CurrentUserResponse'];
 
@@ -11,6 +12,11 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     return data ?? null;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
+    // Sem internet, mas com documentos guardados no aparelho: abre o app com a última conta, só para ler e ouvir.
+    if (isNetworkError(error)) {
+      const saved = await offlineUser().catch(() => null);
+      if (saved) return saved;
+    }
     throw error;
   }
 }
@@ -45,3 +51,12 @@ export async function forgotPassword(email: string) {
 export async function resetPassword(input: { userId: string; token: string; newPassword: string }) {
   await api.POST('/api/v1/auth/reset-password', { body: input });
 }
+
+/** Exclui a conta e todos os dados (LGPD). Pede a senha de novo. */
+export async function deleteAccount(password: string) {
+  await api.DELETE('/api/v1/account', { body: { password } });
+  resetCsrfToken();
+}
+
+/** Endereço do ZIP com todos os dados da pessoa (LGPD, acesso e portabilidade). */
+export const exportDataUrl = '/api/v1/account/export';

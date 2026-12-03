@@ -1,9 +1,11 @@
 using System.ClientModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Anthropic.Exceptions;
 using AnaliseDocumentos.Application.Ai;
 using AnaliseDocumentos.Application.Analysis;
+using AnaliseDocumentos.Application.Common.Observability;
 using AnaliseDocumentos.Domain.Analysis;
 using AnaliseDocumentos.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -39,7 +41,7 @@ internal sealed partial class AiGateway(
     public async Task<AiTextResult> CompleteAsync(AiRequest request, CancellationToken ct)
     {
         var client = await PrepareAsync(request, ct);
-        var response = await CallAsync(() => client.GetResponseAsync(BuildMessages(request), BuildOptions(request, null), ct), ct);
+        var response = await CallAsync(request, () => client.GetResponseAsync(BuildMessages(request), BuildOptions(request, null), ct), ct);
         var usage = await RecordAsync(request, response.Usage, ct);
         EnsureNotRefused(response.FinishReason);
         return new AiTextResult(response.Text, holder.ProviderName, holder.Model!, usage, response.FinishReason == ChatFinishReason.Length);
@@ -57,7 +59,7 @@ internal sealed partial class AiGateway(
 
         for (var attempt = 1; attempt <= 2; attempt++)
         {
-            var response = await CallAsync(() => client.GetResponseAsync(messages, BuildOptions(request, format), ct), ct);
+            var response = await CallAsync(request, () => client.GetResponseAsync(messages, BuildOptions(request, format), ct), ct);
             var usage = await RecordAsync(request, response.Usage, ct);
             input += usage.InputTokens;
             output += usage.OutputTokens;
@@ -145,13 +147,16 @@ internal sealed partial class AiGateway(
         return client;
     }
 
-    private async Task<ChatResponse> CallAsync(Func<Task<ChatResponse>> call, CancellationToken ct)
+    private async Task<ChatResponse> CallAsync(AiRequest request, Func<Task<ChatResponse>> call, CancellationToken ct)
     {
+        var started = Stopwatch.GetTimestamp();
         try
         {
-            return await call();
+            var response = await call();
+            Telemetry.AiDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, Tag("operacao", request.Operation), Tag("modelo", holder.Model));
+            return response;
         }
-        catch (Exception e) when (IsTransient(e, ct))
+        catch (Exception e) when (CountError(request) && IsTransient(e, ct))
         {
             LogProviderError(logger, e, "call");
             throw new AiTransientException("O serviço de IA não respondeu agora.", e);
@@ -169,6 +174,12 @@ internal sealed partial class AiGateway(
         var output = usage?.OutputTokenCount ?? 0;
         var price = options.Value.Prices.GetValueOrDefault(holder.Model!);
         var cost = price is null ? 0 : ((input * price.InputPerMillion) + (output * price.OutputPerMillion)) / 1_000_000m;
+        var operation = Tag("operacao", request.Operation);
+        var model = Tag("modelo", holder.Model);
+        Telemetry.AiCalls.Add(1, operation, model, Tag("resultado", "ok"));
+        Telemetry.AiTokens.Add(input, operation, model, Tag("tipo", "entrada"));
+        Telemetry.AiTokens.Add(output, operation, model, Tag("tipo", "saida"));
+        Telemetry.AiCostUsd.Add((double)cost, operation, model);
         try
         {
             await using var scope = scopes.CreateAsyncScope();
@@ -183,6 +194,15 @@ internal sealed partial class AiGateway(
         }
 
         return new AiUsageInfo(input, output, cost);
+    }
+
+    private static KeyValuePair<string, object?> Tag(string key, object? value) => new(key, value);
+
+    /// <summary>Conta a chamada com erro. Usado no filtro do primeiro catch (sempre true), para contar qualquer exceção uma vez.</summary>
+    private bool CountError(AiRequest request)
+    {
+        Telemetry.AiCalls.Add(1, Tag("operacao", request.Operation), Tag("modelo", holder.Model), Tag("resultado", "erro"));
+        return true;
     }
 
     private ChatOptions BuildOptions(AiRequest request, ChatResponseFormat? format) => new()

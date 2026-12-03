@@ -1,0 +1,39 @@
+#cloud-config
+# Prepara a máquina para rodar a plataforma com Docker, igual a um servidor VPS:
+# Docker + Compose, disco de dados em /srv (Docker e backups), usuário de deploy e atualizações automáticas.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - unattended-upgrades
+  - curl
+
+users:
+  - default
+  - name: deploy
+    groups: [docker]
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+write_files:
+  - path: /etc/docker/daemon.json
+    content: |
+      { "data-root": "/srv/docker", "log-driver": "json-file", "log-opts": { "max-size": "20m", "max-file": "5" } }
+
+runcmd:
+  # Disco de dados: formata só se estiver vazio (não apaga nada numa recriação da máquina).
+  - |
+    DISK="${disco_dados}"
+    for i in $(seq 1 60); do [ -e "$DISK" ] && break; sleep 2; done
+    blkid "$DISK" || mkfs.ext4 -L dados "$DISK"
+    mkdir -p /srv
+    grep -q 'LABEL=dados' /etc/fstab || echo 'LABEL=dados /srv ext4 defaults,nofail 0 2' >> /etc/fstab
+    mount -a
+  - mkdir -p /srv/docker /srv/backups /opt/plataforma
+  - chown deploy:deploy /srv/backups /opt/plataforma
+  - systemctl restart docker
+  - systemctl enable --now unattended-upgrades
+  - sudo -u deploy git clone --quiet ${repositorio} /opt/plataforma || true

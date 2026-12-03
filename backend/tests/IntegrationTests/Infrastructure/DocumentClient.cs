@@ -61,6 +61,28 @@ internal static class DocumentClient
         }
     }
 
+    /// <summary>Espera o índice de busca (trechos e embeddings) ficar pronto.</summary>
+    public static async Task WaitIndexedAsync(this AuthClient client, Guid id, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromMinutes(2));
+        while (true)
+        {
+            var doc = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/documents/{id}");
+            var index = doc.GetProperty("indexStatus").GetString();
+            if (index is "Indexed" or "Failed")
+            {
+                return;
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException($"Índice ainda em {index}.");
+            }
+
+            await Task.Delay(250);
+        }
+    }
+
     public static async Task<HttpResponseMessage> SendJsonAsync(this AuthClient client, HttpMethod method, string url, object? body = null)
     {
         await client.RefreshCsrfAsync();

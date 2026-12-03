@@ -1,6 +1,9 @@
 using AnaliseDocumentos.Application.Analysis;
 using AnaliseDocumentos.Application.Audio;
 using AnaliseDocumentos.Application.Chat;
+using AnaliseDocumentos.Application.Dashboard;
+using AnaliseDocumentos.Application.Export;
+using AnaliseDocumentos.Application.Study;
 using AnaliseDocumentos.Application.Documents;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,11 +18,20 @@ public static class DependencyInjection
         services.AddDocumentOptions(configuration);
         services.AddScoped<DocumentUploadService>();
         services.AddScoped<LibraryService>();
+        services.AddScoped<ContentSearch>();
         services.AddScoped<FolderService>();
         services.AddScoped<ReadingService>();
         services.AddScoped<ChatRetriever>();
         services.AddScoped<ChatService>();
         services.AddScoped<InsightsService>();
+        services.AddScoped<CategoryService>();
+        services.AddScoped<HighlightService>();
+        services.AddScoped<StudyService>();
+        services.AddScoped<Privacy.ConfidentialModeService>();
+        services.AddScoped<ComparisonService>();
+        services.AddScoped<ExportService>();
+        services.AddScoped<HistoryService>();
+        services.AddScoped<DashboardService>();
         services.AddScoped<AudioService>();
         return services;
     }
@@ -29,7 +41,10 @@ public static class DependencyInjection
     {
         services.AddScoped<DocumentIndexer>();
         services.AddScoped<VisualAnalyzer>();
+        services.AddScoped<DocumentContentBuilder>();
         services.AddScoped<AnalysisRunner>();
+        services.AddScoped<StudyGenerator>();
+        services.AddScoped<ComparisonRunner>();
         services.AddScoped<AudioGenerator>();
         return services;
     }

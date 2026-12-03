@@ -58,6 +58,9 @@ export function LoginPage() {
       }
     >
       <form className={styles.form} onSubmit={submit} noValidate>
+        {new URLSearchParams(location.search).get('conta') === 'excluida' && (
+          <Alert tone="success">Sua conta e todos os seus dados foram excluídos.</Alert>
+        )}
         {errors.general && (
           <Alert tone={needsConfirmation ? 'warning' : 'danger'}>
             {errors.general}

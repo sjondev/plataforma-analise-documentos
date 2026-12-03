@@ -87,3 +87,18 @@
   gap: var(--space-2);
   color: var(--text-muted);
 }
+
+.muted {
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dialogForm {
+  display: grid;
+  gap: var(--space-4);
+}

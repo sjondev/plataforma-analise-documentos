@@ -26,7 +26,7 @@ public sealed class AudioTests
     [InlineData("O Sr. Silva e a Dra. Ana assinaram.", "O senhor Silva e a doutora Ana assinaram.")]
     [InlineData("Conforme o art. 5º, § 2º, nº 10.", "Conforme o artigo 5º, parágrafo 2º, número 10.")]
     [InlineData("Veja as páginas 10-20 e a p. 7.", "Veja as páginas 10 a 20 e a página 7.")]
-    [InlineData("CEP 01310-100 e ano 2024-2025.", "CEP 01310-100 e ano 2024 a 2025.")]
+    [InlineData("CEP 01310-100 e ano 2024-2025.", "CEP 0 1 3 1 0, traço 1 0 0 e ano 2024 a 2025.")]
     [InlineData("Mais em https://www.gov.br/saude/x?y=1 hoje.", "Mais em endereço gov.br hoje.")]
     [InlineData("Como mostrado [12], o efeito cresce [3, 4].", "Como mostrado, o efeito cresce.")]
     [InlineData("Papel, caneta etc. Depois saímos.", "Papel, caneta etcétera. Depois saímos.")]
@@ -131,4 +131,20 @@ public sealed class AudioTests
         AudioService.StorageKeyFor("users/abc/documents/def.pdf", id)
             .Should().Be("users/abc/documents/def/audio/11111111222233334444555555555555.mp3");
     }
+
+    [Theory]
+    [InlineData("CPF: 493.824.838-70.", "CPF: 4 9 3, 8 2 4, 8 3 8, traço 7 0.")]
+    [InlineData("RG 54.955.511-2 emitido", "RG 5 4, 9 5 5, 5 1 1, traço 2 emitido")]
+    [InlineData("RG 12.345.678-X.", "RG 1 2, 3 4 5, 6 7 8, traço xis.")]
+    [InlineData("CNPJ 12.345.678/0001-95", "CNPJ 1 2, 3 4 5, 6 7 8, barra 0 0 0 1, traço 9 5")]
+    [InlineData("CEP 01310-100, São Paulo", "CEP 0 1 3 1 0, traço 1 0 0, São Paulo")]
+    [InlineData("portador do CPF nº 49382483870", "portador do CPF número 4 9 3 8 2 4 8 3 8 7 0")]
+    public void Numeros_de_documento_sao_lidos_digito_a_digito(string input, string expected) =>
+        AudioText.Speakable(input).Should().Be(expected);
+
+    [Theory]
+    [InlineData("Valor de R$ 1.500.000,00.", "Valor de 1500000 reais.")]
+    [InlineData("Foram 1.500.000 pessoas em 2020-2024.", "Foram 1.500.000 pessoas em 2020 a 2024.")]
+    public void Numeros_comuns_continuam_como_numeros(string input, string expected) =>
+        AudioText.Speakable(input).Should().Be(expected);
 }

@@ -21,6 +21,7 @@ internal static class DocumentMapping
             PagesWithoutText = d.Pages.Count(p => p.Status == PageStatus.NoText),
             FailureReason = d.FailureReason,
             FolderId = d.FolderId,
+            CategoryId = d.CategoryId,
             IsFavorite = d.IsFavorite,
             Tags = db.Tags.Where(t => d.Tags.Any(dt => dt.TagId == t.Id)).OrderBy(t => t.Name).Select(t => t.Name).ToList(),
             CreatedAt = d.CreatedAt,
@@ -46,6 +47,7 @@ internal static class DocumentMapping
         r.PagesWithoutText,
         r.FailureReason,
         r.FolderId,
+        r.CategoryId,
         r.IsFavorite,
         r.Tags,
         r.CreatedAt,
@@ -92,6 +94,8 @@ internal sealed class DocumentRow
 
     public Guid? FolderId { get; init; }
 
+    public Guid? CategoryId { get; init; }
+
     public bool IsFavorite { get; init; }
 
     public List<string> Tags { get; init; } = [];
@@ -113,9 +117,11 @@ internal sealed class DocumentRow
     public string? VisualStatusReason { get; init; }
 }
 
-internal static class DocumentErrors
+public static class DocumentErrors
 {
     public static Common.Errors.NotFoundException NotFound() => new("Documento não encontrado.");
 
     public static Common.Errors.NotFoundException FolderNotFound() => new("Pasta não encontrada.");
+
+    public static Common.Errors.NotFoundException CategoryNotFound() => new("Categoria não encontrada.");
 }

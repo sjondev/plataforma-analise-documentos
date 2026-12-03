@@ -119,4 +119,12 @@ public sealed class AudioStatusController(AudioService audios) : ControllerBase
     [HttpGet("status")]
     [ProducesResponseType<AudioStatusResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<AudioStatusResponse>> Status(CancellationToken ct) => Ok(await audios.GetStatusAsync(ct));
+
+    /// <summary>
+    /// Para o botão "Baixar áudio" da biblioteca: o áudio do documento inteiro de cada documento (o pronto mais novo, senão o
+    /// que está sendo gerado, senão a última falha), numa chamada só. Documentos sem esse áudio não aparecem.
+    /// </summary>
+    [HttpGet("library")]
+    [ProducesResponseType<IReadOnlyList<LibraryAudioResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<LibraryAudioResponse>>> Library(CancellationToken ct) => Ok(await audios.LibraryAsync(ct));
 }

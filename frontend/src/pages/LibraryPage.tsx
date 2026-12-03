@@ -17,6 +17,7 @@ import { ContentSearchResults } from '../features/documents/ContentSearchResults
 import { useCategories, useDocumentList, useFolders, useTags } from '../features/documents/hooks';
 import { uploads } from '../features/documents/upload';
 import { QuickListenProvider } from '../features/reader/QuickListen';
+import { useLibraryAudiosLive } from '../features/audio/libraryAudio';
 import { OfflineDocuments } from '../features/offline/OfflineDocuments';
 import { useDebounced } from '../hooks/useDebounced';
 import { errorMessage } from '../services/api/errors';
@@ -44,6 +45,8 @@ export function LibraryPage() {
   const category = params.get('categoria'); // id, "sem" ou null
   const favorites = params.get('favoritos') === '1';
   const sort = (params.get('ordem') as DocumentListQuery['Sort']) ?? 'Recent';
+  // Botão "Baixar áudio" das linhas: andamento em tempo real e download automático quando fica pronto.
+  useLibraryAudiosLive();
 
   const setParam = (key: string, value: string | null) =>
     setParams(

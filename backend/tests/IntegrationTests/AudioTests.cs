@@ -46,6 +46,12 @@ public sealed class AudioTests(PlatformFactory factory)
         var ready = await WaitAudioAsync(client, doc.Id(), audio.Id());
         ready.GetProperty("status").GetString().Should().Be("Ready", ready.ToString());
         ready.GetProperty("durationSeconds").GetDouble().Should().BeGreaterThan(10, "o texto tem várias frases");
+
+        // A biblioteca vê o áudio do documento inteiro numa chamada só (botão "Baixar áudio").
+        var library = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/audio/library");
+        var item = library.EnumerateArray().Single(i => i.GetProperty("documentId").GetGuid() == doc.Id());
+        item.GetProperty("audioId").GetGuid().Should().Be(audio.Id());
+        item.GetProperty("status").GetString().Should().Be("Ready");
         ready.GetProperty("skippedPages").GetInt32().Should().Be(1, "a página 2 não tem texto");
         var size = ready.GetProperty("sizeBytes").GetInt64();
         size.Should().BeGreaterThan(10_000);

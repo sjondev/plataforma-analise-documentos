@@ -708,6 +708,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audio/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Para o botão "Baixar áudio" da biblioteca: o áudio do documento inteiro de cada documento (o pronto mais novo, senão o
+         *     que está sendo gerado, senão a última falha), numa chamada só. Documentos sem esse áudio não aparecem. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["LibraryAudioResponse"][];
+                        "application/json": components["schemas"]["LibraryAudioResponse"][];
+                        "text/json": components["schemas"]["LibraryAudioResponse"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -6457,6 +6507,20 @@ export interface components {
             items: components["schemas"]["ActivityItem"][];
             /** Format: date-time */
             nextBefore?: string | null;
+        };
+        LibraryAudioResponse: {
+            /** Format: uuid */
+            documentId: string;
+            /** Format: uuid */
+            audioId: string;
+            status: components["schemas"]["AudioStatus"];
+            /** Format: int32 */
+            progressPercent: number;
+            /** Format: double */
+            durationSeconds: number;
+            /** Format: int64 */
+            sizeBytes: number;
+            failureReason?: string | null;
         };
         LoginRequest: {
             email: string;

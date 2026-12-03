@@ -136,6 +136,7 @@ pagas** da Azure (`isPaid = true`, ids com o prefixo `azure:`), com cota mensal 
 | Rota | Para quê |
 | --- | --- |
 | `GET /audio/status` | Se o serviço de voz está no ar (`available`, e `reason` se não estiver), o provedor da voz do servidor (`Local` ou `Http`), as vozes (`id`, `name`, `language`, `isDefault`, `isPaid`) e, se houver voz paga, `paidQuota` (`usedCharacters`, `limitCharacters` do mês da pessoa). A voz padrão é sempre grátis. |
+| `GET /audio/library` | Para o botão "Baixar áudio" da biblioteca: o áudio do documento inteiro de cada documento da pessoa numa chamada só (`documentId`, `audioId`, `status`, `progressPercent`, `durationSeconds`, `sizeBytes`, `failureReason`). Vale o pronto mais novo; senão o que está sendo gerado; senão a última falha. Documentos sem esse áudio não aparecem. |
 | `GET /documents/{id}/audios` | Áudios do documento, do mais novo para o mais antigo, com `status`, `progressPercent`, `durationSeconds`, `sizeBytes`, `skippedPages`, `provider` e `isPaid`. |
 | `POST /documents/{id}/audios` | Pede um áudio. Corpo (tudo opcional): `pageStart`, `pageEnd` (sem páginas = documento inteiro), `title` (nome do capítulo), `voice` (sem = padrão), `speed` (0,5 a 2). **202** com o áudio em `Queued`; **200** com o existente se já houver um igual (mesmas páginas, voz e velocidade) pronto ou em andamento. |
 | `GET /documents/{id}/audios/{audioId}` | Um áudio e a situação dele. |
@@ -160,6 +161,11 @@ pagas** da Azure (`isPaid = true`, ids com o prefixo `azure:`), com cota mensal 
 5. Falhou (serviço de voz fora do ar depois de 3 tentativas, só páginas sem texto, texto acima de
    `Audio:MaxCharactersPerAudio`): `failureReason` explica; `retry` tenta de novo (voz paga: confere a cota de novo; o
    áudio falho não conta na cota).
+
+**Na biblioteca (sem abrir o documento):** ao lado do play de cada documento pronto há o botão "Baixar áudio". Um
+toque pede o áudio do documento inteiro com a voz padrão (`POST /documents/{id}/audios` sem corpo; se o último falhou,
+`retry`), mostra o andamento e, quando fica pronto, baixa sozinho na web; no app, avisa e abre o "Compartilhar" para
+salvar o MP3. Se já estiver pronto, o botão baixa direto.
 
 **Voz paga e privacidade:** com voz paga, o texto do trecho vai para a Microsoft (Azure) gerar o áudio; a tela avisa
 antes de gerar. O modo sigiloso não tem MP3 (o documento nem chega ao servidor), então nunca usa voz online.

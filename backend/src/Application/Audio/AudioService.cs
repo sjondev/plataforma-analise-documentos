@@ -46,6 +46,31 @@ public sealed class AudioService(
         return rows.Select(a => a.ToResponse()).ToList();
     }
 
+    /// <summary>
+    /// Para a biblioteca: o áudio do documento inteiro de cada documento da pessoa (o pronto mais novo; senão o que está
+    /// sendo gerado; senão a última falha). Documentos sem esse áudio não aparecem.
+    /// </summary>
+    public async Task<IReadOnlyList<LibraryAudioResponse>> LibraryAsync(CancellationToken ct)
+    {
+        var ownerId = currentUser.RequiredId;
+        var rows = await db.DocumentAudios.AsNoTracking()
+            .Where(a => a.OwnerId == ownerId && a.PageStart == 1)
+            .Join(db.Documents.Where(d => d.OwnerId == ownerId), a => a.DocumentId, d => d.Id, (a, d) => new { Audio = a, d.PageCount })
+            .Where(x => x.Audio.PageEnd == x.PageCount)
+            .Select(x => x.Audio)
+            .ToListAsync(ct);
+        return rows.GroupBy(a => a.DocumentId)
+            .Select(g => g.OrderBy(a => a.Status switch
+                {
+                    AudioStatus.Ready => 0,
+                    AudioStatus.Generating => 1,
+                    AudioStatus.Queued => 2,
+                    _ => 3,
+                }).ThenByDescending(a => a.CreatedAt).First())
+            .Select(a => new LibraryAudioResponse(a.DocumentId, a.Id, a.Status, a.ProgressPercent, a.DurationSeconds, a.SizeBytes, a.FailureReason))
+            .ToList();
+    }
+
     public async Task<AudioResponse> GetAsync(Guid documentId, Guid audioId, CancellationToken ct) =>
         (await FindOwnedAsync(documentId, audioId, ct)).ToResponse();
 

@@ -15,6 +15,7 @@ export 'audio/models/audio_status.dart';
 export 'audio/models/create_audio_request.dart';
 export 'audio_status/audio_status_client.dart';
 export 'audio_status/models/audio_status_response.dart';
+export 'audio_status/models/library_audio_response.dart';
 export 'audio_status/models/paid_voice_quota.dart';
 export 'audio_status/models/text_to_speech_voice.dart';
 export 'auth/auth_client.dart';

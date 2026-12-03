@@ -5,9 +5,16 @@ export type Audio = components['schemas']['AudioResponse'];
 export type AudioStatus = components['schemas']['AudioStatusResponse'];
 export type AudioVoice = components['schemas']['TextToSpeechVoice'];
 export type CreateAudio = components['schemas']['CreateAudioRequest'];
+export type LibraryAudio = components['schemas']['LibraryAudioResponse'];
 
 export async function getAudioStatus() {
   const { data } = await api.GET('/api/v1/audio/status');
+  return data!;
+}
+
+/** O áudio do documento inteiro de cada documento (botão "Baixar áudio" da biblioteca). */
+export async function listLibraryAudios() {
+  const { data } = await api.GET('/api/v1/audio/library');
   return data!;
 }
 

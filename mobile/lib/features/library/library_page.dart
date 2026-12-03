@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/generated/api_client.dart';
 import '../../core/format.dart';
 import '../../core/widgets/common.dart';
+import 'library_audio.dart';
 import 'library_controller.dart';
 import 'quick_listen.dart';
 import 'upload.dart';
@@ -38,6 +39,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(libraryProvider);
+    // Botão "Baixar áudio" das linhas: avisa quando um áudio pedido fica pronto.
+    listenLibraryAudios(ref, context, (id) => state.items.where((d) => d.id == id).firstOrNull?.title ?? 'documento');
     final controller = ref.read(libraryProvider.notifier);
     final listening = ref.watch(quickListenProvider);
     return Scaffold(
@@ -198,6 +201,7 @@ class DocumentTile extends ConsumerWidget {
                     icon: const Icon(Icons.play_arrow),
                     onPressed: () => ref.read(quickListenProvider.notifier).start(doc),
                   ),
+          if (doc.status == 'Ready') LibraryAudioButton(documentId: doc.id, title: doc.title),
           IconButton(
             tooltip: doc.isFavorite ? 'Tirar dos favoritos' : 'Favoritar',
             icon: Icon(doc.isFavorite ? Icons.star : Icons.star_border, color: doc.isFavorite ? Colors.amber.shade700 : null),

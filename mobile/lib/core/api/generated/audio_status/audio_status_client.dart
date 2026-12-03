@@ -3,6 +3,7 @@
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
 import 'models/audio_status_response.dart' as models show AudioStatusResponse;
+import 'models/library_audio_response.dart' as models show LibraryAudioResponse;
 
 class AudioStatusClient {
   AudioStatusClient(this._transport);
@@ -30,5 +31,33 @@ class AudioStatusClient {
     return models.AudioStatusResponse.fromJson(
       response.data as Map<String, Object?>,
     );
+  }
+
+  /// Para o botão "Baixar áudio" da biblioteca: o áudio do documento inteiro de cada documento (o pronto mais novo, senão o
+  /// que está sendo gerado, senão a última falha), numa chamada só. Documentos sem esse áudio não aparecem.
+  Future<List<models.LibraryAudioResponse>> getApiV1AudioLibrary({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/audio/library",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map(
+          (item) => models.LibraryAudioResponse.fromJson(
+            item as Map<String, Object?>,
+          ),
+        )
+        .toList();
   }
 }

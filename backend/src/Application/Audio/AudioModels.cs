@@ -41,6 +41,9 @@ public sealed record AudioResponse(
     DateTimeOffset? CompletedAt);
 
 /// <summary>Situação do serviço de voz para a interface: se está no ar e quais vozes oferece.</summary>
+/// <summary>Áudio do documento inteiro, para o botão "Baixar áudio" da biblioteca (um por documento).</summary>
+public sealed record LibraryAudioResponse(Guid DocumentId, Guid AudioId, AudioStatus Status, int ProgressPercent, double DurationSeconds, long SizeBytes, string? FailureReason);
+
 public sealed record AudioStatusResponse(bool Available, string Provider, string? Reason, IReadOnlyList<TextToSpeechVoice> Voices, PaidVoiceQuota? PaidQuota);
 
 /// <summary>Uso do mês nas vozes pagas (só aparece quando há voz paga configurada).</summary>

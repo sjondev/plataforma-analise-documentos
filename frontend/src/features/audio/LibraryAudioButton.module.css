@@ -1,0 +1,43 @@
+.button {
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--duration) var(--ease);
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Anel de progresso enquanto o áudio é gerado. */
+.working {
+  cursor: default;
+  background: conic-gradient(var(--accent) var(--percent, 0%), var(--accent-soft) 0);
+}
+
+.percent {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface, var(--bg));
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

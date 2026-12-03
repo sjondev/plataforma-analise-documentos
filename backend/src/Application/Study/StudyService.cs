@@ -150,9 +150,77 @@ public sealed class StudyService(
         var card = await FindCardAsync(id, ct);
         var now = clock.GetUtcNow();
         card.Review(request.Grade, now);
+        db.FlashcardReviews.Add(new FlashcardReview(card, request.Grade, now));
         await db.SaveChangesAsync(ct);
         return ToResponse(card, now);
     }
+
+    /// <summary>
+    /// Estatística das revisões (de todos os documentos ou de um) nos últimos <paramref name="days"/> dias, a partir do
+    /// registro de cada revisão. Os dias seguem o horário de Brasília.
+    /// </summary>
+    public async Task<ReviewStatsResponse> ReviewStatsAsync(Guid? documentId, int days, CancellationToken ct)
+    {
+        days = Math.Clamp(days, 1, MaxStatsDays);
+        var ownerId = currentUser.RequiredId;
+        if (documentId is { } docId)
+        {
+            await EnsureDocumentAsync(docId, ownerId, ct);
+        }
+
+        var now = clock.GetUtcNow();
+        var today = BrasiliaDay(now);
+        var since = new DateTimeOffset(today.AddDays(1 - days).ToDateTime(TimeOnly.MinValue), BrasiliaOffset);
+        var reviews = db.FlashcardReviews.AsNoTracking().Where(r => r.OwnerId == ownerId && r.ReviewedAt >= since);
+        if (documentId is { } id)
+        {
+            reviews = reviews.Where(r => r.DocumentId == id);
+        }
+
+        var rows = await reviews.Select(r => new { r.FlashcardId, r.Grade, r.ReviewedAt }).ToListAsync(ct);
+        var perDay = rows.GroupBy(r => BrasiliaDay(r.ReviewedAt))
+            .OrderBy(g => g.Key)
+            .Select(g => new ReviewDayStats(g.Key, g.Count(), g.Count(r => r.Grade != ReviewGrade.Again)))
+            .ToList();
+        var byGrade = Enum.GetValues<ReviewGrade>().ToDictionary(g => g, g => rows.Count(r => r.Grade == g));
+        var remembered = rows.Count(r => r.Grade != ReviewGrade.Again);
+
+        // Sequência de dias seguidos com revisão, terminando hoje (ou ontem, se ainda não revisou hoje).
+        var reviewedDays = perDay.Select(d => d.Day).ToHashSet();
+        var cursor = reviewedDays.Contains(today) ? today : today.AddDays(-1);
+        var streak = 0;
+        while (reviewedDays.Contains(cursor))
+        {
+            streak++;
+            cursor = cursor.AddDays(-1);
+        }
+
+        return new ReviewStatsResponse(
+            days,
+            rows.Count,
+            remembered,
+            rows.Count == 0 ? null : (int)Math.Round(remembered * 100.0 / rows.Count),
+            rows.Select(r => r.FlashcardId).Distinct().Count(),
+            streak,
+            byGrade,
+            perDay);
+    }
+
+    /// <summary>Revisões de um cartão, da mais recente para a mais antiga.</summary>
+    public async Task<IReadOnlyList<FlashcardReviewResponse>> CardReviewsAsync(Guid id, CancellationToken ct)
+    {
+        var card = await FindCardAsync(id, ct);
+        return await db.FlashcardReviews.AsNoTracking().Where(r => r.FlashcardId == card.Id)
+            .OrderByDescending(r => r.ReviewedAt)
+            .Select(r => new FlashcardReviewResponse(r.Grade, r.ReviewedAt, r.IntervalDays))
+            .ToListAsync(ct);
+    }
+
+    public const int MaxStatsDays = 365;
+
+    private static readonly TimeSpan BrasiliaOffset = TimeSpan.FromHours(-3);
+
+    private static DateOnly BrasiliaDay(DateTimeOffset at) => DateOnly.FromDateTime(at.ToOffset(BrasiliaOffset).DateTime);
 
     public async Task<IReadOnlyList<QuizSummaryResponse>> ListQuizzesAsync(Guid documentId, CancellationToken ct)
     {

@@ -1,13 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/generated/api_client.dart';
+import '../../core/errors/api_error.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common.dart';
 import '../library/library_controller.dart';
 import 'document_providers.dart';
+import 'keep_offline.dart';
 
 class DocumentPage extends ConsumerWidget {
   const DocumentPage({super.key, required this.id});
@@ -164,6 +167,7 @@ class _DocumentView extends ConsumerWidget {
               enabled: ready,
               onTap: () => context.push('/documentos/${doc.id}/analises'),
             ),
+            if (ready && !kIsWeb) _KeepOffline(doc: doc, offline: offline),
             _Action(
               icon: Icons.school_outlined,
               title: 'Estudo',
@@ -256,4 +260,52 @@ class _Action extends StatelessWidget {
     trailing: const Icon(Icons.chevron_right),
     onTap: enabled ? onTap : null,
   );
+}
+
+/// "Guardar no aparelho": PDF e texto de todas as páginas, para ler e ouvir sem internet.
+class _KeepOffline extends ConsumerStatefulWidget {
+  const _KeepOffline({required this.doc, required this.offline});
+
+  final DocumentResponse doc;
+  final bool offline;
+
+  @override
+  ConsumerState<_KeepOffline> createState() => _KeepOfflineState();
+}
+
+class _KeepOfflineState extends ConsumerState<_KeepOffline> {
+  double? _progress;
+
+  Future<void> _keep() async {
+    setState(() => _progress = 0);
+    try {
+      await keepOffline(ref, widget.doc, (p) {
+        if (mounted) setState(() => _progress = p);
+      });
+      if (mounted) showMessage(context, 'Guardado no aparelho: dá para ler e ouvir sem internet.');
+    } catch (e) {
+      if (mounted) showMessage(context, 'Não foi possível guardar: ${ApiError.from(e).message}');
+    } finally {
+      if (mounted) setState(() => _progress = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kept = ref.watch(keptOfflineProvider(widget.doc.id)).value ?? false;
+    if (_progress != null) {
+      return ListTile(
+        leading: const Icon(Icons.download_outlined),
+        title: const Text('Guardando no aparelho…'),
+        subtitle: LinearProgressIndicator(value: _progress),
+      );
+    }
+    return ListTile(
+      leading: Icon(kept ? Icons.download_done : Icons.download_outlined),
+      title: Text(kept ? 'Guardado no aparelho' : 'Guardar no aparelho'),
+      subtitle: Text(kept ? 'Lê e ouve sem internet. Toque para remover.' : 'PDF e texto das páginas, para ler e ouvir sem internet.'),
+      enabled: kept || !widget.offline,
+      onTap: kept ? () => forgetOffline(ref, widget.doc.id) : (widget.offline ? null : _keep),
+    );
+  }
 }

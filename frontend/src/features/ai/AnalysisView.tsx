@@ -10,6 +10,7 @@ import * as ai from './api';
 import type { Analysis, AnalysisMode } from './api';
 import { aiKeys, useAiStatus, type AnalysisProgress } from './hooks';
 import { RichText } from './RichText';
+import { splitAnswerKey } from './answerKey';
 import { ExportButtons } from '../study/ExportButtons';
 import { exportUrls } from '../study/api';
 import styles from './Assistant.module.css';
@@ -198,7 +199,11 @@ function AnalysisResult({
       {analysis.status === 'Failed' && <Alert tone="danger">{analysis.failureReason ?? 'A análise falhou.'}</Alert>}
       {analysis.status === 'Done' && analysis.result && (
         <>
-          <RichText text={analysis.result} onPage={onOpenPage} />
+          {analysis.mode === 'Study' ? (
+            <StudyMaterial text={analysis.result} onOpenPage={onOpenPage} />
+          ) : (
+            <RichText text={analysis.result} onPage={onOpenPage} />
+          )}
           <p className={styles.small}>
             Gerado por {analysis.model} · prompt {analysis.promptVersion}. Confira as páginas citadas: a IA pode errar.
           </p>
@@ -206,5 +211,29 @@ function AnalysisResult({
         </>
       )}
     </article>
+  );
+}
+
+/** Material de estudo com o gabarito escondido até a pessoa pedir, para tentar responder antes. */
+export function StudyMaterial({ text, onOpenPage }: { text: string; onOpenPage: (page: number) => void }) {
+  const [showKey, setShowKey] = useState(false);
+  const { body, answerKey } = splitAnswerKey(text);
+  return (
+    <>
+      <RichText text={body} onPage={onOpenPage} />
+      {answerKey && (
+        <section aria-label="Gabarito">
+          <Button variant="secondary" aria-expanded={showKey} onClick={() => setShowKey((v) => !v)}>
+            {showKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
+          </Button>
+          {showKey && (
+            <>
+              <h2>Gabarito</h2>
+              <RichText text={answerKey} onPage={onOpenPage} />
+            </>
+          )}
+        </section>
+      )}
+    </>
   );
 }

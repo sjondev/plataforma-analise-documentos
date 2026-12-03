@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useSession } from '../features/auth/useSession';
 import { Alert } from '../components/Alert';
+import { OfflineDocuments } from '../features/offline/OfflineDocuments';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
@@ -142,7 +143,13 @@ const STATUS_LABELS: Record<string, string> = {
 function Dashboard() {
   const dashboard = useDashboard();
   if (dashboard.isPending) return null;
-  if (dashboard.isError) return <Alert tone="danger">{errorMessage(dashboard.error)}</Alert>;
+  if (dashboard.isError)
+    return (
+      <>
+        <Alert tone="danger">{errorMessage(dashboard.error)}</Alert>
+        <OfflineDocuments compact />
+      </>
+    );
   const d = dashboard.data;
   if (d.totalDocuments === 0) return null;
   const study = d.study;

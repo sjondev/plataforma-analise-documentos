@@ -4,6 +4,101 @@
  */
 
 export interface paths {
+    "/api/v1/account/terms/confidential-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Termo do modo sigiloso (versão atual e texto) e o último aceite do usuário. Se `needsAcceptance` for
+         *     verdadeiro, o app mostra o termo antes de abrir um documento sigiloso. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ConfidentialTermResponse"];
+                        "application/json": components["schemas"]["ConfidentialTermResponse"];
+                        "text/json": components["schemas"]["ConfidentialTermResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/terms/confidential-mode/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grava o aceite do termo do modo sigiloso, com a versão, a data e o navegador ou aparelho. Se a versão enviada
+         *     não for a atual (o termo mudou), responde 409 e o app precisa mostrar o texto novo. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AcceptTermRequest"];
+                    "text/json": components["schemas"]["AcceptTermRequest"];
+                    "application/*+json": components["schemas"]["AcceptTermRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ConfidentialTermResponse"];
+                        "application/json": components["schemas"]["ConfidentialTermResponse"];
+                        "text/json": components["schemas"]["ConfidentialTermResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/export": {
         parameters: {
             query?: never;
@@ -2629,6 +2724,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{id}/pages/{page}/ocr-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posição das palavras de uma página digitalizada (OCR), para a camada de texto invisível do leitor: assim dá para
+         *     selecionar, copiar e destacar trechos. Vazia quando a página tem texto próprio ou foi processada antes da fase 7. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    page: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OcrLayoutResponse"];
+                        "application/json": components["schemas"]["OcrLayoutResponse"];
+                        "text/json": components["schemas"]["OcrLayoutResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{id}/file": {
         parameters: {
             query?: never;
@@ -4144,8 +4303,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Páginas onde o termo aparece, com um trecho em volta (até 50; truncated = há mais). documentId restringe a um documento.
-         *     Busca literal (não semântica): para perguntas em linguagem natural use o chat. */
+        /** Páginas encontradas, da mais relevante para a menos (até 50; truncated = há mais), com um trecho em volta e o
+         *     motivo (match): frase exata, as palavras ou o mesmo sentido (sinônimos). documentId restringe a um documento. */
         get: {
             parameters: {
                 query?: {
@@ -4771,6 +4930,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/flashcards/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estatística das revisões nos últimos dias (1 a 365, padrão 30): total, quantas lembrou, por nota, por dia
+         *     (horário de Brasília) e dias seguidos. Sem documentId, soma todos os documentos. */
+        get: {
+            parameters: {
+                query?: {
+                    documentId?: string;
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReviewStatsResponse"];
+                        "application/json": components["schemas"]["ReviewStatsResponse"];
+                        "text/json": components["schemas"]["ReviewStatsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flashcards/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todas as revisões de um flashcard, da mais recente para a mais antiga. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FlashcardReviewResponse"][];
+                        "application/json": components["schemas"]["FlashcardReviewResponse"][];
+                        "text/json": components["schemas"]["FlashcardReviewResponse"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{documentId}/quizzes": {
         parameters: {
             query?: never;
@@ -5152,6 +5437,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptTermRequest: {
+            /** Format: int32 */
+            version: number;
+        };
         ActivityItem: {
             kind: components["schemas"]["ActivityKind"];
             /** Format: date-time */
@@ -5335,6 +5624,18 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt?: string | null;
+        };
+        ConfidentialTermResponse: {
+            term: string;
+            /** Format: int32 */
+            version: number;
+            title: string;
+            text: string;
+            /** Format: int32 */
+            acceptedVersion?: number | null;
+            /** Format: date-time */
+            acceptedAt?: string | null;
+            needsAcceptance: boolean;
         };
         ConfirmEmailRequest: {
             /** Format: uuid */
@@ -5575,6 +5876,13 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        FlashcardReviewResponse: {
+            grade: components["schemas"]["ReviewGrade"];
+            /** Format: date-time */
+            reviewedAt: string;
+            /** Format: int32 */
+            intervalDays: number;
+        };
         /** @enum {string} */
         FlashcardSource: "Ai" | "Manual";
         FolderRequest: {
@@ -5638,6 +5946,25 @@ export interface components {
         MoveRequest: {
             /** Format: uuid */
             folderId?: string | null;
+        };
+        OcrLayoutResponse: {
+            /** Format: int32 */
+            page: number;
+            lines: components["schemas"]["OcrLine"][];
+        };
+        OcrLine: {
+            /** Format: double */
+            y: number;
+            /** Format: double */
+            h: number;
+            words: components["schemas"]["OcrWord"][];
+        };
+        OcrWord: {
+            text: string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            w: number;
         };
         PageCoverage: {
             /** Format: int32 */
@@ -5812,10 +6139,43 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        ReviewDayStats: {
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            reviews: number;
+            /** Format: int32 */
+            remembered: number;
+        };
         /** @enum {string} */
         ReviewGrade: "Again" | "Hard" | "Good" | "Easy";
         ReviewRequest: {
             grade: components["schemas"]["ReviewGrade"];
+        };
+        ReviewStatsResponse: {
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            totalReviews: number;
+            /** Format: int32 */
+            remembered: number;
+            /** Format: int32 */
+            rememberedPercent?: number | null;
+            /** Format: int32 */
+            cardsReviewed: number;
+            /** Format: int32 */
+            streakDays: number;
+            byGrade: {
+                /** Format: int32 */
+                Again?: number;
+                /** Format: int32 */
+                Hard?: number;
+                /** Format: int32 */
+                Good?: number;
+                /** Format: int32 */
+                Easy?: number;
+            };
+            perDay: components["schemas"]["ReviewDayStats"][];
         };
         SearchHit: {
             /** Format: uuid */
@@ -5824,11 +6184,15 @@ export interface components {
             /** Format: int32 */
             page: number;
             snippet: string;
+            match: components["schemas"]["SearchMatch"];
         };
+        /** @enum {string} */
+        SearchMatch: "Exact" | "Words" | "Meaning";
         SearchResponse: {
             query: string;
             hits: components["schemas"]["SearchHit"][];
             truncated: boolean;
+            meaningAvailable: boolean;
         };
         SeriesData: {
             name: string;

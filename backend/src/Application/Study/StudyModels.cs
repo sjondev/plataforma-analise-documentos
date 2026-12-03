@@ -54,6 +54,21 @@ public sealed record FlashcardResponse(
 /// <summary>Cartões para revisar agora (vencidos), mais os totais para a tela de revisão.</summary>
 public sealed record DueFlashcardsResponse(IReadOnlyList<FlashcardDueItem> Cards, int DueCount, int TotalCount, DateTimeOffset? NextDueAt);
 
+/// <summary>Revisões no período: quantas, quantas lembrou, por nota, por dia e dias seguidos estudando.</summary>
+public sealed record ReviewStatsResponse(
+    int Days,
+    int TotalReviews,
+    int Remembered,
+    int? RememberedPercent,
+    int CardsReviewed,
+    int StreakDays,
+    IReadOnlyDictionary<ReviewGrade, int> ByGrade,
+    IReadOnlyList<ReviewDayStats> PerDay);
+
+public sealed record ReviewDayStats(DateOnly Day, int Reviews, int Remembered);
+
+public sealed record FlashcardReviewResponse(ReviewGrade Grade, DateTimeOffset ReviewedAt, int IntervalDays);
+
 public sealed record FlashcardDueItem(FlashcardResponse Card, string DocumentTitle);
 
 public sealed record QuizSummaryResponse(

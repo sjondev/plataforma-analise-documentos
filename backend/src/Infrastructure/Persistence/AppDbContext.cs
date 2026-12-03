@@ -18,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
+    public DbSet<TermAcceptance> TermAcceptances => Set<TermAcceptance>();
+
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public DbSet<Document> Documents => Set<Document>();
@@ -51,6 +53,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Highlight> Highlights => Set<Highlight>();
 
     public DbSet<Flashcard> Flashcards => Set<Flashcard>();
+
+    public DbSet<FlashcardReview> FlashcardReviews => Set<FlashcardReview>();
 
     public DbSet<StudyGeneration> StudyGenerations => Set<StudyGeneration>();
 

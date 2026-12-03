@@ -12,11 +12,15 @@ import 'models/due_flashcards_response.dart'
     show DueFlashcardsResponse;
 import 'models/flashcard_request.dart' as models show FlashcardRequest;
 import 'models/flashcard_response.dart' as models show FlashcardResponse;
+import 'models/flashcard_review_response.dart'
+    as models
+    show FlashcardReviewResponse;
 import 'models/quiz_attempt_response.dart' as models show QuizAttemptResponse;
 import 'models/quiz_attempt_summary.dart' as models show QuizAttemptSummary;
 import 'models/quiz_response.dart' as models show QuizResponse;
 import 'models/quiz_summary_response.dart' as models show QuizSummaryResponse;
 import 'models/review_request.dart' as models show ReviewRequest;
+import 'models/review_stats_response.dart' as models show ReviewStatsResponse;
 import 'models/study_generation_response.dart'
     as models
     show StudyGenerationResponse;
@@ -300,6 +304,67 @@ class StudyClient {
     return models.FlashcardResponse.fromJson(
       response.data as Map<String, Object?>,
     );
+  }
+
+  /// Estatística das revisões nos últimos dias (1 a 365, padrão 30): total, quantas lembrou, por nota, por dia
+  /// (horário de Brasília) e dias seguidos. Sem documentId, soma todos os documentos.
+  Future<models.ReviewStatsResponse> getApiV1FlashcardsStats({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    String? documentId,
+    int? days,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/flashcards/stats",
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (documentId != null) "documentId": documentId,
+        if (days != null) "days": days,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.ReviewStatsResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Todas as revisões de um flashcard, da mais recente para a mais antiga.
+  Future<List<models.FlashcardReviewResponse>> getApiV1FlashcardsByIdReviews({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String id,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/flashcards/" + Uri.encodeComponent(id) + "/reviews",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map(
+          (item) => models.FlashcardReviewResponse.fromJson(
+            item as Map<String, Object?>,
+          ),
+        )
+        .toList();
   }
 
   /// Questionários do documento, com tentativas e melhor resultado.

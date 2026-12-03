@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/sync/pending_sync.dart';
 import '../../core/widgets/common.dart';
 import '../document/document_providers.dart';
+import '../library/quick_listen.dart';
 import 'listening.dart';
 
 /// Leitor do PDF com a função "Ouvir". Abre na página salva (ou na pedida pelo link `?pagina=N`)
@@ -113,8 +114,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
         children: [
           Expanded(child: _viewer()),
           if (doc != null && pageCount > 0)
-            _ListenBar(
-              args: (documentId: widget.id, pageCount: pageCount),
+            ListenBar(
+              args: (documentId: widget.id, pageCount: pageCount, source: null),
               currentPage: _page,
               startSentence: _startPage == _page ? _startSentence : null,
               onFollow: (p) => _controller.goToPage(pageNumber: p),
@@ -170,8 +171,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
   }
 }
 
-class _ListenBar extends ConsumerStatefulWidget {
-  const _ListenBar({required this.args, required this.currentPage, required this.onFollow, this.startSentence});
+/// Barra do "Ouvir" embaixo do leitor (também usada no modo sigiloso).
+class ListenBar extends ConsumerStatefulWidget {
+  const ListenBar({super.key, required this.args, required this.currentPage, required this.onFollow, this.startSentence});
 
   final ListeningArgs args;
   final int currentPage;
@@ -181,10 +183,10 @@ class _ListenBar extends ConsumerStatefulWidget {
   final void Function(int page) onFollow;
 
   @override
-  ConsumerState<_ListenBar> createState() => _ListenBarState();
+  ConsumerState<ListenBar> createState() => _ListenBarState();
 }
 
-class _ListenBarState extends ConsumerState<_ListenBar> {
+class _ListenBarState extends ConsumerState<ListenBar> {
   static const _rates = [0.75, 1.0, 1.25, 1.5, 2.0];
 
   @override
@@ -216,46 +218,70 @@ class _ListenBarState extends ConsumerState<_ListenBar> {
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Frase anterior',
-                    icon: const Icon(Icons.skip_previous),
-                    onPressed: playing ? () => controller.skip(-1) : null,
-                  ),
-                  IconButton.filled(
-                    tooltip: playing ? 'Pausar' : 'Ouvir',
-                    icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                    onPressed: () {
-                      if (playing) {
-                        controller.pause();
-                      } else if (state.status == ListeningStatus.paused && state.page == widget.currentPage) {
-                        controller.play();
-                      } else {
-                        // Começa na página que está na tela (na frase salva, se for a página onde parou).
-                        controller.play(page: widget.currentPage, sentence: widget.startSentence ?? 0);
-                      }
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Próxima frase',
-                    icon: const Icon(Icons.skip_next),
-                    onPressed: playing ? () => controller.skip(1) : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Parar',
-                    icon: const Icon(Icons.stop),
-                    onPressed: state.status == ListeningStatus.stopped ? null : controller.stop,
-                  ),
-                  const Spacer(),
-                  PopupMenuButton<double>(
-                    tooltip: 'Velocidade',
-                    initialValue: state.rate,
-                    onSelected: controller.setRate,
-                    itemBuilder: (_) => [for (final r in _rates) PopupMenuItem(value: r, child: Text(_rateLabel(r)))],
-                    child: Padding(padding: const EdgeInsets.all(12), child: Text(_rateLabel(state.rate))),
-                  ),
-                ],
+              // Botões compactos: são sete e precisam caber em celulares estreitos.
+              IconButtonTheme(
+                data: const IconButtonThemeData(style: ButtonStyle(visualDensity: VisualDensity.compact)),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Voltar ao início',
+                      icon: const Icon(Icons.replay),
+                      onPressed: () => controller.play(page: 1, sentence: 0),
+                    ),
+                    IconButton(
+                      tooltip: 'Frase anterior',
+                      icon: const Icon(Icons.skip_previous),
+                      onPressed: playing ? () => controller.skip(-1) : null,
+                    ),
+                    IconButton.filled(
+                      tooltip: playing ? 'Pausar' : 'Ouvir',
+                      icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                      onPressed: () {
+                        // Só uma leitura por vez: para o que estiver tocando pela biblioteca (outro documento).
+                        final quick = ref.read(quickListenProvider);
+                        if (!playing && quick != null && quick.id != widget.args.documentId) {
+                          unawaited(ref.read(quickListenProvider.notifier).close());
+                        }
+                        if (playing) {
+                          controller.pause();
+                        } else if (state.status == ListeningStatus.paused && state.page == widget.currentPage) {
+                          controller.play();
+                        } else {
+                          // Começa na página que está na tela (na frase salva, se for a página onde parou).
+                          controller.play(page: widget.currentPage, sentence: widget.startSentence ?? 0);
+                        }
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Próxima frase',
+                      icon: const Icon(Icons.skip_next),
+                      onPressed: playing ? () => controller.skip(1) : null,
+                    ),
+                    IconButton(
+                      tooltip: 'Parar',
+                      icon: const Icon(Icons.stop),
+                      onPressed: state.status == ListeningStatus.stopped ? null : controller.stop,
+                    ),
+                    const Spacer(),
+                    if (state.voices.length > 1)
+                      PopupMenuButton<TtsVoice>(
+                        tooltip: 'Voz',
+                        icon: const Icon(Icons.record_voice_over_outlined),
+                        onSelected: controller.setVoice,
+                        itemBuilder: (_) => [
+                          for (final v in state.voices)
+                            CheckedPopupMenuItem(value: v, checked: v.name == state.voice, child: Text(v.label)),
+                        ],
+                      ),
+                    PopupMenuButton<double>(
+                      tooltip: 'Velocidade',
+                      initialValue: state.rate,
+                      onSelected: controller.setRate,
+                      itemBuilder: (_) => [for (final r in _rates) PopupMenuItem(value: r, child: Text(_rateLabel(r)))],
+                      child: Padding(padding: const EdgeInsets.all(12), child: Text(_rateLabel(state.rate))),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

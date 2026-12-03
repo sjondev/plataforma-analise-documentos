@@ -29,7 +29,9 @@ e cada limitação fica documentada.
 - **Busca no conteúdo**: `LIKE` no texto das páginas (inclusive OCR), com trecho em volta. Simples e exata; a busca
   semântica continua sendo a do chat (ADR-0005).
 - **Exportação**: Markdown direto e PDF gerado com PdfPig e a fonte Liberation Sans embutida (licença SIL OFL,
-  arquivo incluído), para acentos do português funcionarem sem depender de fontes do servidor.
+  arquivo incluído), para acentos do português funcionarem sem depender de fontes do servidor. Desde a fase 7, a
+  DejaVu Sans (licença Bitstream Vera, arquivo incluído) entra como fonte de apoio para símbolos (✓, ★, ⚠, setas,
+  matemática), e as tabelas saem em grade.
 - **Histórico derivado** das tabelas existentes (documentos, progresso, análises, conversas, flashcards, tentativas,
   comparações, destaques), sem tabela de eventos nova.
 
@@ -37,11 +39,14 @@ e cada limitação fica documentada.
 
 - Geração de flashcards, questionários, modo estudo e comparação só foram validados com a IA simulada dos testes;
   falta validar com uma chave real (Anthropic ou OpenAI).
-- As perguntas de autoavaliação do modo estudo não têm resposta nem correção; correção existe só nos questionários.
+- As perguntas de autoavaliação do modo estudo ganharam gabarito comentado na fase 7 (`analysis@3`, seção `## Gabarito`,
+  escondida até a pessoa pedir). Não há correção automática da resposta escrita; correção existe só nos questionários.
 - Busca no conteúdo é literal (contém o texto), sem ranking por relevância nem sinônimos.
 - Histórico: revisões de flashcards e destaques aparecem agrupados por dia e documento, e só a revisão mais recente
   de cada flashcard conta, porque não guardamos cada revisão individual.
-- O PDF exportado tem formatação simples (títulos, listas, parágrafos); tabelas saem como linhas de texto separadas por `|`, sem grade.
+- O PDF exportado tem formatação simples (títulos, listas, parágrafos e tabelas em grade, sem negrito no meio do
+  texto). Emoji não cabem no PdfPig: os comuns viram o símbolo equivalente (✅ → ✔) e os demais são omitidos; o
+  Markdown exportado mantém todos.
 - Destaques dependem da camada de texto: em página escaneada (só OCR) dá para anotar a página inteira, mas não
   selecionar um trecho.
 

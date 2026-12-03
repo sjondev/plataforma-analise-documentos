@@ -16,6 +16,7 @@ export type Comparison = components['schemas']['ComparisonResponse'];
 export type Dashboard = components['schemas']['DashboardResponse'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type History = components['schemas']['HistoryResponse'];
+export type ReviewStats = components['schemas']['ReviewStatsResponse'];
 
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
 
@@ -97,6 +98,11 @@ export async function reviewFlashcard(id: string, grade: ReviewGrade) {
 }
 
 // Questionários
+
+export async function reviewStats(days = 30, documentId?: string) {
+  const { data } = await api.GET('/api/v1/flashcards/stats', { params: { query: { days, documentId } } });
+  return data!;
+}
 
 export async function listQuizzes(documentId: string) {
   const { data } = await api.GET('/api/v1/documents/{documentId}/quizzes', { params: { path: { documentId } } });

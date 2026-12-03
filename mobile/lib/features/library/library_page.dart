@@ -6,6 +6,7 @@ import '../../core/api/generated/api_client.dart';
 import '../../core/format.dart';
 import '../../core/widgets/common.dart';
 import 'library_controller.dart';
+import 'quick_listen.dart';
 import 'upload.dart';
 
 class LibraryPage extends ConsumerStatefulWidget {
@@ -38,9 +39,17 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(libraryProvider);
     final controller = ref.read(libraryProvider.notifier);
+    final listening = ref.watch(quickListenProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Biblioteca'),
+        actions: [
+          IconButton(
+            tooltip: 'Modo sigiloso: ler um PDF sem enviar ao servidor',
+            icon: const Icon(Icons.lock_outline),
+            onPressed: () => context.push('/sigiloso'),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(112),
           child: Padding(
@@ -93,6 +102,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           Expanded(child: _body(state, controller)),
         ],
       ),
+      // Na barra de baixo, o botão "Enviar PDF" sobe junto e não cobre os controles do Ouvir.
+      bottomNavigationBar: listening == null ? null : QuickListenBar(doc: listening),
     );
   }
 
@@ -138,6 +149,7 @@ class DocumentTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = statusInfo(doc);
     final colors = Theme.of(context).colorScheme;
+    final listening = ref.watch(quickListenProvider.select((d) => d?.id == doc.id));
     final details = [pagesLabel(doc.pageCount), formatBytes(doc.sizeBytes), formatWhen(doc.createdAt)].whereType<String>().join(' · ');
     return ListTile(
       leading: Icon(
@@ -172,12 +184,29 @@ class DocumentTile extends ConsumerWidget {
             ),
         ],
       ),
-      trailing: IconButton(
-        tooltip: doc.isFavorite ? 'Tirar dos favoritos' : 'Favoritar',
-        icon: Icon(doc.isFavorite ? Icons.star : Icons.star_border, color: doc.isFavorite ? Colors.amber.shade700 : null),
-        onPressed: () => ref.read(libraryProvider.notifier).toggleFavorite(doc).catchError((Object e) {
-          if (context.mounted) showError(context, e);
-        }),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canQuickListen(doc))
+            listening
+                ? IconButton.filled(
+                    tooltip: 'Ouvindo agora. Recomeçar de onde parou',
+                    icon: const Icon(Icons.headphones),
+                    onPressed: () => ref.read(quickListenProvider.notifier).start(doc),
+                  )
+                : IconButton.filledTonal(
+                    tooltip: 'Ouvir sem abrir',
+                    icon: const Icon(Icons.play_arrow),
+                    onPressed: () => ref.read(quickListenProvider.notifier).start(doc),
+                  ),
+          IconButton(
+            tooltip: doc.isFavorite ? 'Tirar dos favoritos' : 'Favoritar',
+            icon: Icon(doc.isFavorite ? Icons.star : Icons.star_border, color: doc.isFavorite ? Colors.amber.shade700 : null),
+            onPressed: () => ref.read(libraryProvider.notifier).toggleFavorite(doc).catchError((Object e) {
+              if (context.mounted) showError(context, e);
+            }),
+          ),
+        ],
       ),
       onTap: () => context.push('/documentos/${doc.id}'),
     );

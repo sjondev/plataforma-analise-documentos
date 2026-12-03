@@ -90,10 +90,24 @@ public sealed record CategoryRequest(string Name, string Color);
 
 public sealed record CategoryResponse(Guid Id, string Name, string Color, int DocumentCount, DateTimeOffset CreatedAt);
 
-/// <summary>Uma página onde o termo aparece, com um trecho em volta.</summary>
-public sealed record SearchHit(Guid DocumentId, string Title, int Page, string Snippet);
+/// <summary>Por que a página apareceu na busca.</summary>
+public enum SearchMatch
+{
+    /// <summary>Tem a frase exata (sem diferenciar acentos e maiúsculas).</summary>
+    Exact,
 
-public sealed record SearchResponse(string Query, IReadOnlyList<SearchHit> Hits, bool Truncated);
+    /// <summary>Tem as palavras, mas não a frase inteira junta.</summary>
+    Words,
+
+    /// <summary>Não tem as palavras, mas fala do mesmo assunto (busca por sentido).</summary>
+    Meaning,
+}
+
+/// <summary>Uma página encontrada, com um trecho em volta, na ordem de relevância.</summary>
+public sealed record SearchHit(Guid DocumentId, string Title, int Page, string Snippet, SearchMatch Match);
+
+/// <summary>Resultado da busca. <c>MeaningAvailable</c> = false quando a busca por sentido estava fora do ar.</summary>
+public sealed record SearchResponse(string Query, IReadOnlyList<SearchHit> Hits, bool Truncated, bool MeaningAvailable);
 
 public sealed record FavoriteRequest(bool IsFavorite);
 
@@ -164,3 +178,6 @@ public sealed class CategoryRequestValidator : AbstractValidator<CategoryRequest
         RuleFor(r => r.Color).NotEmpty().Must(c => Category.Colors.Contains(c)).WithMessage("Cor inválida.");
     }
 }
+
+/// <summary>Linhas e palavras reconhecidas pelo OCR numa página, com posições relativas (0 a 1, a partir do topo).</summary>
+public sealed record OcrLayoutResponse(int Page, IReadOnlyList<OcrLine> Lines);

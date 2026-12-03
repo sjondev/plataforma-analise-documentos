@@ -10,6 +10,7 @@ import { ActivityList } from '../features/study/ActivityList';
 import { getHistory } from '../features/study/api';
 import { studyKeys, useDue } from '../features/study/hooks';
 import { ReviewSession } from '../features/study/ReviewSession';
+import { ReviewStatsCard } from '../features/study/ReviewStatsCard';
 import { errorMessage } from '../services/api/errors';
 import styles from './StudyPage.module.css';
 
@@ -75,6 +76,11 @@ export function StudyPage() {
           </div>
         </Card>
       )}
+
+      <section aria-labelledby="desempenho" className={styles.section}>
+        <h2 id="desempenho">Desempenho nos últimos 30 dias</h2>
+        <ReviewStatsCard />
+      </section>
 
       <section aria-labelledby="historico" className={styles.section}>
         <h2 id="historico">Histórico</h2>

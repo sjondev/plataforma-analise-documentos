@@ -603,6 +603,9 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.Property<double?>("OcrConfidence")
                         .HasColumnType("float");
 
+                    b.Property<string>("OcrLayoutJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -917,6 +920,40 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.ToTable("Flashcards", "app");
                 });
 
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Study.FlashcardReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FlashcardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("IntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FlashcardId", "ReviewedAt");
+
+                    b.HasIndex("OwnerId", "ReviewedAt");
+
+                    b.ToTable("FlashcardReviews", "app");
+                });
+
             modelBuilder.Entity("AnaliseDocumentos.Domain.Study.Quiz", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1095,6 +1132,37 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.HasIndex("DocumentId", "CreatedAt");
 
                     b.ToTable("StudyGenerations", "app");
+                });
+
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Users.TermAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Term", "Version");
+
+                    b.ToTable("TermAcceptances", "app");
                 });
 
             modelBuilder.Entity("AnaliseDocumentos.Domain.Users.UserSession", b =>
@@ -1750,6 +1818,15 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Study.FlashcardReview", b =>
+                {
+                    b.HasOne("AnaliseDocumentos.Domain.Study.Flashcard", null)
+                        .WithMany()
+                        .HasForeignKey("FlashcardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AnaliseDocumentos.Domain.Study.Quiz", b =>
                 {
                     b.HasOne("AnaliseDocumentos.Domain.Documents.Document", null)
@@ -1782,6 +1859,15 @@ namespace AnaliseDocumentos.Infrastructure.Persistence.Migrations
                     b.HasOne("AnaliseDocumentos.Domain.Documents.Document", null)
                         .WithMany()
                         .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AnaliseDocumentos.Domain.Users.TermAcceptance", b =>
+                {
+                    b.HasOne("AnaliseDocumentos.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

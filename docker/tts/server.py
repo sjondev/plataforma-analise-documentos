@@ -51,12 +51,17 @@ NOISE_SCALE = os.environ.get("NOISE_SCALE", "")
 NOISE_W = os.environ.get("NOISE_W", "")
 # Volume: todas as frases (e todas as partes do documento) saem no mesmo nível, em dBFS RMS da fala.
 TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
-# Som do "r" no fim de sílaba ("porta", "falar"). A voz usa o "r" fraco (tepe, como no interior de SP):
-#   forte   = "r" forte/aspirado, como no Rio e na maior parte do Brasil (padrão)
-#   caipira = "r" retroflexo do interior
-#   fraco   = como a voz foi treinada
-R_STYLE = os.environ.get("R_STYLE", "forte").strip().lower()
-_R_SOUND = {"forte": "x", "caipira": "ɻ"}.get(R_STYLE)
+# Som do "r" no fim de sílaba ("porta", "tarde"). A voz foi treinada com o "r" fraco (tepe), que quase some:
+#   forte-longo = "r" forte e mais longo, bem audível (padrão)
+#   forte       = "r" forte/aspirado, como no Rio
+#   vibrante    = "r" vibrado (rolado)
+#   caipira     = "r" retroflexo do interior
+#   fraco       = como a voz foi treinada
+R_STYLE = os.environ.get("R_STYLE", "forte-longo").strip().lower()
+_R_SOUND = {"forte-longo": ["x", "x"], "forte": ["x"], "vibrante": ["r"], "caipira": ["ɻ"]}.get(R_STYLE)
+# "m" e "n" no fim de sílaba ("também", "ninguém", "campo") mais longos, para não sumirem na voz sintética.
+STRONG_NASALS = os.environ.get("STRONG_NASALS", "1").strip().lower() not in ("0", "false", "nao", "não")
+_NASALS = {"m", "n", "ŋ"}
 _VOWELS = set("aeiouɐɛɔɪʊəãõẽĩũy")
 _STRESS = {"ˈ", "ˌ"}
 CEILING = 10 ** (-1.0 / 20)  # pico máximo de -1 dBFS, sem estalos de saturação no MP3
@@ -126,23 +131,26 @@ def _fade(audio: np.ndarray, rate: int) -> np.ndarray:
     return audio
 
 
+def _coda(phonemes: list[str], i: int) -> bool:
+    """Se o fonema i fecha a sílaba: não vem vogal depois (pulando acento e um espaço, como em "amor e")."""
+    j = i + 1
+    if j < len(phonemes) and phonemes[j] == " ":
+        j += 1
+    while j < len(phonemes) and phonemes[j] in _STRESS:
+        j += 1
+    return not (j < len(phonemes) and phonemes[j] in _VOWELS)
+
+
 def _strong_r(phonemes: list[str]) -> list[str]:
-    """Troca o "r" fraco (ɾ) do fim de sílaba pelo forte. Antes de vogal (\"caro\", \"amor e\") continua fraco, como na fala."""
-    if _R_SOUND is None:
-        return phonemes
-    out = list(phonemes)
+    """Reforça o "r" (ɾ) e o "m"/"n" do fim de sílaba. Antes de vogal ("caro", "amor e") fica como está, como na fala."""
+    out: list[str] = []
     for i, p in enumerate(phonemes):
-        if p != "ɾ":
-            continue
-        j = i + 1
-        if j < len(phonemes) and phonemes[j] == " ":
-            j += 1  # "amor e" -> liga com a vogal da palavra seguinte
-        while j < len(phonemes) and phonemes[j] in _STRESS:
-            j += 1
-        if j < len(phonemes) and phonemes[j] in _VOWELS:
-            continue
-        # Depois de consoante em grupo ("prato", "Brasil") o ɾ vem antes de vogal e já foi mantido acima.
-        out[i] = _R_SOUND
+        if p == "ɾ" and _R_SOUND is not None and _coda(phonemes, i):
+            out.extend(_R_SOUND)
+        elif p in _NASALS and STRONG_NASALS and _coda(phonemes, i):
+            out.extend([p, p])
+        else:
+            out.append(p)
     return out
 
 

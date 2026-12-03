@@ -1,6 +1,9 @@
 import { expect, signUpAndLogin, test, uploadPdf } from "./helpers";
 
-/** Troca a voz do navegador por uma falsa, que só anota o que leria e termina cada frase em 50 ms. */
+/**
+ * Troca a voz do navegador por uma falsa, que só anota o que leria e termina cada frase em 150 ms (o PDF do teste tem
+ * 13 frases: dá tempo de pausar antes do fim).
+ */
 async function fakeSpeech(page: import("@playwright/test").Page) {
   await page.addInitScript(() => {
     const spoken: string[] = [];
@@ -35,7 +38,7 @@ async function fakeSpeech(page: import("@playwright/test").Page) {
       spoken.push(u.text);
       timer = setTimeout(
         () => u.onend?.(new Event("end") as SpeechSynthesisEvent),
-        50,
+        150,
       );
     };
   });
@@ -72,17 +75,19 @@ test("ouvir um PDF direto da biblioteca, sem abrir, e continuar de onde parou", 
     dock.getByRole("button", { name: "Ouvir", exact: true }),
   ).toBeVisible();
 
-  // A posição foi salva no progresso: abrir de novo continua dali, não do começo.
+  // A posição foi salva no progresso: abrir de novo continua dali, não do começo. A pausa pode cair na primeira
+  // frase de uma página (frase 0 da página 3, por exemplo), então "depois do começo" é página > 1 ou frase > 0.
   await expect
     .poll(async () => {
       const p = (await (
         await page.request.get(`/api/v1/documents/${doc.id}/progress`)
       ).json()) as {
+        currentPage: number;
         listeningSentence: number | null;
       };
-      return p.listeningSentence ?? 0;
+      return p.currentPage > 1 || (p.listeningSentence ?? 0) > 0;
     })
-    .toBeGreaterThan(0);
+    .toBe(true);
   await dock.getByRole("button", { name: "Fechar o ouvir" }).click();
   await expect(dock).toBeHidden();
 

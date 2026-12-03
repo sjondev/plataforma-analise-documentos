@@ -170,6 +170,9 @@ services:
   tts:
     build:
       context: ./docker/tts
+    environment:
+      # Som do "r" no fim de sílaba ("porta", "falar"): forte (padrão), caipira ou fraco.
+      R_STYLE: "${TTS_R_STYLE:-forte}"
     networks: [dados]
     read_only: true
     tmpfs:

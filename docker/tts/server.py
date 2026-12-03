@@ -51,6 +51,14 @@ NOISE_SCALE = os.environ.get("NOISE_SCALE", "")
 NOISE_W = os.environ.get("NOISE_W", "")
 # Volume: todas as frases (e todas as partes do documento) saem no mesmo nível, em dBFS RMS da fala.
 TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
+# Som do "r" no fim de sílaba ("porta", "falar"). A voz usa o "r" fraco (tepe, como no interior de SP):
+#   forte   = "r" forte/aspirado, como no Rio e na maior parte do Brasil (padrão)
+#   caipira = "r" retroflexo do interior
+#   fraco   = como a voz foi treinada
+R_STYLE = os.environ.get("R_STYLE", "forte").strip().lower()
+_R_SOUND = {"forte": "x", "caipira": "ɻ"}.get(R_STYLE)
+_VOWELS = set("aeiouɐɛɔɪʊəãõẽĩũy")
+_STRESS = {"ˈ", "ˌ"}
 CEILING = 10 ** (-1.0 / 20)  # pico máximo de -1 dBFS, sem estalos de saturação no MP3
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -118,6 +126,37 @@ def _fade(audio: np.ndarray, rate: int) -> np.ndarray:
     return audio
 
 
+def _strong_r(phonemes: list[str]) -> list[str]:
+    """Troca o "r" fraco (ɾ) do fim de sílaba pelo forte. Antes de vogal (\"caro\", \"amor e\") continua fraco, como na fala."""
+    if _R_SOUND is None:
+        return phonemes
+    out = list(phonemes)
+    for i, p in enumerate(phonemes):
+        if p != "ɾ":
+            continue
+        j = i + 1
+        if j < len(phonemes) and phonemes[j] == " ":
+            j += 1  # "amor e" -> liga com a vogal da palavra seguinte
+        while j < len(phonemes) and phonemes[j] in _STRESS:
+            j += 1
+        if j < len(phonemes) and phonemes[j] in _VOWELS:
+            continue
+        # Depois de consoante em grupo ("prato", "Brasil") o ɾ vem antes de vogal e já foi mantido acima.
+        out[i] = _R_SOUND
+    return out
+
+
+def _sentences(voice: PiperVoice, text: str, config: SynthesisConfig):
+    """Áudio (float) e fonemas de cada frase, com o ajuste do "r"."""
+    for phonemes in voice.phonemize(text):
+        if not phonemes:
+            continue
+        phonemes = _strong_r(phonemes)
+        result = voice.phoneme_ids_to_audio(voice.phonemes_to_ids(phonemes), config)
+        audio = result[0] if isinstance(result, tuple) else result
+        yield np.asarray(audio, dtype=np.float32), phonemes
+
+
 def _pause_after(phonemes: list[str]) -> float:
     last = next((p for p in reversed(phonemes) if p.strip()), "")
     if last in ("?", "!"):
@@ -171,16 +210,15 @@ def render(text: str, voice: PiperVoice, speed: float) -> np.ndarray:
     pieces: list[np.ndarray] = []
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
     for index, paragraph in enumerate(paragraphs):
-        sentences = list(voice.synthesize(paragraph, syn_config=config))
-        for position, chunk in enumerate(sentences):
-            audio = chunk.audio_float_array.astype(np.float32)
+        sentences = list(_sentences(voice, paragraph, config))
+        for position, (audio, phonemes) in enumerate(sentences):
             audio = _fade(_trim(audio - audio.mean(), rate), rate)
             if audio.size == 0:
                 continue
             pieces.append(audio)
             last_of_paragraph = position == len(sentences) - 1
             if not last_of_paragraph:
-                pieces.append(silence(_pause_after(chunk.phonemes)))
+                pieces.append(silence(_pause_after(phonemes)))
         if index < len(paragraphs) - 1:
             pieces.append(silence(PARAGRAPH_SILENCE))
     # Pausa final curta: as partes de um documento longo são emendadas uma depois da outra.

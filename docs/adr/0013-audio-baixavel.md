@@ -67,6 +67,8 @@ milhares, porcentagem, ordinais (1º, 2ª), incisos em romano e siglas (CPF, INS
 | Pausas todas iguais (soa como máquina) | Pausa conforme a pontuação: ~0,3 s (vírgula, frase cortada), ~0,35 s (dois-pontos), ~0,4 s (ponto), ~0,55 s (pergunta, exclamação) e ~0,85 s entre parágrafos, com uma pequena variação (sempre a mesma para o mesmo texto) |
 | Fala apressada | Ritmo 6% mais calmo que o padrão da voz (`BASE_LENGTH_SCALE`); em velocidade maior as pausas encurtam menos que a fala |
 | Volume que muda de frase para frase e de uma parte do documento para outra | A voz não normaliza frase a frase; o texto todo é levado ao mesmo nível de fala (-19 dBFS), com limitador suave (pico -1 dBFS) |
+| "R" fraco no fim de sílaba ("porta", "falar") | A voz foi treinada com o "r" fraco (tepe). O serviço troca pelo "r" forte nos fonemas antes de gerar (`R_STYLE=forte`, padrão; `caipira` ou `fraco`). Antes de vogal ("caro", "amor e") continua fraco, como na fala |
+| CPF, RG, CNPJ e CEP lidos como números grandes ("493 milhões...") | Dígito a dígito, por grupos: "4 9 3, 8 2 4, 8 3 8, traço 7 0". Também no "Ouvir" ao vivo |
 | Silêncios desiguais e estalos entre frases | Silêncio das pontas de cada frase cortado e rampa de 8 ms, então só fica a pausa escolhida |
 
 Os valores das pausas, do ritmo e do volume são variáveis de ambiente do container `tts` (`docker/tts/server.py`).

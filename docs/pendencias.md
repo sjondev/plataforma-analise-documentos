@@ -37,6 +37,12 @@ Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas aind
       muda (ADR-0012). Android bloqueia captura (FLAG_SECURE); iPhone só detecta e avisa; navegador não bloqueia.
       Testado no Chromium (nenhum dado do PDF sai do navegador) e com testes do app. Falta conferir no emulador
       Android (bloqueio de captura) e num iPhone (aviso de captura), que não dá para rodar neste ambiente.
+- [x] **Ouvir direto da biblioteca**: botão de play em cada PDF pronto (web e app) lê em voz alta sem abrir o
+      documento, de onde a pessoa parou, numa barra presa embaixo da lista (pausar, frase anterior/próxima, velocidade,
+      voz, "Abrir" e fechar). Salva a posição como o leitor. Testado de ponta a ponta no Chromium (voz simulada) e com
+      teste do app. Limites: na web a leitura para ao sair da biblioteca e com a tela do celular apagada (limite da voz
+      do navegador); no app, continuar com o app em segundo plano ou a tela apagada ainda precisa ser conferido no
+      emulador. O botão de baixar o áudio do PDF na biblioteca entra junto com o áudio baixável (Fase 8).
 - [ ] **Voz paga para o "Ouvir"** (ex.: vozes neurais de um provedor de TTS), como opção para vender a um cliente.
       Hoje usa a voz grátis do aparelho.
 

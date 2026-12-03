@@ -64,6 +64,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Comparison> Comparisons => Set<Comparison>();
 
+    public DbSet<DocumentAudio> DocumentAudios => Set<DocumentAudio>();
+
     /// <summary>Chaves que protegem cookies e tokens. Ficam no banco para sobreviver a reinícios e funcionar com várias instâncias.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

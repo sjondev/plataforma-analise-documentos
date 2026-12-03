@@ -41,6 +41,14 @@ public sealed class WorkerOptions
     [Range(typeof(TimeSpan), "00:00:10", "02:00:00")]
     public TimeSpan DocumentTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>Áudios gerados ao mesmo tempo por processo (cada um usa o serviço de voz, que é pesado em CPU).</summary>
+    [Range(1, 16)]
+    public int ConcurrentAudioJobs { get; set; } = 1;
+
+    /// <summary>Tempo máximo para gerar um áudio (um livro inteiro numa CPU modesta leva algumas horas).</summary>
+    [Range(typeof(TimeSpan), "00:01:00", "24:00:00")]
+    public TimeSpan AudioJobTimeout { get; set; } = TimeSpan.FromHours(6);
+
     /// <summary>Intervalo mínimo entre avisos de progresso enviados ao navegador.</summary>
     public TimeSpan ProgressInterval { get; set; } = TimeSpan.FromMilliseconds(400);
 }

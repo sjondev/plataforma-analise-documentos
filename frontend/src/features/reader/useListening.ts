@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPages } from '../documents/api';
 import { portugueseVoices, speechSupported, splitSentences } from './speech';
+import { speakable } from './speakable';
 
 export type ListeningStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'finished';
 
@@ -112,7 +113,7 @@ export function useListening(documentId: string, pageCount: number, onPosition: 
       setSentence(text);
       onPositionRef.current(next);
 
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(speakable(text));
       utterance.lang = 'pt-BR';
       utterance.rate = state.current.rate;
       const allowed = portugueseVoices(localVoicesOnly);

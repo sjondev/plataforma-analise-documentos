@@ -53,5 +53,7 @@ public interface IAppDbContext
 
     DbSet<Comparison> Comparisons { get; }
 
+    DbSet<DocumentAudio> DocumentAudios { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -112,6 +112,12 @@ Rotas que alteram dados exigem o cabeçalho `X-XSRF-TOKEN`.
 | `DELETE /api/v1/documents/{id}/bookmarks/{bookmarkId}` | Remove marcador | 204, 404 |
 | `GET/POST /api/v1/folders`, `PUT/DELETE /api/v1/folders/{id}` | Pastas (um nível de subpasta). Apagar pasta não apaga documentos | 200, 201, 204, 404, 409 |
 | `GET /api/v1/tags` | Etiquetas com contagem | 200 |
+| `GET /api/v1/audio/status` | Serviço de voz no ar e vozes disponíveis | 200 |
+| `GET/POST /api/v1/documents/{id}/audios` | Áudios baixáveis do documento; pede um novo (inteiro, capítulo ou páginas) | 200, 202, 400, 404, 409, 503 |
+| `GET /api/v1/documents/{id}/audios/{audioId}` e `.../file` | Situação do áudio e o MP3 (com `Range`) | 200, 206, 404, 409, 416 |
+| `POST .../audios/{audioId}/retry`, `DELETE .../audios/{audioId}` | Tenta de novo um áudio com falha; apaga | 202, 204, 404, 409 |
+
+Fluxo e regras do áudio baixável: [`docs/api/rotas.md`](../docs/api/rotas.md#41-áudio-baixável-do-ouvir-melhoria-da-fase-8) e [ADR-0013](../docs/adr/0013-audio-baixavel.md).
 
 ## Configuração
 
@@ -141,6 +147,12 @@ em produção, variáveis de ambiente ou o cofre de segredos da cloud.
 | `Documents__MaxPages` | não | Máximo de páginas por PDF (padrão 3000) |
 | `Worker__ConcurrentDocuments` | não | Documentos processados ao mesmo tempo por worker (padrão 2) |
 | `Worker__DocumentTimeout` | não | Tempo máximo por documento (padrão `00:10:00`) |
+| `Tts__Provider` | não | Voz do áudio baixável: `Local` (Piper no container `tts`, padrão) ou `Http` (serviço de voz externo) |
+| `Tts__LocalUrl` | não | Endereço do container `tts` (padrão `http://tts:8080`) |
+| `Tts__HttpUrl` / `Tts__HttpApiKey` | se `Http` | Endereço e chave (Bearer) do serviço de voz externo |
+| `Audio__MaxCharactersPerAudio` | não | Texto máximo por áudio (padrão 1.000.000 ≈ 17 h) |
+| `Audio__MaxActivePerUser` | não | Áudios na fila ou sendo gerados por pessoa (padrão 3) |
+| `Worker__ConcurrentAudioJobs` / `Worker__AudioJobTimeout` | não | Áudios ao mesmo tempo por worker (padrão 1) e tempo máximo (padrão `06:00:00`) |
 
 Exemplo com user-secrets:
 
@@ -170,7 +182,8 @@ cd backend
 dotnet test
 ```
 
-Os testes de integração sobem SQL Server, Redis, RabbitMQ, SeaweedFS e ClamAV reais com Testcontainers, e rodam o
+Os testes de integração sobem SQL Server, Redis, RabbitMQ, SeaweedFS, ClamAV e o serviço de voz (`docker/tts`, construído
+na hora; `TTS_TEST_IMAGE=<imagem>` usa uma já pronta) reais com Testcontainers, e rodam o
 worker de verdade no mesmo processo; então o Docker precisa estar rodando. Incluem acesso de outro usuário (IDOR),
 o arquivo de teste de vírus EICAR, arquivo acima do limite, PDF corrompido, retomada e o canal em tempo real.
 

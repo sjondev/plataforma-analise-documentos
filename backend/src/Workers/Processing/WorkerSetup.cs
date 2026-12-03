@@ -42,6 +42,8 @@ public static class WorkerSetup
                     x.AddConsumer<IndexDocumentConsumer>(typeof(IndexJobDefinition<IndexDocumentConsumer>));
                     x.AddConsumer<IndexDocumentFaultConsumer>();
                     x.AddConsumer<DeleteDocumentIndexConsumer>(typeof(IndexJobDefinition<DeleteDocumentIndexConsumer>));
+                    x.AddConsumer<GenerateDocumentAudioConsumer>(typeof(AudioJobDefinition<GenerateDocumentAudioConsumer>));
+                    x.AddConsumer<GenerateDocumentAudioFaultConsumer>();
                 }
 
                 if (ai)
@@ -54,6 +56,9 @@ public static class WorkerSetup
                     x.AddConsumer<RunStudyGenerationFaultConsumer>();
                     x.AddConsumer<RunComparisonConsumer>(typeof(AiJobDefinition<RunComparisonConsumer>));
                     x.AddConsumer<RunComparisonFaultConsumer>();
+                    // Áudio com voz online (paga ou serviço externo): precisa de internet, por isso fica no worker de IA.
+                    x.AddConsumer<GenerateOnlineDocumentAudioConsumer>(typeof(AudioJobDefinition<GenerateOnlineDocumentAudioConsumer>));
+                    x.AddConsumer<GenerateOnlineDocumentAudioFaultConsumer>();
                 }
             });
         return services;

@@ -52,12 +52,12 @@ NOISE_W = os.environ.get("NOISE_W", "")
 # Volume: todas as frases (e todas as partes do documento) saem no mesmo nível, em dBFS RMS da fala.
 TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
 # Som do "r" no fim de sílaba ("porta", "tarde"). A voz foi treinada com o "r" fraco (tepe), que quase some:
-#   forte-longo = "r" forte e mais longo, bem audível (padrão)
+#   forte-longo = "r" forte e mais longo, bem audível
 #   forte       = "r" forte/aspirado, como no Rio
-#   vibrante    = "r" vibrado (rolado)
+#   vibrante    = "r" vibrado (rolado), o mais audível (padrão)
 #   caipira     = "r" retroflexo do interior
 #   fraco       = como a voz foi treinada
-R_STYLE = os.environ.get("R_STYLE", "forte-longo").strip().lower()
+R_STYLE = os.environ.get("R_STYLE", "vibrante").strip().lower()
 _R_SOUND = {"forte-longo": ["x", "x"], "forte": ["x"], "vibrante": ["r"], "caipira": ["ɻ"]}.get(R_STYLE)
 # "m" e "n" no fim de sílaba ("também", "ninguém", "campo") mais longos, para não sumirem na voz sintética.
 STRONG_NASALS = os.environ.get("STRONG_NASALS", "1").strip().lower() not in ("0", "false", "nao", "não")

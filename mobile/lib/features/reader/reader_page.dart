@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/sync/pending_sync.dart';
 import '../../core/widgets/common.dart';
 import '../document/document_providers.dart';
+import '../library/quick_listen.dart';
 import 'listening.dart';
 
 /// Leitor do PDF com a função "Ouvir". Abre na página salva (ou na pedida pelo link `?pagina=N`)
@@ -228,6 +229,11 @@ class _ListenBarState extends ConsumerState<ListenBar> {
                     tooltip: playing ? 'Pausar' : 'Ouvir',
                     icon: Icon(playing ? Icons.pause : Icons.play_arrow),
                     onPressed: () {
+                      // Só uma leitura por vez: para o que estiver tocando pela biblioteca (outro documento).
+                      final quick = ref.read(quickListenProvider);
+                      if (!playing && quick != null && quick.id != widget.args.documentId) {
+                        unawaited(ref.read(quickListenProvider.notifier).close());
+                      }
                       if (playing) {
                         controller.pause();
                       } else if (state.status == ListeningStatus.paused && state.page == widget.currentPage) {

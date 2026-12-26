@@ -172,7 +172,7 @@ public sealed class AudioService(
 
         if (audio.IsPaid)
         {
-            // O áudio falho não conta na cota; ao tentar de novo, volta a contar.
+            // O que o áudio falho já enviou continua contando; tentar de novo soma a estimativa dele outra vez.
             var used = await PaidCharactersThisMonthAsync(audio.OwnerId, ct);
             var limit = options.Value.PaidCharactersPerUserPerMonth;
             if (used + audio.CharacterCount > limit)
@@ -263,13 +263,25 @@ public sealed class AudioService(
             : publisher.PublishAsync(new GenerateDocumentAudio(audio.Id, audio.OwnerId), ct);
 
     /// <summary>Caracteres das vozes pagas no mês corrente (UTC), contando os áudios na fila pela estimativa. Falhas não contam.</summary>
+    /// <summary>Operação do registro de uso (tabela AiUsage) para os caracteres enviados à voz paga.</summary>
+    public const string PaidUsageOperation = "tts";
+
+    /// <summary>
+    /// Caracteres da voz paga no mês: o que já foi enviado (registro de uso, que não some quando o áudio ou o documento
+    /// é apagado) mais a estimativa dos áudios pagos ainda na fila ou sendo gerados. Durante a geração a parte já
+    /// enviada conta duas vezes; fica a favor do limite.
+    /// </summary>
     private async Task<int> PaidCharactersThisMonthAsync(Guid ownerId, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-        return await db.DocumentAudios
-            .Where(a => a.OwnerId == ownerId && a.IsPaid && a.CreatedAt >= monthStart && a.Status != AudioStatus.Failed)
+        var sent = await db.AiUsages
+            .Where(u => u.UserId == ownerId && u.Operation == PaidUsageOperation && u.CreatedAt >= monthStart)
+            .SumAsync(u => u.InputTokens, ct);
+        var pending = await db.DocumentAudios
+            .Where(a => a.OwnerId == ownerId && a.IsPaid && (a.Status == AudioStatus.Queued || a.Status == AudioStatus.Generating))
             .SumAsync(a => a.CharacterCount, ct);
+        return (int)Math.Min(int.MaxValue, sent + pending);
     }
 
     private async Task<DocumentAudio> FindOwnedAsync(Guid documentId, Guid audioId, CancellationToken ct)

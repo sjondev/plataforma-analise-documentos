@@ -1,5 +1,6 @@
 using AnaliseDocumentos.Application.Common.Persistence;
 using AnaliseDocumentos.Application.Common.Storage;
+using AnaliseDocumentos.Domain.Analysis;
 using AnaliseDocumentos.Domain.Documents;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -74,6 +75,15 @@ public sealed partial class AudioGenerator(
                 for (var i = 0; i < parts.Count; i++)
                 {
                     var speech = await tts.SynthesizeAsync(parts[i], audio.Voice, audio.Speed, ct);
+                    if (audio.IsPaid)
+                    {
+                        // Voz paga: cada parte enviada é cobrada, mesmo se o áudio for apagado ou falhar depois. O
+                        // registro fica no uso (sem ligação com o áudio nem com o documento), base da cota mensal.
+                        db.AiUsages.Add(new AiUsage(audio.OwnerId, AudioService.PaidUsageOperation, audio.Provider, audio.Voice,
+                            parts[i].Length, 0, 0m, null, clock.GetUtcNow()));
+                        await db.SaveChangesAsync(CancellationToken.None);
+                    }
+
                     await file.WriteAsync(speech.Mp3, ct);
                     seconds += speech.Seconds;
                     done += parts[i].Length;

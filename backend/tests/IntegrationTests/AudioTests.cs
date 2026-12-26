@@ -34,14 +34,14 @@ public sealed class AudioTests(PlatformFactory factory)
         status.GetProperty("available").GetBoolean().Should().BeTrue(status.ToString());
         status.GetProperty("provider").GetString().Should().Be("Local");
         status.GetProperty("voices").EnumerateArray().Select(v => v.GetProperty("id").GetString())
-            .Should().Contain("pt_BR-faber-medium");
+            .Should().Contain("pt_BR-cadu-medium");
 
         var response = await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/documents/{doc.Id()}/audios", new { });
         response.StatusCode.Should().Be(HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
         var audio = await response.Content.ReadFromJsonAsync<JsonElement>();
         audio.GetProperty("pageStart").GetInt32().Should().Be(1);
         audio.GetProperty("pageEnd").GetInt32().Should().Be(3);
-        audio.GetProperty("voice").GetString().Should().Be("pt_BR-faber-medium");
+        audio.GetProperty("voice").GetString().Should().Be("pt_BR-cadu-medium");
 
         var ready = await WaitAudioAsync(client, doc.Id(), audio.Id());
         ready.GetProperty("status").GetString().Should().Be("Ready", ready.ToString());
@@ -163,7 +163,7 @@ public sealed class AudioTests(PlatformFactory factory)
         // As vozes pagas aparecem marcadas, mas a padrão continua a grátis.
         var status = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/audio/status");
         var voices = status.GetProperty("voices").EnumerateArray().ToList();
-        voices.Single(v => v.GetProperty("isDefault").GetBoolean()).GetProperty("id").GetString().Should().Be("pt_BR-faber-medium");
+        voices.Single(v => v.GetProperty("isDefault").GetBoolean()).GetProperty("id").GetString().Should().Be("pt_BR-cadu-medium");
         var paid = voices.Single(v => v.GetProperty("id").GetString() == "azure:pt-BR-FranciscaNeural");
         paid.GetProperty("isPaid").GetBoolean().Should().BeTrue();
         status.GetProperty("paidQuota").GetProperty("usedCharacters").GetInt32().Should().Be(0);
@@ -184,7 +184,13 @@ public sealed class AudioTests(PlatformFactory factory)
 
         // O que foi gasto entra na cota; outro trecho passaria do limite do mês (300 caracteres no teste).
         status = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/audio/status");
-        status.GetProperty("paidQuota").GetProperty("usedCharacters").GetInt32().Should().BeGreaterThan(100);
+        var used = status.GetProperty("paidQuota").GetProperty("usedCharacters").GetInt32();
+        used.Should().BeGreaterThan(100);
+
+        // Apagar o áudio não devolve a cota: a voz paga já cobrou pelo que foi enviado.
+        (await client.SendJsonAsync(HttpMethod.Delete, $"{url}/{audio.Id()}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        status = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/audio/status");
+        status.GetProperty("paidQuota").GetProperty("usedCharacters").GetInt32().Should().Be(used);
         var over = await client.SendJsonAsync(HttpMethod.Post, url, new { pageStart = 3, pageEnd = 3, voice = "azure:pt-BR-FranciscaNeural" });
         over.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         (await over.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("tts_quota_exceeded");

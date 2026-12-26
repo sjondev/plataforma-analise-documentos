@@ -262,7 +262,6 @@ public sealed class AudioService(
             ? publisher.PublishAsync(new GenerateOnlineDocumentAudio(audio.Id, audio.OwnerId), ct)
             : publisher.PublishAsync(new GenerateDocumentAudio(audio.Id, audio.OwnerId), ct);
 
-    /// <summary>Caracteres das vozes pagas no mês corrente (UTC), contando os áudios na fila pela estimativa. Falhas não contam.</summary>
     /// <summary>Operação do registro de uso (tabela AiUsage) para os caracteres enviados à voz paga.</summary>
     public const string PaidUsageOperation = "tts";
 

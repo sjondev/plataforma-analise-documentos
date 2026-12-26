@@ -45,6 +45,7 @@ rastreio (`traceId`) que abre o caminho inteiro da requisição em Explore → T
 | Página "sem texto" num PDF escaneado | OCR indisponível (a imagem do worker sem Tesseract) ou digitalização ilegível. | O relatório de cobertura do documento mostra o motivo por página. |
 | Chat mostra "Preparando a busca deste documento…" por muito tempo | O índice de busca ainda está sendo montado. É o passo mais lento: ~10 min para 1.500 páginas com embeddings na CPU. | Aguarde. Se aparecer "A última tentativa falhou", use "Preparar busca" (ou "Refazer índice de busca" no relatório de cobertura). Para acelerar: mais CPU no serviço `embeddings` ou embeddings por API. |
 | Link com `?pagina=N` abre na página 1 | Corrigido na fase 5 (o leitor espera o zoom antes de pular). | Atualize o app (o service worker troca a versão na próxima abertura). |
+| Áudio longo recomeça do zero depois de uns 30 min (só em instalação que já rodava o áudio baixável antes da correção de dez/2026) | A fila de áudio foi criada antes de ganhar o limite próprio (`x-consumer-timeout`). O RabbitMQ aceita a declaração nova sem erro, mas mantém o limite antigo de 30 min. | Uma vez só, com as filas vazias e nenhum áudio sendo gerado: `docker compose stop worker worker-ai`, apague as filas `generate-document-audio` e `generate-online-document-audio` no painel do RabbitMQ (Queues → Delete) e `docker compose start worker worker-ai`. Elas são recriadas com o limite certo. |
 
 ## Inteligência artificial
 

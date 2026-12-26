@@ -8,9 +8,12 @@ interface Props {
   onCitation?: (n: number) => void;
   /** Clique numa página citada numa análise ([p. 12] ou [p. 12–14]). */
   onPage?: (page: number) => void;
+  /** Clique numa referência de comparação ([D2 p. 5]): documento N da comparação, página. */
+  onDocPage?: (documentNumber: number, page: number) => void;
 }
 
-const INLINE = /(\*\*[^*]+\*\*)|\[(\d+(?:\s*,\s*\d+)*)\]|\[(?:p|pp|pág)\.?\s*(\d+)(?:\s*[–-]\s*(\d+))?\]/g;
+const INLINE =
+  /(\*\*[^*]+\*\*)|\[(\d+(?:\s*,\s*\d+)*)\]|\[(?:p|pp|pág)\.?\s*(\d+)(?:\s*[–-]\s*(\d+))?\]|\[D(\d+)\s*(?:p|pp|pág)\.?\s*(\d+)(?:\s*[–-]\s*(\d+))?\]/g;
 
 function inline(text: string, props: Props): ReactNode[] {
   const out: ReactNode[] = [];
@@ -47,6 +50,27 @@ function inline(text: string, props: Props): ReactNode[] {
             className={styles.pageRef}
             onClick={() => props.onPage!(page)}
             aria-label={`Ir para a página ${page}`}
+          >
+            {label}
+          </button>
+        ) : (
+          <span key={key} className={styles.pageRef}>
+            {label}
+          </span>
+        ),
+      );
+    } else if (match[5]) {
+      const docNumber = Number(match[5]);
+      const page = Number(match[6]);
+      const label = `D${docNumber} p. ${page}${match[7] ? `–${match[7]}` : ''}`;
+      out.push(
+        props.onDocPage ? (
+          <button
+            key={key}
+            type="button"
+            className={styles.pageRef}
+            onClick={() => props.onDocPage!(docNumber, page)}
+            aria-label={`Abrir o documento ${docNumber} na página ${page}`}
           >
             {label}
           </button>

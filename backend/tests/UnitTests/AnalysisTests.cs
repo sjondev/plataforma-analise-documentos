@@ -161,12 +161,13 @@ public sealed class PromptTests
     [InlineData(AnalysisMode.Technical, "ANÁLISE TÉCNICA")]
     [InlineData(AnalysisMode.Critical, "ANÁLISE CRÍTICA")]
     [InlineData(AnalysisMode.Custom, "ANÁLISE PERSONALIZADA")]
+    [InlineData(AnalysisMode.Study, "MATERIAL DE ESTUDO")]
     public void Every_mode_has_its_versioned_instruction_and_the_safety_rules(AnalysisMode mode, string marker)
     {
         var system = PromptLibrary.AnalysisSystem(mode);
         system.Should().Contain(marker).And.Contain("REGRAS DE SEGURANÇA");
         system.Should().NotContain("## mode:");
-        PromptLibrary.Analysis.Id.Should().Be("analysis@1");
+        PromptLibrary.Analysis.Id.Should().Be("analysis@2");
     }
 
     [Fact]

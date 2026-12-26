@@ -16,6 +16,7 @@ public sealed record DocumentResponse(
     int PagesWithoutText,
     string? FailureReason,
     Guid? FolderId,
+    Guid? CategoryId,
     bool IsFavorite,
     IReadOnlyList<string> Tags,
     DateTimeOffset CreatedAt,
@@ -58,6 +59,11 @@ public sealed class DocumentQuery
 
     public Guid? FolderId { get; set; }
 
+    public Guid? CategoryId { get; set; }
+
+    /// <summary>true = só documentos sem categoria.</summary>
+    public bool? Uncategorized { get; set; }
+
     /// <summary>true = só documentos fora de pastas.</summary>
     public bool? Unfiled { get; set; }
 
@@ -77,6 +83,17 @@ public sealed class DocumentQuery
 public sealed record RenameRequest(string Title);
 
 public sealed record MoveRequest(Guid? FolderId);
+
+public sealed record CategoryAssignRequest(Guid? CategoryId);
+
+public sealed record CategoryRequest(string Name, string Color);
+
+public sealed record CategoryResponse(Guid Id, string Name, string Color, int DocumentCount, DateTimeOffset CreatedAt);
+
+/// <summary>Uma página onde o termo aparece, com um trecho em volta.</summary>
+public sealed record SearchHit(Guid DocumentId, string Title, int Page, string Snippet);
+
+public sealed record SearchResponse(string Query, IReadOnlyList<SearchHit> Hits, bool Truncated);
 
 public sealed record FavoriteRequest(bool IsFavorite);
 
@@ -136,5 +153,14 @@ public sealed class BookmarkRequestValidator : AbstractValidator<BookmarkRequest
     {
         RuleFor(r => r.Page).GreaterThanOrEqualTo(1);
         RuleFor(r => r.Label).MaximumLength(Bookmark.MaxLabelLength);
+    }
+}
+
+public sealed class CategoryRequestValidator : AbstractValidator<CategoryRequest>
+{
+    public CategoryRequestValidator()
+    {
+        RuleFor(r => r.Name).NotEmpty().WithMessage("Informe o nome da categoria.").MaximumLength(Category.MaxNameLength);
+        RuleFor(r => r.Color).NotEmpty().Must(c => Category.Colors.Contains(c)).WithMessage("Cor inválida.");
     }
 }

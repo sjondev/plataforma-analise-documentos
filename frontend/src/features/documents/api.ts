@@ -9,6 +9,9 @@ export type ReadingProgress = components['schemas']['ReadingProgressResponse'];
 export type Bookmark = components['schemas']['BookmarkResponse'];
 export type DocumentListQuery = NonNullable<paths['/api/v1/documents']['get']['parameters']['query']>;
 export type DocumentPageResult = components['schemas']['DocumentResponsePagedResponse'];
+export type Category = components['schemas']['CategoryResponse'];
+export type SearchResult = components['schemas']['SearchResponse'];
+export type CategoryColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'purple' | 'pink';
 
 export const PAGE_SIZE = 30;
 
@@ -78,6 +81,36 @@ export async function renameFolder(id: string, name: string) {
 
 export async function deleteFolder(id: string) {
   await api.DELETE('/api/v1/folders/{id}', { params: { path: { id } } });
+}
+
+export async function setCategory(id: string, categoryId: string | null) {
+  const { data } = await api.PUT('/api/v1/documents/{id}/category', { params: { path: { id } }, body: { categoryId } });
+  return data!;
+}
+
+export async function listCategories() {
+  const { data } = await api.GET('/api/v1/categories');
+  return data!;
+}
+
+export async function createCategory(name: string, color: CategoryColor) {
+  const { data } = await api.POST('/api/v1/categories', { body: { name, color } });
+  return data!;
+}
+
+export async function updateCategory(id: string, name: string, color: CategoryColor) {
+  const { data } = await api.PUT('/api/v1/categories/{id}', { params: { path: { id } }, body: { name, color } });
+  return data!;
+}
+
+export async function deleteCategory(id: string) {
+  await api.DELETE('/api/v1/categories/{id}', { params: { path: { id } } });
+}
+
+/** Páginas onde o termo aparece no texto dos PDFs, com um trecho em volta. */
+export async function searchContent(q: string, documentId?: string) {
+  const { data } = await api.GET('/api/v1/search', { params: { query: { q, documentId } } });
+  return data!;
 }
 
 export async function listTags() {

@@ -90,6 +90,7 @@ public static class DependencyInjection
             .PersistKeysToDbContext<AppDbContext>();
 
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddSingleton<AnaliseDocumentos.Application.Export.IPdfExporter, Export.PdfExporter>();
         services.AddScoped<SessionStore>();
 
         services.AddIdentityCore<ApplicationUser>(options =>

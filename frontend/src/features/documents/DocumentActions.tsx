@@ -8,9 +8,10 @@ import { TextField } from '../../components/TextField';
 import { errorMessage } from '../../services/api/errors';
 import type { DocumentItem } from './api';
 import { useDocumentActions, useFolders } from './hooks';
+import { AssignCategoryDialog } from './CategoryDialogs';
 import formStyles from './forms.module.css';
 
-type Open = 'rename' | 'move' | 'tags' | 'delete' | null;
+type Open = 'rename' | 'move' | 'category' | 'tags' | 'delete' | null;
 
 /** Menu "⋯" de um documento, com os diálogos de cada ação. */
 export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; afterDelete?: () => void }) {
@@ -32,6 +33,7 @@ export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; after
           },
           { label: 'Renomear', icon: 'edit', onSelect: () => setOpen('rename') },
           { label: 'Mover para pasta', icon: 'folder', onSelect: () => setOpen('move') },
+          { label: 'Categoria', icon: 'grid', onSelect: () => setOpen('category') },
           { label: 'Etiquetas', icon: 'tag', onSelect: () => setOpen('tags') },
           {
             label: 'Tentar processar de novo',
@@ -44,6 +46,7 @@ export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; after
       />
       {open === 'rename' && <RenameDialog doc={doc} onClose={close} />}
       {open === 'move' && <MoveDialog doc={doc} onClose={close} />}
+      {open === 'category' && <AssignCategoryDialog doc={doc} onClose={close} />}
       {open === 'tags' && <TagsDialog doc={doc} onClose={close} />}
       {open === 'delete' && <DeleteDialog doc={doc} onClose={close} afterDelete={afterDelete} />}
     </>
@@ -178,8 +181,8 @@ function DeleteDialog({ doc, onClose, afterDelete }: { doc: DocumentItem; onClos
       }
     >
       <p>
-        <strong>{doc.title}</strong> será apagado de vez, junto com o texto extraído, marcadores e progresso de leitura. Isso não pode ser
-        desfeito.
+        <strong>{doc.title}</strong> será apagado de vez, junto com o texto extraído, marcadores, progresso de leitura, destaques,
+        flashcards, questionários, análises e comparações que o usam. Isso não pode ser desfeito.
       </p>
       {remove.error && <Alert tone="danger">{errorMessage(remove.error)}</Alert>}
     </Dialog>

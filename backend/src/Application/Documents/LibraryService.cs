@@ -46,6 +46,15 @@ public sealed class LibraryService(
             documents = documents.Where(d => d.FolderId == null);
         }
 
+        if (query.CategoryId is not null)
+        {
+            documents = documents.Where(d => d.CategoryId == query.CategoryId);
+        }
+        else if (query.Uncategorized == true)
+        {
+            documents = documents.Where(d => d.CategoryId == null);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Tag))
         {
             var normalized = query.Tag.Trim().ToUpperInvariant();
@@ -106,6 +115,59 @@ public sealed class LibraryService(
         return await GetAsync(id, ct);
     }
 
+    public async Task<DocumentResponse> SetCategoryAsync(Guid id, CategoryAssignRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var ownerId = currentUser.RequiredId;
+        var document = await FindOwnedAsync(id, ct);
+        if (request.CategoryId is not null && !await db.Categories.AnyAsync(c => c.Id == request.CategoryId && c.OwnerId == ownerId, ct))
+        {
+            throw DocumentErrors.CategoryNotFound();
+        }
+
+        document.SetCategory(request.CategoryId, clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    /// <summary>
+    /// Busca o termo no texto das páginas (incluindo texto de OCR) e devolve onde ele aparece, com um trecho em volta.
+    /// Busca literal, sem diferenciar maiúsculas e acentos conforme a collation do banco.
+    /// </summary>
+    public async Task<SearchResponse> SearchContentAsync(string query, Guid? documentId, CancellationToken ct)
+    {
+        const int MaxHits = 50;
+        var ownerId = currentUser.RequiredId;
+        var term = (query ?? string.Empty).Trim();
+        if (term.Length < 2 || term.Length > 100)
+        {
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["q"] = ["Digite de 2 a 100 caracteres."] });
+        }
+
+        var pages = db.DocumentPages.AsNoTracking()
+            .Where(p => p.Text != null && p.Text.Contains(term))
+            .Join(db.Documents.Where(d => d.OwnerId == ownerId && (documentId == null || d.Id == documentId)), p => p.DocumentId, d => d.Id, (p, d) => new { d.Id, d.Title, d.UpdatedAt, p.Number, p.Text });
+        var rows = await pages.OrderByDescending(r => r.UpdatedAt).ThenBy(r => r.Id).ThenBy(r => r.Number).Take(MaxHits + 1).ToListAsync(ct);
+        var hits = rows.Take(MaxHits).Select(r => new SearchHit(r.Id, r.Title, r.Number, Snippet(r.Text!, term))).ToList();
+        return new SearchResponse(term, hits, rows.Count > MaxHits);
+    }
+
+    /// <summary>Trecho de ~240 caracteres em volta da primeira ocorrência (sem diferenciar maiúsculas nem acentos).</summary>
+    internal static string Snippet(string text, string term)
+    {
+        var compare = System.Globalization.CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
+        var index = compare.IndexOf(text, term, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        var start = Math.Max(0, index - 100);
+        var end = Math.Min(text.Length, index + term.Length + 140);
+        var snippet = string.Join(' ', text[start..end].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return (start > 0 ? "… " : string.Empty) + snippet + (end < text.Length ? " …" : string.Empty);
+    }
+
     public async Task<DocumentResponse> MoveAsync(Guid id, MoveRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -158,6 +220,8 @@ public sealed class LibraryService(
         // Tira o documento das conversas (as conversas continuam, com os outros documentos).
         await db.Conversations.Where(c => c.OwnerId == document.OwnerId).SelectMany(c => c.Documents)
             .Where(cd => cd.DocumentId == id).ExecuteDeleteAsync(ct);
+        // Comparações que usavam o documento perdem o sentido sem ele: são apagadas.
+        await db.Comparisons.Where(c => c.OwnerId == document.OwnerId && c.Documents.Any(cd => cd.DocumentId == id)).ExecuteDeleteAsync(ct);
         db.Documents.Remove(document);
         await publisher.PublishAsync(new DeleteStoredFile(document.StorageKey), ct);
         await publisher.PublishAsync(new DeleteDocumentIndex(document.Id, document.OwnerId), ct);

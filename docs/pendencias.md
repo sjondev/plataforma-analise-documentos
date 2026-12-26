@@ -1,0 +1,41 @@
+# Pendências (fase "o que falta")
+
+Pontos que ficaram para depois das fases 5 e 6, antes da revisão de código. Cada item diz o que falta, por que
+ficou para depois e onde está documentado. Atualize esta lista ao resolver um item.
+
+## Validar com IA real
+
+Tudo abaixo funciona com a IA simulada dos testes (`FakeAiChatClient`), mas ainda não rodou com uma chave real
+(Anthropic ou OpenAI). Precisa de `ANTHROPIC_API_KEY` no `.env` e gera custo por uso.
+
+- [ ] Modo estudo das análises (`analysis.v2`, modo `Study`).
+- [ ] Geração de flashcards (`flashcards.v1`) e de questionários (`quiz.v1`).
+- [ ] Comparação de documentos (`compare.v1`), incluindo as referências `[D2 p. 5]`.
+- [ ] Rodar o conjunto de avaliação (`eval/`) e registrar a precisão das referências do chat e da análise visual.
+
+## Funcionalidades a melhorar
+
+- [ ] **Busca no conteúdo** é literal (contém o texto), sem ranking por relevância nem sinônimos.
+      Opções: full-text search do SQL Server ou reaproveitar a busca híbrida do chat (ADR-0005).
+- [ ] **Perguntas de autoavaliação do modo estudo** não têm resposta nem correção. A correção existe só nos
+      questionários. Opção: gerar gabarito comentado ou transformar em questionário com um clique.
+- [ ] **Histórico de estudos** agrupa revisões de flashcards e destaques por dia, e só a revisão mais recente de cada
+      flashcard conta, porque cada revisão não é guardada. Opção: tabela de revisões (log) para histórico completo e
+      estatística de acerto.
+- [ ] **PDF exportado** tem formatação simples: tabelas saem como linhas separadas por `|`, sem grade, e caracteres
+      fora da fonte (ex.: emoji) viram `?`.
+- [ ] **Destaques em página escaneada**: sem camada de texto não dá para selecionar trecho, só anotar a página inteira.
+      Opção: montar a camada de texto a partir das coordenadas do OCR.
+- [ ] **Voz paga para o "Ouvir"** (ex.: vozes neurais de um provedor de TTS), como opção para vender a um cliente.
+      Hoje usa a voz grátis do aparelho.
+
+## Operação
+
+- [ ] Imagem de embeddings local é grande (~20 GB descompactada, ~800 MB de RAM). Avaliar imagem menor ou
+      embeddings por API em produção (ADR-0005).
+- [ ] Resolver o conflito entre o PR do áudio para baixar (#18) e o da fase 4 (#19) em `ReaderPage` e `docs/api/rotas.md`
+      quando um dos dois for aceito.
+
+## Depois desta lista
+
+Revisão de código completa (backend, frontend e infraestrutura), com explicação do que foi feito e melhorias.

@@ -170,7 +170,7 @@ public sealed class InsightsService(
 
         await budget.EnsureAvailableAsync(ownerId, ct);
         var running = await db.DocumentAnalyses.AnyAsync(a => a.DocumentId == documentId && a.Mode == request.Mode
-            && a.Instruction == (request.Mode == AnalysisMode.Custom ? request.Instruction!.Trim() : null)
+            && a.Instruction == (request.Mode == AnalysisMode.Custom || (request.Mode == AnalysisMode.Study && !string.IsNullOrWhiteSpace(request.Instruction)) ? request.Instruction!.Trim() : null)
             && (a.Status == AnalysisStatus.Queued || a.Status == AnalysisStatus.Running), ct);
         if (running)
         {

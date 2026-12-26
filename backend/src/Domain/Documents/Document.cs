@@ -63,6 +63,8 @@ public sealed class Document : Entity, IOwnedResource
 
     public Guid? FolderId { get; private set; }
 
+    public Guid? CategoryId { get; private set; }
+
     public bool IsFavorite { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -97,6 +99,12 @@ public sealed class Document : Entity, IOwnedResource
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         Title = Truncate(title.Trim(), MaxTitleLength);
+        UpdatedAt = now;
+    }
+
+    public void SetCategory(Guid? categoryId, DateTimeOffset now)
+    {
+        CategoryId = categoryId;
         UpdatedAt = now;
     }
 

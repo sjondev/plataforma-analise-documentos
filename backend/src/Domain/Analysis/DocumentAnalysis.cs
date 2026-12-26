@@ -10,6 +10,9 @@ public enum AnalysisMode
     Technical,
     Critical,
     Custom,
+
+    /// <summary>Modo de estudo: explicações didáticas, exemplos, glossário e revisão por assunto.</summary>
+    Study,
 }
 
 public enum AnalysisStatus
@@ -39,7 +42,12 @@ public sealed class DocumentAnalysis : Entity, IOwnedResource
         DocumentId = documentId;
         OwnerId = ownerId;
         Mode = mode;
-        Instruction = mode == AnalysisMode.Custom ? instruction!.Trim() : null;
+        Instruction = mode switch
+        {
+            AnalysisMode.Custom => instruction!.Trim(),
+            AnalysisMode.Study when !string.IsNullOrWhiteSpace(instruction) => instruction.Trim(),
+            _ => null,
+        };
         Status = AnalysisStatus.Queued;
         CreatedAt = now;
     }

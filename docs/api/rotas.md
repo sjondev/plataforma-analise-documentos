@@ -35,14 +35,16 @@ Regras que valem para todas:
 | Rota | Para quê |
 | --- | --- |
 | `POST /documents` | Envia um PDF (multipart, campo `file`, até 100 MB). Antivírus e validação antes de aceitar. Responde 201 com o documento em `Queued`. Arquivo igual a outro da biblioteca responde 409 `duplicate`, a menos que `?allowDuplicate=true`. |
-| `GET /documents` | Lista com busca (título e texto), filtros (pasta, etiqueta, favorito, situação), ordenação e paginação. |
+| `GET /documents` | Lista com busca (título e texto), filtros (pasta, etiqueta, categoria `categoryId` ou `uncategorized=true`, favorito, situação), ordenação e paginação. |
 | `GET /documents/recent` | Abertos recentemente. |
 | `GET /documents/{id}` | Detalhe e situação: processamento (`status`, `stage`, `progressPercent`), páginas sem texto, páginas por OCR, índice de busca (`indexStatus`) e análise visual (`visualStatus`, `visualStatusReason`). |
-| `PUT /documents/{id}/title`, `/folder`, `/favorite`, `/tags` | Organização. |
+| `PUT /documents/{id}/title`, `/folder`, `/favorite`, `/tags`, `/category` | Organização. `category` recebe `{ "categoryId": null }` para tirar a categoria. |
 | `POST /documents/{id}/reprocess` | Tenta de novo um documento com falha. |
-| `DELETE /documents/{id}` | Apaga documento, texto, imagens das páginas, índice de busca, análises e o vínculo com conversas. |
+| `DELETE /documents/{id}` | Apaga documento, texto, imagens das páginas, índice de busca, análises, destaques, flashcards, questionários, comparações que o incluem e o vínculo com conversas. |
 | `GET/POST /folders`, `PUT/DELETE /folders/{id}` | Pastas (apagar não apaga documentos). |
 | `GET /tags` | Etiquetas com contagem. |
+| `GET/POST /categories`, `PUT/DELETE /categories/{id}` | Categorias com cor (`gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`) e contagem de documentos. Nome repetido (sem diferenciar maiúsculas) responde 409; máximo de 50. Apagar tira a categoria dos documentos, sem apagá-los. |
+| `GET /search?q=&documentId=` | Busca dentro do texto dos PDFs (inclusive OCR): até 50 páginas, com trecho em volta da palavra encontrada. Abre direto na página (`/documentos/{id}?pagina=N`). Busca literal (contém o texto), não semântica. |
 
 ## 3. Processamento (assíncrono)
 
@@ -112,6 +114,11 @@ Links diretos: `/documentos/{id}?pagina=N`.
 | `GET /documents/{id}/analyses` | Histórico. |
 | `GET /documents/{id}/analyses/{analysisId}` | Resultado em Markdown, com páginas no formato `[p. N]`, modelo e versão do prompt. |
 | `DELETE /documents/{id}/analyses/{analysisId}` | Apaga do histórico. |
+| `GET /documents/{id}/analyses/{analysisId}/export?format=Md\|Pdf` | Baixa a análise em Markdown ou PDF (com documento, modo, data, modelo e versão do prompt). |
+
+O modo `Study` (modo estudo) gera um material de estudo: visão geral, explicações por assunto, exemplos práticos,
+glossário e revisão por assunto com perguntas de autoavaliação, sempre com `[p. N]`. Aceita `instruction` opcional como assunto
+(ex.: "só o capítulo 3").
 
 **Fluxo:** a API valida (dono, documento pronto, IA configurada, cota) e põe na fila. O worker de IA lê o
 documento inteiro: se cabe numa chamada, analisa direto; se não, resume por partes (cada resumo parcial fica salvo
@@ -119,7 +126,72 @@ e é reaproveitado) e analisa os resumos, sem truncar o documento. O progresso c
 O resultado fica em cache no Redis por hash do arquivo + modo + instrução + versão do prompt + modelo: repetir a
 mesma análise não gasta tokens (`fromCache = true`).
 
-## 7. Sistema
+## 7. Destaques e anotações
+
+| Rota | Para quê |
+| --- | --- |
+| `GET /documents/{id}/highlights` | Destaques e anotações do documento, por página. |
+| `POST /documents/{id}/highlights` | Cria. Destaque de trecho: `page`, `rects` (retângulos normalizados 0–1 da seleção na página), `quote` (texto selecionado), `color` (`yellow`, `green`, `blue`, `pink`) e `note` opcional. Anotação da página inteira: sem `rects`, com `note` obrigatória. |
+| `PUT /documents/{id}/highlights/{highlightId}` | Troca cor e anotação. |
+| `DELETE /documents/{id}/highlights/{highlightId}` | Apaga. |
+
+**Fluxo:** no leitor, selecionar texto mostra a barra "Destacar / Anotar". A interface converte a seleção em
+retângulos relativos à página (por isso o destaque continua no lugar em qualquer zoom) e envia. Clicar num destaque
+da lista abre a página. Link direto: `/documentos/{id}?painel=notas`.
+
+## 8. Estudo: flashcards e questionários
+
+| Rota | Para quê |
+| --- | --- |
+| `POST /documents/{id}/study/generations` | Pede à IA flashcards ou questionário: `kind` (`Flashcards` ou `Quiz`), `count` (3 a 40) e `topic` opcional. 202 com a geração em `Queued`. Mesmas validações das análises (dono, documento pronto, IA configurada, cota). |
+| `GET /documents/{id}/study/generations` | Gerações do documento e situação (`Queued`, `Running`, `Done`, `Failed`). |
+| `GET /documents/{id}/flashcards` | Flashcards do documento com a próxima revisão. |
+| `POST /documents/{id}/flashcards` | Cria um flashcard manual (frente, verso, página opcional). |
+| `PUT/DELETE /documents/{id}/flashcards/{cardId}` | Edita ou apaga. |
+| `GET /flashcards/due?documentId=&limit=` | Flashcards para revisar agora (todos os documentos ou um), os mais atrasados primeiro, com o total e a próxima revisão. |
+| `POST /flashcards/{cardId}/review` | Registra a resposta: `Again`, `Hard`, `Good` ou `Easy`. Devolve a próxima data. |
+| `GET /documents/{id}/quizzes` | Questionários do documento com a melhor nota. |
+| `GET /quizzes/{quizId}` | Perguntas e alternativas, **sem** o gabarito. |
+| `POST /quizzes/{quizId}/attempts` | Envia as respostas (`answers`: índice da alternativa por pergunta, `null` = em branco). A correção é feita no servidor e devolve, por pergunta, se acertou, a alternativa certa, a explicação e a página. |
+| `GET /quizzes/{quizId}/attempts` | Tentativas anteriores e notas. |
+| `DELETE /quizzes/{quizId}` | Apaga o questionário e as tentativas. |
+
+**Fluxo de geração:** a API grava a geração e põe a mensagem na fila (outbox). O worker de IA monta o conteúdo do
+documento (inteiro ou resumos por partes, como nas análises), pede um JSON validado, descarta itens incompletos
+(sem frente/verso, sem explicação ou com a alternativa certa fora da lista), ignora páginas que não existem no
+documento e salva.
+O progresso chega pelo evento SignalR `studyProgress`.
+
+**Repetição espaçada (SM-2):** `Again` volta em 10 minutos e conta um lapso; nas demais, 1ª revisão em 1 dia
+(4 se `Easy`), 2ª em 6 dias (3 se `Hard`) e depois intervalo × facilidade (facilidade mínima 1,3; `Hard` reduz,
+`Easy` aumenta). Detalhes em [ADR-0006](../adr/0006-estudo-e-repeticao-espacada.md).
+
+## 9. Comparação de documentos
+
+| Rota | Para quê |
+| --- | --- |
+| `POST /comparisons` | Compara 2 a 5 documentos do usuário, com `focus` opcional. 202 com a comparação em `Queued` (ou `Done` vinda do cache). |
+| `GET /comparisons` | Comparações feitas. |
+| `GET /comparisons/{id}` | Resultado em Markdown: pontos em comum, diferenças, contradições e conclusão, com referências no formato `[D2 p. 5]` (documento 2, página 5). |
+| `GET /comparisons/{id}/export?format=Md\|Pdf` | Baixa em Markdown ou PDF, com a legenda D1, D2... |
+| `DELETE /comparisons/{id}` | Apaga. |
+
+**Fluxo:** igual ao das análises. O worker monta o conteúdo de cada documento dividindo o espaço entre eles (resumos
+por partes quando não cabem), pede a comparação e guarda em cache no Redis (hash dos arquivos + foco + versão do
+prompt + modelo). Progresso pelo evento `studyProgress`. Na interface, clicar em `[D2 p. 5]` abre aquele documento
+naquela página.
+
+## 10. Painel e histórico
+
+| Rota | Para quê |
+| --- | --- |
+| `GET /dashboard` | Números reais da conta: documentos por situação, favoritos, armazenamento e páginas, progresso de leitura, flashcards para revisar e revisados em 7 dias, questionários respondidos em 30 dias e nota média, destaques, uso de IA no mês e a atividade mais recente ("continuar de onde parei"). |
+| `GET /history?limit=&before=` | Histórico, mais recente primeiro: leitura, análises, conversas, flashcards revisados, questionários, comparações e destaques. Para a próxima página, envie `before = nextBefore`. |
+
+O histórico é montado a partir das tabelas que já existem (não há tabela de eventos). Por isso revisões de
+flashcards e destaques aparecem agrupados por dia e documento, e só a revisão mais recente de cada flashcard conta.
+
+## 11. Sistema
 
 | Rota | Para quê |
 | --- | --- |

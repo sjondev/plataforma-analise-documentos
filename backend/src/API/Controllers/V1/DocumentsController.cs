@@ -94,6 +94,13 @@ public sealed class DocumentsController(LibraryService library) : ControllerBase
     public async Task<ActionResult<DocumentResponse>> Move(Guid id, MoveRequest request, CancellationToken ct) =>
         Ok(await library.MoveAsync(id, request, ct));
 
+    /// <summary>Define a categoria do documento (categoryId nulo = sem categoria).</summary>
+    [HttpPut("{id:guid}/category")]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DocumentResponse>> SetCategory(Guid id, CategoryAssignRequest request, CancellationToken ct) =>
+        Ok(await library.SetCategoryAsync(id, request, ct));
+
     /// <summary>Marca ou desmarca como favorito.</summary>
     [HttpPut("{id:guid}/favorite")]
     [ProducesResponseType<DocumentResponse>(StatusCodes.Status200OK)]

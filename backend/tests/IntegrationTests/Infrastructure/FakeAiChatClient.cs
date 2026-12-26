@@ -27,6 +27,36 @@ public sealed class FakeAiChatClient : IChatClient
                 "unreadableReason":null}
                 """;
         }
+        else if (system.Contains("flashcards de estudo", StringComparison.Ordinal))
+        {
+            // Um cartão válido, um com página inexistente (vira null) e um sem resposta (descartado).
+            text = user.Contains("assunto inexistente", StringComparison.Ordinal)
+                ? """{"cards":[]}"""
+                : """
+                {"cards":[
+                {"front":"Qual região teve a maior receita em 2024?","back":"A região Sul, com R$ 120 mil.","page":2,"topic":"Receita"},
+                {"front":"Quais são as metas para 2025?","back":"Expandir no Norte e reduzir custos logísticos.","page":99,"topic":"Metas"},
+                {"front":"Cartão sem resposta","back":"","page":1,"topic":"Receita"}]}
+                """;
+        }
+        else if (system.Contains("questionários de estudo", StringComparison.Ordinal))
+        {
+            // Duas questões válidas e uma com alternativa correta inexistente (descartada).
+            text = """
+                {"title":"Questionário: receita 2024","questions":[
+                {"kind":"MultipleChoice","prompt":"Qual região teve a maior receita?","options":["Norte","Sul","Leste","Oeste"],"correctOption":1,"explanation":"O Sul teve R$ 120 mil [p. 2].","page":2},
+                {"kind":"TrueFalse","prompt":"A meta para 2025 é expandir no Norte.","options":["Verdadeiro","Falso"],"correctOption":0,"explanation":"Está nas metas [p. 1].","page":1},
+                {"kind":"MultipleChoice","prompt":"Questão inválida","options":["A","B"],"correctOption":7,"explanation":"x","page":1}]}
+                """;
+        }
+        else if (system.Contains("Você compara documentos", StringComparison.Ordinal))
+        {
+            text = "## Visão geral\n- D1: relatório de receita [D1 p. 1].\n- D2: contrato [D2 p. 1].\n\n## Contradições\nNão encontrei contradições entre os documentos.";
+        }
+        else if (system.Contains("MATERIAL DE ESTUDO", StringComparison.Ordinal))
+        {
+            text = "## Visão geral\nO documento trata de receita [p. 1].\n\n## Glossário\n- **Receita**: valor vendido [p. 1].";
+        }
         else if (system.Contains("resume uma parte", StringComparison.Ordinal))
         {
             text = "## Parte\nResumo da parte [p. 1].";

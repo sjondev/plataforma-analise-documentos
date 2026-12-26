@@ -8,7 +8,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Icon, type IconName } from '../components/Icon';
 import { ProgressBar } from '../components/ProgressBar';
 import { Spinner } from '../components/Spinner';
-import { AssistantPanel } from '../features/ai/AssistantPanel';
+import { AssistantPanel, type AssistantTab } from '../features/ai/AssistantPanel';
 import { DocumentActions } from '../features/documents/DocumentActions';
 import { documentFileUrl, getProgress, saveProgress } from '../features/documents/api';
 import { statusInfo } from '../features/documents/format';
@@ -17,13 +17,24 @@ import { ListenBar } from '../features/reader/ListenBar';
 import { openPdf } from '../features/reader/pdf';
 import { PdfViewer, type PdfViewerHandle } from '../features/reader/PdfViewer';
 import { BookmarksPanel, SearchPanel, ThumbnailsPanel } from '../features/reader/ReaderPanels';
+import type { TextSelection } from '../features/reader/selection';
 import { useListening } from '../features/reader/useListening';
+import { HighlightsPanel } from '../features/study/HighlightsPanel';
+import { useHighlights } from '../features/study/hooks';
+import { SelectionBar } from '../features/study/SelectionBar';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ApiError, errorMessage } from '../services/api/errors';
 import styles from './ReaderPage.module.css';
 
-type Panel = 'thumbs' | 'search' | 'bookmarks' | null;
+type Panel = 'thumbs' | 'search' | 'bookmarks' | 'notes' | null;
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+const TAB_PARAM: Record<string, AssistantTab> = { chat: 'chat', analises: 'analyses', estudo: 'study', cobertura: 'coverage' };
+const PANEL_TITLES: Record<NonNullable<Panel>, string> = {
+  thumbs: 'Páginas',
+  search: 'Buscar no texto',
+  bookmarks: 'Marcadores',
+  notes: 'Destaques e anotações',
+};
 
 export function ReaderPage() {
   const { id = '' } = useParams();
@@ -38,12 +49,14 @@ export function ReaderPage() {
   const [containerWidth, setContainerWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState(1);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(params.get('painel') === 'notas' ? 'notes' : null);
   const [listenOpen, setListenOpen] = useState(false);
   const [focus, setFocus] = useState(false);
   // Assistente (chat, análises, cobertura): ao lado do PDF no computador, em aba no celular.
   const [assistant, setAssistant] = useState(params.get('assistente') === '1');
   const [pageInput, setPageInput] = useState('');
+  const [selection, setSelection] = useState<TextSelection | null>(null);
+  const highlights = useHighlights(id);
   const mobile = useMediaQuery('(max-width: 899px)');
 
   const viewer = useRef<PdfViewerHandle>(null);
@@ -190,6 +203,7 @@ export function ReaderPage() {
           disabled={!ready}
         />
         <ToolButton icon="bookmark" label="Marcadores" pressed={panel === 'bookmarks'} onClick={() => togglePanel('bookmarks')} />
+        <ToolButton icon="highlight" label="Destaques e anotações" pressed={panel === 'notes'} onClick={() => togglePanel('notes')} />
         {!mobile && <ToolButton icon="sparkle" label="Assistente" pressed={assistant} onClick={() => setAssistant((a) => !a)} />}
         {canFullscreen ? (
           <ToolButton icon="expand" label="Tela cheia" onClick={toggleFullscreen} />
@@ -336,15 +350,16 @@ export function ReaderPage() {
 
       <div className={styles.body}>
         {panel && (
-          <aside className={styles.panel} aria-label={panel === 'thumbs' ? 'Miniaturas' : panel === 'search' ? 'Buscar' : 'Marcadores'}>
+          <aside className={styles.panel} aria-label={PANEL_TITLES[panel]}>
             <div className={styles.panelHeader}>
-              <h2>{panel === 'thumbs' ? 'Páginas' : panel === 'search' ? 'Buscar no texto' : 'Marcadores'}</h2>
+              <h2>{PANEL_TITLES[panel]}</h2>
               <ToolButton icon="x" label="Fechar painel" onClick={() => setPanel(null)} />
             </div>
             <div className={styles.panelContent}>
               {panel === 'thumbs' && pdf && <ThumbnailsPanel pdf={pdf} current={page} onSelect={goTo} />}
               {panel === 'search' && <SearchPanel documentId={id} pageCount={pageCount} onSelect={goTo} />}
               {panel === 'bookmarks' && <BookmarksPanel documentId={id} current={page} onSelect={goTo} />}
+              {panel === 'notes' && <HighlightsPanel documentId={id} current={page} onSelect={goTo} />}
             </div>
           </aside>
         )}
@@ -357,7 +372,14 @@ export function ReaderPage() {
               </Alert>
             </div>
           ) : pdf ? (
-            <PdfViewer ref={viewer} pdf={pdf} scale={scale} onPageChange={setPage} />
+            <PdfViewer
+              ref={viewer}
+              pdf={pdf}
+              scale={scale}
+              onPageChange={setPage}
+              highlights={highlights.data}
+              onSelection={setSelection}
+            />
           ) : (
             <div className={styles.center} role="status">
               <Spinner size={28} />
@@ -368,7 +390,7 @@ export function ReaderPage() {
 
         {assistant && doc.data && (
           <aside className={mobile ? styles.assistantMobile : styles.assistant} aria-label="Assistente do documento">
-            <AssistantPanel doc={doc.data} onOpenPage={openCitedPage} />
+            <AssistantPanel doc={doc.data} onOpenPage={openCitedPage} initialTab={TAB_PARAM[params.get('aba') ?? ''] ?? 'chat'} />
           </aside>
         )}
       </div>
@@ -378,6 +400,8 @@ export function ReaderPage() {
           {secondary}
         </nav>
       )}
+
+      {selection && !listenOpen && <SelectionBar documentId={id} selection={selection} onDone={() => setSelection(null)} />}
 
       {listenOpen && (
         <ListenBar

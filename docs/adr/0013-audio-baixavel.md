@@ -17,7 +17,7 @@ projeto, sem misturar os dois códigos.
 
 - Container `tts` (`docker/tts`): servidor HTTP mínimo em Python com o [Piper](https://github.com/OHF-Voice/piper1-gpl)
   (`piper-tts` 1.8.0, ONNX, CPU) e codificação MP3 com `lameenc`.
-- Voz padrão **`pt_BR-faber-medium`** (português do Brasil, 22 kHz). Dataset da voz sob licença **CC0** (model card no
+- Voz padrão **`pt_BR-cadu-medium`** (desde dez/2026, a versão do commit 6992629 do rhasspy/piper-voices; antes era a Faber) (português do Brasil, 22 kHz). Dataset da voz sob licença **CC0** (model card no
   Hugging Face), então pode ser usada comercialmente.
 - A voz é **baixada no build** (Hugging Face, tag `v1.0.0`) e conferida por **SHA-256**; em execução o container fica
   só na rede interna `dados`, **sem internet**, com sistema de arquivos somente leitura e usuário sem privilégios.
@@ -114,7 +114,7 @@ deve ser 429/5xx (a plataforma repete), pedido inválido 4xx (falha na hora). A 
 
 ### Vozes grátis
 
-A imagem `tts` traz três vozes do Piper em português do Brasil, todas com dataset CC0: **Faber** (padrão), **Cadu** e
+A imagem `tts` traz três vozes do Piper em português do Brasil, todas com dataset CC0: **Faber**, **Cadu** (padrão) e
 **Jeff**. A tela mostra o seletor de voz quando há mais de uma. Outras vozes entram no argumento `VOICES` do
 `docker/tts/Dockerfile` (nome e SHA-256 dos dois arquivos).
 

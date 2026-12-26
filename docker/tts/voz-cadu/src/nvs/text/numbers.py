@@ -50,6 +50,9 @@ def cardinal(n: int, feminine: bool = False) -> str:
         return "menos " + cardinal(-n, feminine)
     if n == 0:
         return "zero"
+    if n >= 10**15:  # sem nome usual: lido dígito a dígito, com pausa a cada quatro
+        d = str(n)
+        return ", ".join(digits(d[i:i + 4]) for i in range(0, len(d), 4))
     groups = []
     while n:
         n, g = divmod(n, 1000)
@@ -59,8 +62,6 @@ def cardinal(n: int, feminine: bool = False) -> str:
         g = groups[idx]
         if not g:
             continue
-        if idx >= len(SCALES):
-            raise ValueError("número grande demais")
         singular, plural = SCALES[idx]
         if idx == 1 and g == 1:
             text = "mil"

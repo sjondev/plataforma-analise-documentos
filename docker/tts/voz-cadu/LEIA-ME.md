@@ -1,11 +1,16 @@
-# Leitura de textos da voz Cadu (cópia do Neural Voice Studio)
+# Voz Cadu: pacote para o leitor de PDFs
 
-Copiado do pacote `voz-cadu` do Neural Voice Studio, commit ea6f46d. **Não edite aqui**: as mudanças são feitas
-no Neural Voice Studio, e esta pasta é substituída pela cópia nova.
+Copiado do Neural Voice Studio, commit f3518b7. Não edite aqui: as mudanças são feitas lá.
 
-- `src/nvs/text/`: `normalize()` lê números, valores, datas, siglas, artigos, incisos, cláusulas e listas de
-  contratos, leis e editais por extenso ("R$ 2.450,00" vira "dois mil quatrocentos e cinquenta reais").
-- `dictionaries/termos.tsv`: abreviações, símbolos e termos. Precisa ficar nesta posição relativa.
-- `voz.json`: modelo, parâmetros e regras de som aprovados (referência; o serviço usa os mesmos valores).
+- `voz.json`: modelo (endereço fixo e SHA-256), parâmetros e regras de som.
+- `src/nvs/text/` e `dictionaries/termos.tsv`: leitura de contratos, leis e editais. Uso: `from nvs.text import normalize`.
+  Mantenha as duas pastas na mesma posição relativa. Chame com o texto do documento ainda com as quebras de linha.
+- `src/nvs/text/fonetica.py`: regras de som. Hoje nenhuma fica ligada (ver `voz.json`).
+- Teste de clareza, com o tempo exato de cada trecho suspeito:
+  `pip install faster-whisper numpy` e
+  `PYTHONPATH=src python -m nvs.cli clareza --texto-cru --url http://127.0.0.1:8080/synthesize --voz pt_BR-cadu-medium --out saida`
+  `--texto-cru` testa o normalizador de quem responde. Sem essa opção, o texto já vai por extenso.
+  Só aceita endereço deste computador; para outro host, use `--permitir-host NOME`.
+  `/synthesize` aceita até 6.000 caracteres; os 4 documentos cabem.
 
-O `server.py` chama `normalize()` em cada parágrafo antes da voz (`NORMALIZE_TEXT=1`, padrão).
+O modelo é CC0. O piper-tts e o espeak-ng são GPL-3.0: a licença para vender o aplicativo ainda não está decidida.

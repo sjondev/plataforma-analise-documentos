@@ -1,1 +1,3 @@
-"""Neural Voice Studio (só o normalizador de texto, copiado para a voz do leitor)."""
+"""Neural Voice Studio."""
+
+__version__ = "0.1.0"

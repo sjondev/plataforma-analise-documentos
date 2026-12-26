@@ -62,7 +62,22 @@ def _roman_to_int(s: str) -> int | None:
     return total or None
 
 
+def _digit_groups(s: str) -> str:
+    """Código longo lido dígito a dígito, com uma pausa a cada quatro."""
+    d = re.sub(r"\D", "", s)
+    return ", ".join(digits(d[i:i + 4]) for i in range(0, len(d), 4))
+
+
+def _is_code(int_s: str) -> bool:
+    """Protocolo, chave de nota, código de barras: não é quantidade."""
+    if "." in int_s:
+        return len(int_s.replace(".", "")) > 15
+    return len(int_s) > 12 or (len(int_s) >= 5 and int_s[0] == "0")
+
+
 def _number(int_s: str, frac_s: str | None, feminine: bool = False) -> str:
+    if _is_code(int_s):
+        return _digit_groups(int_s) + (f" vírgula {digits(frac_s)}" if frac_s else "")
     if frac_s:
         return decimal(str(_to_int(int_s)), frac_s, feminine)
     return cardinal(_to_int(int_s), feminine)
@@ -76,6 +91,8 @@ def _money(m: re.Match) -> str:
         scale_word = SCALE_WORDS[scale.lower()]
         value = _number(int_s, frac_s)
         return f"{value} {scale_word} de {unit[1]}"
+    if _is_code(int_s):
+        return f"{_number(int_s, frac_s)} {unit[1]}"
     n = _to_int(int_s)
     cents = int((frac_s or "0").ljust(2, "0")[:2])
     words = f"{cardinal(n)} {unit[0] if n == 1 else unit[1]}" if n else ""
@@ -91,7 +108,34 @@ def _percent(m: re.Match) -> str:
     return f"{_number(m.group('int'), m.group('frac'))} por cento"
 
 
+DATE_BEFORE = re.compile(r"(?:\b(?:em|dia|dias|até|desde|de|no|a partir de|entre|vencimento|data)|[:(]|\be)\s*$", re.IGNORECASE)
+FRACTION_OF = re.compile(r"\s(?:d[oae]s?|avos)\b(?!\s\d{4}\b)", re.IGNORECASE)
+
+
+def _is_fraction(m: re.Match) -> bool:
+    """"3/4 da dívida" é fração; "até 30/11" e "01/03" são datas. Ano escrito é sempre data."""
+    a, b = m.group("d"), m.group("m")
+    if m.group("y") or a[0] == "0" or b[0] == "0" or int(a) >= int(b) or int(b) < 2:
+        return False
+    if FRACTION_OF.match(m.string, m.end()):
+        return True
+    return not DATE_BEFORE.search(m.string[max(0, m.start() - 20):m.start()])
+
+
+def _fraction(m: re.Match) -> str:
+    a, b = int(m.group("d")), int(m.group("m"))
+    if (a, b) == (1, 2) and re.match(r"\sd[oa]s?\b", m.string[m.end():]):
+        return "metade"
+    if b <= 10:
+        name = {2: "meio", 3: "terço"}.get(b) or ordinal(b)
+        return f"{cardinal(a)} {name}{'s' if a > 1 else ''}"
+    avos = "" if re.match(r"\savos\b", m.string[m.end():]) else " avos"
+    return f"{cardinal(a)} {cardinal(b)}{avos}"
+
+
 def _date(m: re.Match) -> str:
+    if _is_fraction(m):
+        return _fraction(m)
     d, mo, y = int(m.group("d")), int(m.group("m")), m.group("y")
     if not (1 <= d <= 31 and 1 <= mo <= 12):
         return m.group(0)
@@ -216,8 +260,17 @@ def load_terms(path: Path = TERMOS_TSV) -> list[tuple[re.Pattern, object]]:
     return rules
 
 
+# Substantivos femininos comuns em documentos, para "2 casas" -> "duas casas".
+FEMININE_NEXT = re.compile(
+    r"\s(?:casas?|vagas?|parcelas?|pessoas?|vias?|testemunhas?|páginas?|folhas?|cláusulas?|partes?|semanas?|vezes|vez|"
+    r"noites?|empresas?|salas?|lojas?|cópias?|multas?|diárias?|cotas?|quotas?|ações|ação|alíneas?|provas?|crianças?|"
+    r"mulheres|mulher|famílias?|cadeiras?|mesas?|garagens|garagem|chaves?|notas?|faturas?|áreas?|etapas?|fases?|"
+    r"questões|questão|cidades?|horas?|toneladas?|[^\W\d_]+(?:ções|ção|dades|dade|ências|ência|âncias|ância))\b",
+    re.IGNORECASE)
+
+
 def _plain_number(m: re.Match) -> str:
-    return _number(m.group("int"), m.group("frac"))
+    return _number(m.group("int"), m.group("frac"), feminine=not m.group("frac") and bool(FEMININE_NEXT.match(m.string, m.end())))
 
 
 RULES: list[tuple[re.Pattern, object]] = [
@@ -310,6 +363,15 @@ DOC_RULES: list[tuple[re.Pattern, object]] = [
     (re.compile(r"(?P<pre>\b(?:[Ll]ei|LEI|[Dd]ecreto|DECRETO|[Ee]dital|EDITAL|[Rr]esolução|RESOLUÇÃO|[Pp]ortaria|"
                 r"PORTARIA|[Mm]edida [Pp]rovisória|[Ii]nstrução [Nn]ormativa)(?:\s+[Cc]omplementar)?\s+"
                 r"(?:(?:n|N)\.?[º°]\s?)?)(?P<num>\d{1,3}(?:\.\d{3})+|\d+)/(?P<ano>\d{4}|\d{2})\b"), _norm_number),
+    # processo no padrão do CNJ: 0001234-56.2026.8.26.0100
+    (re.compile(r"\b(\d{7})-(\d{2})\.(\d{4})\.(\d)\.(\d{2})\.(\d{4})\b"),
+     lambda m: ", ".join(digits(g) for g in m.groups())),
+    # sinal negativo colado ao número; no começo da linha, só com moeda ou %, porque "-2 cadeiras" pode ser lista
+    (re.compile(r"(?:(?<=[^\S\n])|(?<=[(:]))[-−](?=(?:R\$|US\$|€)?\s?\d)"), lambda m: "menos "),
+    (re.compile(r"(?m)^[-−](?=(?:R\$|US\$|€)\s?\d|\d[\d.,]*\s?%)"), lambda m: "menos "),
+    # "14:30"; com um dígito só ("9:30") precisa de "às", "das"..., porque "1:50" pode ser escala
+    (re.compile(r"(?<![\d:.,])(?<!escala )(?<!proporção )(?P<h>[01]\d|2[0-3]):(?P<mi>[0-5]\d)(?::[0-5]\d)?(?![\d:])"), _time),
+    (re.compile(r"(?i)(?<=\b[àd]s )(?P<h>\d):(?P<mi>[0-5]\d)(?![\d:])"), _time),
     # telefone: (11) 98765-4321
     (re.compile(r"\((\d{2})\)\s?(\d{4,5})-(\d{4})\b"), _phone),
     # "São Paulo/SP", "IPCA/IBGE"

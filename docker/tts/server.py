@@ -46,24 +46,24 @@ PARAGRAPH_SILENCE = float(os.environ.get("PARAGRAPH_SILENCE", "0.85"))
 PAUSE_JITTER = float(os.environ.get("PAUSE_JITTER", "0.12"))
 # Ritmo: valores > 1 deixam a voz um pouco mais calma (vozes sintéticas soam melhor um pouco mais lentas).
 BASE_LENGTH_SCALE = float(os.environ.get("BASE_LENGTH_SCALE", "1.06"))
-# Variação de entonação e de duração dos sons (vazio = valor da própria voz).
+# Variação de entonação (NOISE_SCALE) e de duração dos sons (NOISE_W). Vazio = valor medido para a voz em
+# VOICE_TUNING, ou o da própria voz. Variação menor deixa as palavras difíceis mais claras.
 NOISE_SCALE = os.environ.get("NOISE_SCALE", "")
 NOISE_W = os.environ.get("NOISE_W", "")
+# Valores medidos no Neural Voice Studio (Whisper reconhecendo palavras difíceis): no Cadu, 0.3/0.2 acertou 87,7%
+# contra 81,7% no padrão da voz (0.5/0.333). As outras vozes não foram medidas e ficam com o padrão delas.
+VOICE_TUNING = {"pt_BR-cadu-medium": {"noise_scale": 0.3, "noise_w_scale": 0.2}}
 # Volume: todas as frases (e todas as partes do documento) saem no mesmo nível, em dBFS RMS da fala.
 TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
-# Som do "r" no fim de sílaba ("porta", "tarde"). A voz foi treinada com o "r" fraco (tepe), que quase some:
-#   forte-longo = "r" forte e mais longo, bem audível
-#   forte       = "r" forte/aspirado, como no Rio
-#   vibrante    = "r" vibrado (rolado), o mais audível (padrão)
-#   caipira     = "r" retroflexo do interior
-#   fraco       = como a voz foi treinada
-R_STYLE = os.environ.get("R_STYLE", "vibrante").strip().lower()
-_R_SOUND = {"forte-longo": ["x", "x"], "forte": ["x"], "vibrante": ["r"], "caipira": ["ɻ"]}.get(R_STYLE)
-# "m" e "n" no fim de sílaba ("também", "ninguém", "campo") mais longos, para não sumirem na voz sintética.
-STRONG_NASALS = os.environ.get("STRONG_NASALS", "1").strip().lower() not in ("0", "false", "nao", "não")
-_NASALS = {"m", "n", "ŋ"}
+# Regras de pronúncia aplicadas aos fonemas antes da voz, separadas por vírgula (vazio = nenhuma). Ver RULES.
+# O "r" vibrante e o "m"/"n" alongados (r_vibrante, nasais_longas) eram para a voz antiga: o Cadu novo quase não
+# viu o "r" vibrante no treino e a voz piora com ele. Ficam disponíveis só para comparação.
+PHONEME_RULES = [r.strip() for r in os.environ.get("PHONEME_RULES", "").split(",") if r.strip()]
 _VOWELS = set("aeiouɐɛɔɪʊəãõẽĩũy")
+_GLIDES = {"j", "w"}
 _STRESS = {"ˈ", "ˌ"}
+_FRICATIVES = set("fvszʃʒ")
+_NASAL_MARK = "\u0303"
 CEILING = 10 ** (-1.0 / 20)  # pico máximo de -1 dBFS, sem estalos de saturação no MP3
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -91,6 +91,7 @@ def load_voices() -> dict[str, PiperVoice]:
 
 
 VOICES = load_voices()
+_KEY_OF = {id(v): k for k, v in VOICES.items()}
 DEFAULT_VOICE = os.environ.get("DEFAULT_VOICE") or next(iter(VOICES), "")
 GATE = threading.BoundedSemaphore(MAX_CONCURRENCY)
 
@@ -132,34 +133,69 @@ def _fade(audio: np.ndarray, rate: int) -> np.ndarray:
 
 
 def _coda(phonemes: list[str], i: int) -> bool:
-    """Se o fonema i fecha a sílaba: não vem vogal depois (pulando acento e um espaço, como em "amor e")."""
+    """Se o fonema i fecha a sílaba: depois dele (pulando acento) não vem vogal nem semivogal ("cartório")."""
     j = i + 1
-    if j < len(phonemes) and phonemes[j] == " ":
-        j += 1
     while j < len(phonemes) and phonemes[j] in _STRESS:
         j += 1
-    return not (j < len(phonemes) and phonemes[j] in _VOWELS)
+    return not (j < len(phonemes) and phonemes[j][:1] in _VOWELS | _GLIDES)
 
 
-def _strong_r(phonemes: list[str]) -> list[str]:
-    """Reforça o "r" (ɾ) e o "m"/"n" do fim de sílaba. Antes de vogal ("caro", "amor e") fica como está, como na fala."""
+# Regras de pronúncia (as mesmas do Neural Voice Studio, src/nvs/text/fonetica.py, mais as antigas do app).
+def r_coda_forte(ph: list[str]) -> list[str]:
+    """"r" fraco (ɾ) no fim da sílaba vira o "r" de garganta (x), como no Rio e em SP: "artigo", "porta"."""
+    return ["x" if p == "ɾ" and _coda(ph, i) else p for i, p in enumerate(ph)]
+
+
+def nasal_sem_n(ph: list[str]) -> list[str]:
+    """Tira o "n" que o espeak-ng põe entre vogal nasal e f/v/s/z/ch/j ("ĩnf" -> "ĩf"): soa estrangeiro."""
     out: list[str] = []
-    for i, p in enumerate(phonemes):
-        if p == "ɾ" and _R_SOUND is not None and _coda(phonemes, i):
-            out.extend(_R_SOUND)
-        elif p in _NASALS and STRONG_NASALS and _coda(phonemes, i):
-            out.extend([p, p])
-        else:
-            out.append(p)
+    for i, p in enumerate(ph):
+        nxt = ph[i + 1] if i + 1 < len(ph) else ""
+        if p == "n" and out and out[-1] == _NASAL_MARK and nxt in _FRICATIVES:
+            continue
+        out.append(p)
     return out
 
 
+def lh_lj(ph: list[str]) -> list[str]:
+    """"lh" (ʎ) vira "lj", realização comum no Brasil, com sons que o Cadu treinou bem."""
+    out: list[str] = []
+    for p in ph:
+        out.extend(["l", "j"] if p == "ʎ" else [p])
+    return out
+
+
+def r_vibrante(ph: list[str]) -> list[str]:
+    """Antiga: "r" do fim de sílaba vibrado (rolado). Feita para a voz antiga; piora o Cadu novo."""
+    return ["r" if p == "ɾ" and _coda(ph, i) else p for i, p in enumerate(ph)]
+
+
+def nasais_longas(ph: list[str]) -> list[str]:
+    """Antiga: "m"/"n" do fim de sílaba dobrados. Feita para a voz antiga; não medida no Cadu novo."""
+    out: list[str] = []
+    for i, p in enumerate(ph):
+        out.extend([p, p] if p in ("m", "n", "ŋ") and _coda(ph, i) else [p])
+    return out
+
+
+RULES = {f.__name__: f for f in (r_coda_forte, nasal_sem_n, lh_lj, r_vibrante, nasais_longas)}
+_unknown = [r for r in PHONEME_RULES if r not in RULES]
+if _unknown:
+    raise SystemExit(f"PHONEME_RULES com regra desconhecida: {', '.join(_unknown)}. Opções: {', '.join(RULES)}")
+
+
+def apply_rules(phonemes: list[str]) -> list[str]:
+    for name in PHONEME_RULES:
+        phonemes = RULES[name](phonemes)
+    return phonemes
+
+
 def _sentences(voice: PiperVoice, text: str, config: SynthesisConfig):
-    """Áudio (float) e fonemas de cada frase, com o ajuste do "r"."""
+    """Áudio (float) e fonemas de cada frase, com as regras de pronúncia."""
     for phonemes in voice.phonemize(text):
         if not phonemes:
             continue
-        phonemes = _strong_r(phonemes)
+        phonemes = apply_rules(phonemes)
         result = voice.phoneme_ids_to_audio(voice.phonemes_to_ids(phonemes), config)
         audio = result[0] if isinstance(result, tuple) else result
         yield np.asarray(audio, dtype=np.float32), phonemes
@@ -200,11 +236,12 @@ def _limit(audio: np.ndarray) -> np.ndarray:
 def render(text: str, voice: PiperVoice, speed: float) -> np.ndarray:
     """Texto -> áudio float32 (mono), já com pausas e volume tratados."""
     rate = voice.config.sample_rate
+    tuning = VOICE_TUNING.get(_KEY_OF.get(id(voice), ""), {})
     config = SynthesisConfig(
         # length_scale > 1 deixa a fala mais lenta; a velocidade pedida é o inverso.
         length_scale=BASE_LENGTH_SCALE / speed,
-        noise_scale=float(NOISE_SCALE) if NOISE_SCALE else None,
-        noise_w_scale=float(NOISE_W) if NOISE_W else None,
+        noise_scale=float(NOISE_SCALE) if NOISE_SCALE else tuning.get("noise_scale"),
+        noise_w_scale=float(NOISE_W) if NOISE_W else tuning.get("noise_w_scale"),
         # Sem normalizar frase a frase: isso fazia cada frase sair num volume diferente.
         normalize_audio=False,
     )

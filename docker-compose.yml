@@ -171,10 +171,8 @@ services:
     build:
       context: ./docker/tts
     environment:
-      # Som do "r" no fim de sílaba ("porta", "tarde"): vibrante (padrão), forte-longo, forte, caipira ou fraco.
-      R_STYLE: "${TTS_R_STYLE:-vibrante}"
-      # "m" e "n" do fim de sílaba ("também", "campo") mais longos: 1 (padrão) ou 0.
-      STRONG_NASALS: "${TTS_STRONG_NASALS:-1}"
+      # Regras de pronúncia, separadas por vírgula (vazio = nenhuma): r_coda_forte, nasal_sem_n, lh_lj...
+      PHONEME_RULES: "${TTS_PHONEME_RULES:-}"
     networks: [dados]
     read_only: true
     tmpfs:

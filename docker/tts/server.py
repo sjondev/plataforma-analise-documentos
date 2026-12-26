@@ -26,6 +26,8 @@ import lameenc
 import numpy as np
 from piper import PiperVoice, SynthesisConfig
 
+from nvs.text import normalize  # voz-cadu/src (PYTHONPATH): leitura de números, valores, siglas e artigos
+
 VOICES_DIR = Path(os.environ.get("VOICES_DIR", "/voices"))
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_TEXT_CHARS = int(os.environ.get("MAX_TEXT_CHARS", "6000"))
@@ -50,14 +52,15 @@ BASE_LENGTH_SCALE = float(os.environ.get("BASE_LENGTH_SCALE", "1.06"))
 # VOICE_TUNING, ou o da própria voz. Variação menor deixa as palavras difíceis mais claras.
 NOISE_SCALE = os.environ.get("NOISE_SCALE", "")
 NOISE_W = os.environ.get("NOISE_W", "")
-# Valores medidos no Neural Voice Studio (Whisper reconhecendo palavras difíceis): no Cadu, 0.3/0.2 acertou 87,7%
-# contra 81,7% no padrão da voz (0.5/0.333). As outras vozes não foram medidas e ficam com o padrão delas.
+# Valores do Cadu aprovados de ouvido pelo dono do projeto (voz-cadu/voz.json). As outras vozes ficam com o padrão delas.
 VOICE_TUNING = {"pt_BR-cadu-medium": {"noise_scale": 0.3, "noise_w_scale": 0.2}}
 # Volume: todas as frases (e todas as partes do documento) saem no mesmo nível, em dBFS RMS da fala.
 TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
 # Regras de pronúncia aplicadas aos fonemas antes da voz, separadas por vírgula (vazio = nenhuma). Ver RULES.
 # O "r" vibrante e o "m"/"n" alongados (r_vibrante, nasais_longas) eram para a voz antiga: o Cadu novo quase não
 # viu o "r" vibrante no treino e a voz piora com ele. Ficam disponíveis só para comparação.
+# Texto preparado para a voz antes de virar fala: números, valores, datas, siglas, artigos e incisos por extenso.
+NORMALIZE_TEXT = os.environ.get("NORMALIZE_TEXT", "1").strip().lower() not in ("0", "false", "nao", "não")
 PHONEME_RULES = [r.strip() for r in os.environ.get("PHONEME_RULES", "").split(",") if r.strip()]
 _VOWELS = set("aeiouɐɛɔɪʊəãõẽĩũy")
 _GLIDES = {"j", "w"}
@@ -254,6 +257,8 @@ def render(text: str, voice: PiperVoice, speed: float) -> np.ndarray:
 
     pieces: list[np.ndarray] = []
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    if NORMALIZE_TEXT:
+        paragraphs = [n for n in (normalize(p) for p in paragraphs) if n]
     for index, paragraph in enumerate(paragraphs):
         sentences = list(_sentences(voice, paragraph, config))
         for position, (audio, phonemes) in enumerate(sentences):

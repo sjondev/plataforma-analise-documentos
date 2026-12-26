@@ -18,10 +18,11 @@ COPY baixar_voz.py /tmp/baixar_voz.py
 RUN python /tmp/baixar_voz.py && rm /tmp/baixar_voz.py
 
 FROM python:3.12-slim AS runtime
-ENV DEFAULT_VOICE=pt_BR-cadu-medium PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV DEFAULT_VOICE=pt_BR-cadu-medium PYTHONPATH=/app/voz-cadu/src PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 COPY --from=voz /voices /voices
+COPY voz-cadu /app/voz-cadu
 COPY server.py /app/server.py
 # Usuário sem privilégios; a imagem roda com sistema de arquivos somente leitura (ver docker-compose.yml).
 RUN useradd --system --uid 10001 --no-create-home tts

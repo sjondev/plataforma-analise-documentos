@@ -1,0 +1,346 @@
+"""Normalizador PT-BR: escreve por extenso o que o fonetizador lê mal.
+
+Regra de ouro: muda só a forma de falar, nunca o significado. O que não
+reconhecer com segurança fica como está.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from nvs.text.numbers import cardinal, decimal, digits, ordinal
+
+LETTERS = {
+    "A": "a", "B": "bê", "C": "cê", "D": "dê", "E": "é", "F": "éfe", "G": "gê", "H": "agá", "I": "i",
+    "J": "jota", "K": "cá", "L": "éle", "M": "ême", "N": "êne", "O": "ó", "P": "pê", "Q": "quê",
+    "R": "érre", "S": "ésse", "T": "tê", "U": "u", "V": "vê", "W": "dáblio", "X": "xis", "Y": "ípsilon",
+    "Z": "zê",
+}
+# Siglas lidas como palavra. As demais (2 a 5 maiúsculas) são soletradas.
+ACRONYMS_AS_WORD = {
+    "ONU": "onu", "CEP": "cep", "PIS": "pis", "OAB": "oabê", "DETRAN": "detran", "INMETRO": "inmetro",
+    "SUS": "sus", "FIES": "fies", "ENEM": "enem", "PROCON": "procon", "IPCA": "ipêcêá", "SELIC": "selic",
+    "EBITDA": "ebítida", "NASA": "nasa", "UNESCO": "unesco", "FIFA": "fifa", "PIB": "pib",
+    "ISO": "iso",
+}
+KEEP_AS_IS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}  # tratados como romanos
+
+MONTHS = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+          "setembro", "outubro", "novembro", "dezembro"]
+
+UNITS = {
+    "kWh": ("quilowatt-hora", "quilowatts-hora"), "km²": ("quilômetro quadrado", "quilômetros quadrados"),
+    "m²": ("metro quadrado", "metros quadrados"), "m³": ("metro cúbico", "metros cúbicos"),
+    "km": ("quilômetro", "quilômetros"), "cm": ("centímetro", "centímetros"), "mm": ("milímetro", "milímetros"),
+    "kg": ("quilo", "quilos"), "mg": ("miligrama", "miligramas"), "ml": ("mililitro", "mililitros"),
+    "km/h": ("quilômetro por hora", "quilômetros por hora"), "m/s": ("metro por segundo", "metros por segundo"),
+    "°C": ("grau Celsius", "graus Celsius"), "°": ("grau", "graus"), "MB": ("megabyte", "megabytes"), "GB": ("gigabyte", "gigabytes"),
+    "TB": ("terabyte", "terabytes"), "KB": ("quilobyte", "quilobytes"), "ms": ("milissegundo", "milissegundos"),
+    "mol/L": ("mol por litro", "mols por litro"), "m": ("metro", "metros"), "g": ("grama", "gramas"), "L": ("litro", "litros"), "h": ("hora", "horas"),
+}
+SCALE_WORDS = {"mil": "mil", "milhão": "milhão", "milhões": "milhões", "bilhão": "bilhão", "bilhões": "bilhões",
+               "mi": "milhões", "bi": "bilhões", "tri": "trilhões", "trilhão": "trilhão", "trilhões": "trilhões"}
+
+ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+
+NUM = r"\d{1,3}(?:\.\d{3})+|\d+"
+
+
+def _to_int(s: str) -> int:
+    return int(s.replace(".", ""))
+
+
+def _roman_to_int(s: str) -> int | None:
+    total, prev = 0, 0
+    for ch in reversed(s):
+        v = ROMAN.get(ch)
+        if v is None:
+            return None
+        total += -v if v < prev else v
+        prev = max(prev, v)
+    return total or None
+
+
+def _number(int_s: str, frac_s: str | None, feminine: bool = False) -> str:
+    if frac_s:
+        return decimal(str(_to_int(int_s)), frac_s, feminine)
+    return cardinal(_to_int(int_s), feminine)
+
+
+def _money(m: re.Match) -> str:
+    symbol, int_s, frac_s, scale = m.group("sym"), m.group("int"), m.group("frac"), m.group("scale")
+    unit = {"R$": ("real", "reais"), "US$": ("dólar", "dólares"), "€": ("euro", "euros"),
+            "U$": ("dólar", "dólares")}[symbol]
+    if scale:
+        scale_word = SCALE_WORDS[scale.lower()]
+        value = _number(int_s, frac_s)
+        return f"{value} {scale_word} de {unit[1]}"
+    n = _to_int(int_s)
+    cents = int((frac_s or "0").ljust(2, "0")[:2])
+    words = f"{cardinal(n)} {unit[0] if n == 1 else unit[1]}" if n else ""
+    if n and n % 1_000_000 == 0:
+        words = f"{cardinal(n)} de {unit[1]}"
+    if cents:
+        c = f"{cardinal(cents)} {'centavo' if cents == 1 else 'centavos'}"
+        words = f"{words} e {c}" if words else c
+    return words or f"zero {unit[1]}"
+
+
+def _percent(m: re.Match) -> str:
+    return f"{_number(m.group('int'), m.group('frac'))} por cento"
+
+
+def _date(m: re.Match) -> str:
+    d, mo, y = int(m.group("d")), int(m.group("m")), m.group("y")
+    if not (1 <= d <= 31 and 1 <= mo <= 12):
+        return m.group(0)
+    day = "primeiro" if d == 1 else cardinal(d)
+    out = f"{day} de {MONTHS[mo]}"
+    if y:
+        year = int(y) if len(y) == 4 else 2000 + int(y)
+        out += f" de {cardinal(year)}"
+    return out
+
+
+def _time(m: re.Match) -> str:
+    h, mi = int(m.group("h")), int(m.group("mi") or 0)
+    if h > 23 or mi > 59:
+        return m.group(0)
+    out = f"{cardinal(h, feminine=True)} {'hora' if h == 1 else 'horas'}"
+    if mi:
+        out += f" e {cardinal(mi)} {'minuto' if mi == 1 else 'minutos'}"
+    return out
+
+
+def _legal(m: re.Match) -> str:
+    kind, num, mark = m.group("kind"), m.group("num"), m.group("mark")
+    name = {"art": "artigo", "arts": "artigos", "§": "parágrafo", "§§": "parágrafos"}[kind.lower().rstrip(".")]
+    n = _to_int(num)
+    # Convenção jurídica: ordinal até o nono, cardinal do décimo em diante.
+    spoken = ordinal(n) if n <= 9 else cardinal(n)
+    return f"{name} {spoken}" + ("" if mark is None else "")
+
+
+def _inciso(m: re.Match) -> str:
+    n = _roman_to_int(m.group("roman"))
+    return m.group(0) if n is None else f"{m.group('word')} {cardinal(n)}"
+
+
+def _clausula(m: re.Match) -> str:
+    n = _roman_to_int(m.group("roman"))
+    if n is None:
+        return m.group(0)
+    return f"{m.group('word')} {ordinal(n, feminine=True) if n <= 10 else cardinal(n)}"
+
+
+def _item_romano(m: re.Match) -> str:
+    n = _roman_to_int((m.group("r") or m.group("r2")).upper())
+    return m.group(0) if n is None else f"{cardinal(n)}, "
+
+
+def _ordinal(m: re.Match) -> str:
+    n = _to_int(m.group("num"))
+    return ordinal(n, feminine=m.group("mark") in ("ª", "a"))
+
+
+def _unit(m: re.Match) -> str:
+    value = _number(m.group("int"), m.group("frac"), feminine=m.group("unit") == "h")
+    singular, plural = UNITS[m.group("unit")]
+    one = not m.group("frac") and _to_int(m.group("int")) == 1
+    return f"{value} {singular if one else plural}"
+
+
+def _acronym(m: re.Match) -> str:
+    word = m.group(0)
+    if word in KEEP_AS_IS:
+        return word
+    if word in ACRONYMS_AS_WORD:
+        return ACRONYMS_AS_WORD[word]
+    if len(word) >= 5 and len(re.findall(r"[AEIOUÁÉÍÓÚÂÊÔÃÕ]", word)) >= 2:
+        return word.lower()  # palavra escrita em maiúsculas ("EDITAL"), não sigla
+    return " ".join(LETTERS[c] for c in word)
+
+
+UPPER = "A-ZÁÉÍÓÚÂÊÔÃÕÇÀ"
+CAPS_RUN = re.compile(rf"\b[{UPPER}]{{2,}}(?:[\s—–-]+[{UPPER}]{{2,}})+\b")
+SUPERSCRIPT = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+
+
+def _caps_run(m: re.Match) -> str:
+    """Trechos inteiros em maiúsculas ("CLÁUSULA QUARTA — DO PRAZO") são texto gritado, não siglas."""
+    words = re.findall(rf"[{UPPER}]+", m.group(0))
+    if all(w in ACRONYMS_AS_WORD or len(w) <= 3 for w in words):
+        return m.group(0)
+    return m.group(0).lower()
+
+
+def _power(m: re.Match) -> str:
+    exp = int(m.group("exp").translate(SUPERSCRIPT))
+    base = _number(m.group("base"), None)
+    return f"{base} elevado a {cardinal(exp)}"
+
+
+TERMOS_TSV = Path(__file__).resolve().parents[3] / "dictionaries" / "termos.tsv"
+
+
+def load_terms(path: Path = TERMOS_TSV) -> list[tuple[re.Pattern, object]]:
+    """Regras do dicionário de termos (abreviações, símbolos, termos estrangeiros)."""
+    if not path.exists():
+        return []
+    abrevs, simbolos, termos = [], [], []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        tipo, original, leitura = (c.strip() for c in line.split("\t")[:3])
+        {"abrev": abrevs, "simbolo": simbolos, "termo": termos}[tipo].append((original, leitura))
+    rules: list[tuple[re.Pattern, object]] = []
+    # mais longos primeiro ("V. Exa." antes de "Exa.", "nºs" antes de "nº")
+    for original, leitura in sorted(abrevs, key=lambda x: -len(x[0])):
+        only_num = original.endswith("#num")
+        original = original.removesuffix("#num")
+        variants = {re.escape(original), re.escape(original[:1].upper() + original[1:])}
+        alt = "|".join(sorted(variants, key=len, reverse=True))
+        tail = r"(?=\s?\d)" if only_num else r"(?=[\s,;:)!?]|$)"
+        pat = re.compile(rf"(?<![\w.])(?:{alt}){tail}")
+        if original.endswith(".") and not only_num:
+            # sem o ponto da abreviação some o fim da frase: devolve o ponto no fim do texto
+            rules.append((pat, lambda m, r=leitura: r + ("." if m.end() == len(m.string) else "")))
+        else:
+            rules.append((pat, lambda m, r=leitura, num=only_num: r + " " if num else r))
+    for original, leitura in simbolos:
+        rules.append((re.compile(rf"\s?{re.escape(original)}\s?"), lambda m, r=leitura: f" {r} "))
+    for original, leitura in sorted(termos, key=lambda x: -len(x[0])):
+        rules.append((re.compile(rf"(?<![\w-]){re.escape(original)}(?![\w-])", re.IGNORECASE
+                                 if original.islower() else 0), lambda m, r=leitura: r))
+    return rules
+
+
+def _plain_number(m: re.Match) -> str:
+    return _number(m.group("int"), m.group("frac"))
+
+
+RULES: list[tuple[re.Pattern, object]] = [
+    (CAPS_RUN, _caps_run),
+    *load_terms(),
+    (re.compile(r"(?P<base>\d+)(?P<exp>[⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)"), _power),
+    (re.compile(r"\s?×\s?"), lambda m: " vezes "),
+    # Documentos lidos dígito a dígito: CPF, CNPJ, CEP, telefones
+    (re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b|\b\d{5}-\d{3}\b"),
+     lambda m: digits(m.group(0))),
+    (re.compile(rf"(?P<sym>R\$|US\$|U\$|€)\s?(?P<int>{NUM})(?:,(?P<frac>\d+))?"
+                r"(?:\s(?P<scale>mil|milhão|milhões|bilhão|bilhões|trilhão|trilhões|mi|bi|tri)\b)?"), _money),
+    (re.compile(rf"(?P<int>{NUM})(?:,(?P<frac>\d+))?\s?%"), _percent),
+    (re.compile(r"\b(?P<d>\d{1,2})/(?P<m>\d{1,2})(?:/(?P<y>\d{4}|\d{2}))?\b"), _date),
+    (re.compile(r"\b(?P<h>\d{1,2})h(?P<mi>\d{2})?(?:min)?\b"), _time),
+    # "art. 487, I, do CPC": romano solto logo após o número do artigo é o inciso
+    (re.compile(r"(?P<pre>\b[Aa]rts?\.\s?\d[\d.]*(?:º|°)?,\s)(?P<roman>[IVX]{1,4})(?=[,;.\s]|$)"),
+     lambda m: m.group(0) if _roman_to_int(m.group("roman")) is None
+     else f"{m.group('pre')}inciso {m.group('roman')}"),
+    (re.compile(rf"(?P<kind>\b[Aa]rts?\.|§§|§)\s?(?P<num>{NUM})(?P<mark>º|°|o\b)?"), _legal),
+    (re.compile(r"\b(?P<word>[Ii]ncisos?|[Cc]apítulos?|[Tt]ítulos?|[Ll]ivros?|[Ss]eção|[Ss]eções|[Ss]éculos?|[Pp]artes?|[Aa]nexos?)\s"
+                r"(?P<roman>[IVXLCDM]+)\b"), _inciso),
+    (re.compile(rf"(?P<num>{NUM})(?P<mark>º|ª)"), _ordinal),
+    (re.compile(rf"(?P<int>{NUM})(?:,(?P<frac>\d+))?\s?(?P<unit>kWh|km/h|m/s|km²|m²|m³|km|cm|mm|kg|mg|ml|ms|°C|°|MB|GB|TB|KB|mol/L|m|g|L)(?![\w²³/])"),
+     _unit),
+    (re.compile(r"\bmol/L\b"), lambda m: "mol por litro"),
+    # palavra longa toda em maiúsculas ("LOCATÁRIO") é palavra, não sigla
+    (re.compile(rf"(?<![\w.])[{UPPER}]{{5,}}(?![\w])"),
+     lambda m: m.group(0).lower() if len(re.findall("[AEIOUÁÉÍÓÚÂÊÔÃÕ]", m.group(0))) >= 2 else m.group(0)),
+    (re.compile(r"(?<![\w.])[A-Z]{2,6}(?![\w]|\.\w)"), _acronym),
+    (re.compile(rf"(?<![\w,])(?P<int>{NUM})(?:,(?P<frac>\d+))?(?![\w])"), _plain_number),
+]
+
+
+def _email(m: re.Match) -> str:
+    t = m.group(0)
+    for a, b in (("@", " arroba "), (".", " ponto "), ("-", " hífen "), ("_", " underline ")):
+        t = t.replace(a, b)
+    return t
+
+
+def _phone(m: re.Match) -> str:
+    ddd, a, b = m.groups()
+    return f"{cardinal(int(ddd))}, {digits(a)}, {digits(b)}"
+
+
+def _year(y: str) -> str:
+    if len(y) == 2:
+        y = ("20" if int(y) <= 30 else "19") + y
+    return cardinal(int(y))
+
+
+def _norm_number(m: re.Match) -> str:
+    pre = re.sub(r"(?:n|N)\.?[º°]\s?", "número ", m.group("pre"))
+    return f"{pre}{_number(m.group('num'), None)}, de {_year(m.group('ano'))}"
+
+
+def _roman_inciso(m: re.Match) -> str:
+    n = _roman_to_int(m.group("r"))
+    return m.group(0) if n is None else f"{m.group('pre')}inciso {cardinal(n)} – "
+
+
+def _section_number(m: re.Match) -> str:
+    return " ponto ".join(cardinal(int(x)) for x in m.group("n").split(".")) + "."
+
+
+MONTH_RE = "|".join(MONTHS[1:])
+# Regras que olham o documento antes de juntar as linhas (precisam saber onde a linha começa)
+DOC_RULES: list[tuple[re.Pattern, object]] = [
+    # título sem pontuação (curto, ou todo em maiúsculas), seguido de linha que começa com maiúscula ou
+    # número: ganha ponto, para a leitura pausar
+    (re.compile(rf"(?m)^(?P<t>[^\n]{{2,60}}?[^\s.,;:!?…]|[^a-zà-ú\n]{{2,140}}?[^\s.,;:!?…])[ \t]*\n"
+                rf"(?=\s*[{UPPER}0-9])"), lambda m: m.group("t") + ".\n"),
+    (re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"), _email),
+    # "1.1. O concurso" no começo da linha: numeração de item
+    (re.compile(r"(?m)^\s*(?P<n>\d{1,2}(?:\.\d{1,2})+)\.?(?=\s)"), _section_number),
+    # incisos em romano no começo da linha ou depois de ":" / ";": "XXXV - a lei"
+    (re.compile(r"(?m)(?P<pre>^\s*|[:;]\s)(?P<r>[IVXLC]{1,8})\s?[-–—]\s"), _roman_inciso),
+    # "CAPÍTULO II – DO PREÇO": antes da regra de trecho em maiúsculas, que viraria "ii"
+    (re.compile(r"\b(?P<word>INCISOS?|CAPÍTULOS?|TÍTULOS?|LIVROS?|SEÇÃO|SEÇÕES|SÉCULOS?|PARTES?|ANEXOS?)\s"
+                r"(?P<roman>[IVXLCDM]+)\b"), lambda m: _inciso(m).lower()),
+    (re.compile(r"\b(?P<word>[Cc]láusula|CLÁUSULA)\s(?P<roman>[IVXL]+)\b"), lambda m: _clausula(m).lower()),
+    # lista "(i) ...; (ii) ...": só quando o texto tem "(ii)", porque "(i)" ou "(v)" sozinho pode ser outra coisa
+    (re.compile(r"\((?P<r>[ivx]{1,5})\)\s*(?=(?:.|\n)*\(ii\))|(?<=\W)\((?P<r2>[ivx]{2,5})\)\s*"), _item_romano),
+    # "XV de Novembro"
+    (re.compile(rf"\b(?P<r>[IVXL]{{1,6}})(?= de (?:{MONTH_RE})\b)", re.IGNORECASE),
+     lambda m: m.group(0) if _roman_to_int(m.group("r").upper()) is None
+     else cardinal(_roman_to_int(m.group("r").upper()))),
+    # "Lei nº 8.245/91", "Decreto nº 9.508/2018", "EDITAL Nº 03/2027"
+    (re.compile(r"(?P<pre>\b(?:[Ll]ei|LEI|[Dd]ecreto|DECRETO|[Ee]dital|EDITAL|[Rr]esolução|RESOLUÇÃO|[Pp]ortaria|"
+                r"PORTARIA|[Mm]edida [Pp]rovisória|[Ii]nstrução [Nn]ormativa)(?:\s+[Cc]omplementar)?\s+"
+                r"(?:(?:n|N)\.?[º°]\s?)?)(?P<num>\d{1,3}(?:\.\d{3})+|\d+)/(?P<ano>\d{4}|\d{2})\b"), _norm_number),
+    # telefone: (11) 98765-4321
+    (re.compile(r"\((\d{2})\)\s?(\d{4,5})-(\d{4})\b"), _phone),
+    # "São Paulo/SP", "IPCA/IBGE"
+    (re.compile(r"(?<=[^\W\d_])/(?=[A-Z]{2,})"), lambda m: ", "),
+]
+
+
+def _dedupe_extenso(text: str) -> str:
+    """Contratos repetem o número por extenso: "30 (trinta) meses" é lido uma vez só."""
+
+    def repl(m: re.Match) -> str:
+        a = re.findall(r"[^\W_]+", _apply(m.group("num")).lower())
+        b = re.findall(r"[^\W_]+", m.group("ext").lower())
+        clean = [w for w in a if w != "e"], [w for w in b if w != "e"]
+        return m.group("num") if clean[0] == clean[1] else m.group(0)
+
+    return re.sub(r"(?P<num>(?:R\$\s?)?\d[\d.,]*(?:\s?%)?)\s?\((?P<ext>[^()\d]{2,120})\)", repl, text)
+
+
+def _apply(out: str) -> str:
+    for pattern, repl in RULES:
+        out = pattern.sub(repl, out)
+    return out
+
+
+def normalize(text: str) -> str:
+    out = text.replace("­", "")  # hífen invisível que vem de PDFs
+    out = re.sub(r"(\w)-\n(\w)", r"\1\2", out)  # palavra quebrada no fim da linha
+    for pattern, repl in DOC_RULES:
+        out = pattern.sub(repl, out)
+    out = re.sub(r"\s+", " ", out).strip()
+    out = _dedupe_extenso(out)
+    out = _apply(out)
+    return re.sub(r"\s{2,}", " ", out).strip()

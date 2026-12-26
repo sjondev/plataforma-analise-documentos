@@ -39,6 +39,15 @@ class Leitura(unittest.TestCase):
         self.assertIn("duas casas", self.leia("2 casas"))
         self.assertNotIn("dois", self.leia("2 (duas) testemunhas"))
 
+    def test_caminho_completo_do_app(self):
+        """O que o backend envia (2ª coluna) vira a leitura certa (3ª). A 1ª -> 2ª é conferida no teste do backend."""
+        for linha in (Path(__file__).parent / "caminho-completo.tsv").read_text(encoding="utf-8").splitlines():
+            if linha and not linha.startswith("#"):
+                _, enviado, leitura = linha.split("\t")
+                with self.subTest(enviado=enviado):
+                    lido = " ".join(normalize(p) for p in enviado.replace("\\n", "\n").split("\n\n"))
+                    self.assertEqual(lido, leitura)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -168,7 +168,7 @@ public sealed partial class AudioGenerator(
         var characters = 0;
         foreach (var (text, blocks) in pages)
         {
-            var speakable = AudioText.ForPage(text, blocks, repeated);
+            var speakable = AudioText.ForPage(text, blocks, repeated, TextToSpeechProviders.NormalizesText(audio.Provider));
             if (speakable.Length == 0)
             {
                 skipped++;

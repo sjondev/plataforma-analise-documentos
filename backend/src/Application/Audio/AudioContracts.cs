@@ -35,6 +35,12 @@ public static class TextToSpeechProviders
 
     /// <summary>Precisa de internet: gerado pelo worker de IA, não pelo worker de PDF.</summary>
     public static bool IsOnline(string provider) => !string.Equals(provider, Local, StringComparison.Ordinal);
+
+    /// <summary>
+    /// O container "tts" escreve números, datas, siglas e artigos por extenso sozinho (docker/tts/voz-cadu). Para ele o
+    /// backend só limpa o texto. As outras vozes recebem o texto já por extenso.
+    /// </summary>
+    public static bool NormalizesText(string provider) => string.Equals(provider, Local, StringComparison.Ordinal);
 }
 
 public sealed record TextToSpeechVoice(string Id, string Name, string Language, bool IsDefault, bool IsPaid);

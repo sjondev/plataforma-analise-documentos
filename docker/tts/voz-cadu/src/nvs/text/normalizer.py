@@ -90,7 +90,7 @@ def _money(m: re.Match) -> str:
     if scale:
         scale_word = SCALE_WORDS[scale.lower()]
         value = _number(int_s, frac_s)
-        return f"{value} {scale_word} de {unit[1]}"
+        return f"{value} {scale_word} {unit[1]}" if scale_word == "mil" else f"{value} {scale_word} de {unit[1]}"
     if _is_code(int_s):
         return f"{_number(int_s, frac_s)} {unit[1]}"
     n = _to_int(int_s)
@@ -361,6 +361,8 @@ DOC_RULES: list[tuple[re.Pattern, object]] = [
     (re.compile(r"\b(?P<word>INCISOS?|CAPÍTULOS?|TÍTULOS?|LIVROS?|SEÇÃO|SEÇÕES|SÉCULOS?|PARTES?|ANEXOS?)\s"
                 r"(?P<roman>[IVXLCDM]+)\b"), lambda m: _inciso(m).lower()),
     (re.compile(r"\b(?P<word>[Cc]láusula|CLÁUSULA)\s(?P<roman>[IVXL]+)\b"), lambda m: _clausula(m).lower()),
+    # item sozinho no começo do parágrafo: "(i) renegociar"
+    (re.compile(r"(?m)^\s*\((?P<r>[ivx]{1,5})\)(?P<r2>)\s*(?=[^\W\d_]{2,})"), _item_romano),
     # lista "(i) ...; (ii) ...": só quando o texto tem "(ii)", porque "(i)" ou "(v)" sozinho pode ser outra coisa
     (re.compile(r"\((?P<r>[ivx]{1,5})\)\s*(?=(?:.|\n)*\(ii\))|(?<=\W)\((?P<r2>[ivx]{2,5})\)\s*"), _item_romano),
     # "XV de Novembro"

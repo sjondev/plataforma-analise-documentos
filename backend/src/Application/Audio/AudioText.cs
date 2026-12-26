@@ -11,6 +11,8 @@ namespace AnaliseDocumentos.Application.Audio;
 /// escreve por extenso o que a voz lê errado (datas, horas, dinheiro, abreviações, intervalos, links);
 /// e divide em partes no fim das frases, mantendo os parágrafos (o serviço de voz faz pausa maior entre eles).
 /// Números, porcentagens, ordinais (1º) e siglas (CPF) a própria voz já lê bem em português.
+/// A voz do servidor (docker/tts) tem um normalizador próprio, que conhece leis e contratos. Para ela, só a limpeza é
+/// feita aqui (<see cref="Tidy"/>): dois preparadores seguidos estragam os números ("R$ 4,7 milhões" virava "4 reais,7 milhões").
 /// </summary>
 public static partial class AudioText
 {
@@ -73,8 +75,9 @@ public static partial class AudioText
     /// <summary>
     /// Texto de uma página pronto para leitura: usa a estrutura da página quando existe (pula notas de rodapé,
     /// faz pausa depois de títulos), tira número de página e cabeçalho/rodapé repetidos e escreve por extenso o que a voz lê mal.
+    /// Com <paramref name="voiceNormalizes"/>, a voz escreve números, datas e siglas por extenso sozinha: aqui vai só a limpeza.
     /// </summary>
-    public static string ForPage(string? text, string? blocksJson = null, IReadOnlySet<string>? repeatedLines = null)
+    public static string ForPage(string? text, string? blocksJson = null, IReadOnlySet<string>? repeatedLines = null, bool voiceNormalizes = false)
     {
         var blocks = PageBlocks.Parse(blocksJson, null);
         var paragraphs = blocks.Count > 0
@@ -89,7 +92,7 @@ public static partial class AudioText
             {
                 foreach (var part in Clean(piece).Split(ParagraphBreak))
                 {
-                    var clean = Speakable(part);
+                    var clean = voiceNormalizes ? Tidy(part) : Speakable(part);
                     if (clean.Length > 0)
                     {
                         result.Add(EndWithPunctuation(clean));
@@ -125,7 +128,7 @@ public static partial class AudioText
             for (var i = 0; i < lines.Count; i++)
             {
                 current.Append(current.Length > 0 ? " " : string.Empty).Append(lines[i]);
-                if (i + 1 < lines.Count && LooksLikeHeading(lines[i], lines[i + 1], shortLine))
+                if (i + 1 < lines.Count && (LooksLikeHeading(lines[i], lines[i + 1], shortLine) || StartsLegalItem(lines[i], lines[i + 1])))
                 {
                     result.Add(current.ToString());
                     current.Clear();
@@ -141,6 +144,13 @@ public static partial class AudioText
         return string.Join(ParagraphBreak, result);
     }
 
+    /// <summary>
+    /// "II - ninguém será obrigado", "§ 1º", "Art. 6º" em linha nova, depois de uma linha que terminou a frase: cada item
+    /// é um parágrafo. No meio da frase ("nos termos do art. 5º,\n§ 2º") a linha continua a anterior.
+    /// </summary>
+    private static bool StartsLegalItem(string line, string next) =>
+        line.Length > 0 && line[^1] is '.' or ';' or ':' && LegalItemStart().IsMatch(next);
+
     private static bool LooksLikeHeading(string line, string next, int shortLine)
     {
         if (line.Length == 0 || line[^1] is '.' or '!' or '?' or ':' or ';' or ',' or '…' or '-')
@@ -153,37 +163,60 @@ public static partial class AudioText
         return allCaps || (line.Length <= shortLine && (char.IsUpper(next[0]) || char.IsDigit(next[0])));
     }
 
-    /// <summary>Escreve por extenso o que a voz lê mal: dinheiro, datas, horas, intervalos, abreviações, links e sinais.</summary>
-    public static string Speakable(string text)
+    /// <summary>
+    /// Limpeza para a voz que tem normalizador próprio: tira links, citações e pontilhados e resolve só o que ele não
+    /// conhece (RG, documentos sem pontuação, intervalos "10-20"). Dinheiro, datas, horas, "nº", "art.", "§" e o traço dos
+    /// incisos seguem como estão no documento, porque o normalizador precisa deles para ler certo.
+    /// </summary>
+    public static string Tidy(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             return string.Empty;
         }
 
+        text = CleanMarks(text);
+        text = SpellDocumentNumbers(text);
+        text = SpeakRanges(text);
+        text = ExpandAbbreviations(text, keepArticles: true);
+        text = text.Replace("S.A.", "S A", StringComparison.Ordinal);
+        text = SoleParagraph().Replace(text, "parágrafo único");
+        return Spaces().Replace(text, " ").Trim();
+    }
+
+    private static string CleanMarks(string text)
+    {
         text = Url().Replace(text, m => "endereço " + m.Groups["host"].Value.TrimEnd('.', ','));
         text = CitationMarks().Replace(text, string.Empty);
-        // Documentos (CPF, RG, CNPJ, CEP): dígito a dígito, por grupos. Antes de dinheiro/datas/intervalos.
+        return DotLeaders().Replace(text, " ");
+    }
+
+    /// <summary>Documentos (CPF, RG, CNPJ, CEP): dígito a dígito, por grupos. Antes de dinheiro, datas e intervalos.</summary>
+    private static string SpellDocumentNumbers(string text)
+    {
         text = LabeledDocumentNumber().Replace(text, m => m.Groups["label"].Value + SpellDigits(m.Groups["n"].Value));
-        text = DocumentNumber().Replace(text, m => SpellDigits(m.Value));
-        text = DotLeaders().Replace(text, " ");
-        text = Money().Replace(text, SpeakMoney);
-        text = Date().Replace(text, SpeakDate);
-        text = Time().Replace(text, m =>
-            m.Groups["m"].Success && m.Groups["m"].Value != "00"
-                ? $"{int.Parse(m.Groups["h"].Value, CultureInfo.InvariantCulture)} horas e {int.Parse(m.Groups["m"].Value, CultureInfo.InvariantCulture)} minutos"
-                : $"{int.Parse(m.Groups["h"].Value, CultureInfo.InvariantCulture)} horas");
-        text = NumberSign().Replace(text, "número ");
-        text = PageAbbreviation().Replace(text, m => (m.Groups[1].Value == "pp" ? "páginas " : "página "));
-        text = NumberRange().Replace(text, m =>
+        return DocumentNumber().Replace(text, m => SpellDigits(m.Value));
+    }
+
+    private static string SpeakRanges(string text) =>
+        NumberRange().Replace(text, m =>
         {
-            var a = long.Parse(m.Groups["a"].Value, CultureInfo.InvariantCulture);
-            var b = long.Parse(m.Groups["b"].Value, CultureInfo.InvariantCulture);
-            return b > a ? $"{m.Groups["a"].Value} a {m.Groups["b"].Value}" : m.Value;
+            var a = int.Parse(m.Groups["a"].Value, CultureInfo.InvariantCulture);
+            var b = int.Parse(m.Groups["b"].Value, CultureInfo.InvariantCulture);
+            // Quatro algarismos dos dois lados só é intervalo quando são anos; "3222-4567" é telefone.
+            var phone = m.Groups["a"].Length == 4 && m.Groups["b"].Length == 4 && (a is < 1500 or > 2200 || b is < 1500 or > 2200);
+            return b > a && !phone ? $"{m.Groups["a"].Value} a {m.Groups["b"].Value}" : m.Value;
         });
-        text = Abbreviation().Replace(text, m =>
+
+    private static string ExpandAbbreviations(string text, bool keepArticles) =>
+        Abbreviation().Replace(text, m =>
         {
             var word = m.Groups["w"].Value;
+            if (keepArticles && word is ("art" or "Art" or "arts" or "Arts"))
+            {
+                return m.Value; // "art. 487, I" só vira "inciso primeiro" se o normalizador enxergar o "art."
+            }
+
             if (Abbreviations.TryGetValue(word, out var full))
             {
                 return full;
@@ -197,6 +230,27 @@ public static partial class AudioText
 
             return m.Value;
         });
+
+    /// <summary>Escreve por extenso o que a voz lê mal: dinheiro, datas, horas, intervalos, abreviações, links e sinais.</summary>
+    public static string Speakable(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return string.Empty;
+        }
+
+        text = CleanMarks(text);
+        text = SpellDocumentNumbers(text);
+        text = Money().Replace(text, SpeakMoney);
+        text = Date().Replace(text, SpeakDate);
+        text = Time().Replace(text, m =>
+            m.Groups["m"].Success && m.Groups["m"].Value != "00"
+                ? $"{int.Parse(m.Groups["h"].Value, CultureInfo.InvariantCulture)} horas e {int.Parse(m.Groups["m"].Value, CultureInfo.InvariantCulture)} minutos"
+                : $"{int.Parse(m.Groups["h"].Value, CultureInfo.InvariantCulture)} horas");
+        text = NumberSign().Replace(text, "número ");
+        text = PageAbbreviation().Replace(text, m => (m.Groups[1].Value == "pp" ? "páginas " : "página "));
+        text = SpeakRanges(text);
+        text = ExpandAbbreviations(text, keepArticles: false);
         text = text.Replace("S.A.", "S A", StringComparison.Ordinal).Replace("§§", "parágrafos", StringComparison.Ordinal)
             .Replace("§", "parágrafo ", StringComparison.Ordinal);
         text = Dashes().Replace(text, ", ");
@@ -209,6 +263,15 @@ public static partial class AudioText
     public static IEnumerable<string> Split(string text, int maxChars)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxChars, 100);
+        // Um valor, um artigo ou uma data nunca é cortado ao meio: "art. | 5º" e "R$ 4,7 | milhões" mudariam a leitura.
+        text = Inseparable().Replace(text, m => m.Value.Replace(' ', Glue));
+        return SplitGlued(text, maxChars).Select(part => part.Replace(Glue, ' '));
+    }
+
+    private const char Glue = '\uE000';
+
+    private static IEnumerable<string> SplitGlued(string text, int maxChars)
+    {
         var current = new StringBuilder();
         foreach (var paragraph in text.Split(ParagraphBreak, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -242,9 +305,21 @@ public static partial class AudioText
             "€" => ("euro", "euros"),
             _ => ("real", "reais"),
         };
+        if (m.Groups["scale"].Success)
+        {
+            // "R$ 4,7 milhões" → "4,7 milhões de reais"; "R$ 940 mil" → "940 mil reais".
+            var number = m.Groups["int"].Value + (m.Groups["cents"].Success ? "," + m.Groups["cents"].Value : string.Empty);
+            var scale = m.Groups["scale"].Value switch { "mi" => "milhões", "bi" => "bilhões", "tri" => "trilhões", var w => w };
+            return scale == "mil" ? $"{number} mil {unit.Item2}" : $"{number} {scale} de {unit.Item2}";
+        }
+
         var whole = m.Groups["int"].Value.Replace(".", string.Empty, StringComparison.Ordinal);
-        var cents = m.Groups["cents"].Success ? int.Parse(m.Groups["cents"].Value, CultureInfo.InvariantCulture) : 0;
-        var value = long.Parse(whole, CultureInfo.InvariantCulture);
+        if (m.Groups["cents"].Length > 2 || !long.TryParse(whole, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+        {
+            return m.Value; // "R$ 0,385" ou um código enorme depois do cifrão: melhor não mexer do que mudar o valor
+        }
+
+        var cents = m.Groups["cents"].Success ? int.Parse(m.Groups["cents"].Value.PadRight(2, '0'), CultureInfo.InvariantCulture) : 0;
         var words = new List<string>();
         if (value > 0 || cents == 0)
         {
@@ -310,6 +385,11 @@ public static partial class AudioText
         foreach (Match m in SentenceEnd().Matches(paragraph))
         {
             var end = m.Index + m.Length;
+            if (EndsWithAbbreviation(paragraph.AsSpan(start, m.Index - start)))
+            {
+                continue; // "o Sr. Silva": o ponto é da abreviação
+            }
+
             yield return paragraph[start..end].Trim();
             start = end;
         }
@@ -322,6 +402,17 @@ public static partial class AudioText
                 yield return rest;
             }
         }
+    }
+
+    private static bool EndsWithAbbreviation(ReadOnlySpan<char> text)
+    {
+        var i = text.Length;
+        while (i > 0 && (char.IsLetter(text[i - 1]) || text[i - 1] == 'ª'))
+        {
+            i--;
+        }
+
+        return i < text.Length && Abbreviations.ContainsKey(text[i..].ToString());
     }
 
     /// <summary>Frase maior que o limite: corta entre palavras.</summary>
@@ -373,6 +464,20 @@ public static partial class AudioText
     [GeneratedRegex(@"\d+")]
     private static partial Regex Digits();
 
+    [GeneratedRegex(@"^(?:[IVXLC]{1,8}\s?[-–—]\s|§|Art\.\s?\d|Parágrafo único)")]
+    private static partial Regex LegalItemStart();
+
+    [GeneratedRegex(@"§\s?único", RegexOptions.IgnoreCase)]
+    private static partial Regex SoleParagraph();
+
+    // Trechos que não podem ser separados na divisão em partes: valor, artigo/lei/inciso com o número, data, prazo.
+    [GeneratedRegex(@"(?:R\$|US\$|€) \d[\d.,]*(?: (?:mil|milh(?:ão|ões)|bilh(?:ão|ões)|trilh(?:ão|ões)|mi|bi|tri)\b)?"
+        + @"|(?:\b(?:arts?\.|artigos?|incisos?|inc\.|cláusulas?|parágrafos?|lei|decreto|portaria|resolução|súmula|processo|cpf|cnpj|rg|cep)|§§?)(?: complementar)?(?: (?:n\.?[º°]|número))? [\dIVXLC][^\s,]*(?:, (?:[IVXLC]+\b|(?:inciso|parágrafo|§) ?[\dIVXLC][^\s,]*))*"
+        + @"|\b(?:n\.?[º°]|número) \d[^\s]*"
+        + @"|\b\d{1,2}º? de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: de \d{4})?"
+        + @"|\b\d[\d.,]*(?: \([^()\d]{2,80}\))?(?: (?:mil|milh(?:ão|ões)|bilh(?:ão|ões)))?(?: de)? (?:reais|centavos|dólares|euros|por cento|%|dias|meses|anos|horas|minutos|parcelas)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Inseparable();
+
     // "12", "- 12 -", "Página 3", "pág. 3 de 10", "3/10".
     [GeneratedRegex(@"^\s*[-–—]?\s*((p[áa]g(ina)?\.?|p\.)\s*)?\d{1,4}(\s*(de|/)\s*\d{1,4})?\s*[-–—]?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex PageNumberLine();
@@ -423,7 +528,7 @@ public static partial class AudioText
     [GeneratedRegex(@"\.{4,}|(?:\. ){3,}")]
     private static partial Regex DotLeaders();
 
-    [GeneratedRegex(@"(?<cur>R\$|US\$|€)\s?(?<int>\d{1,3}(?:\.\d{3})+|\d+)(?:,(?<cents>\d{2}))?(?!\d)")]
+    [GeneratedRegex(@"(?<cur>R\$|US\$|€)\s?(?<int>\d{1,3}(?:\.\d{3})+|\d+)(?:,(?<cents>\d+))?(?:\s(?<scale>mil|milhão|milhões|bilhão|bilhões|trilhão|trilhões|mi|bi|tri)\b)?(?!\d)")]
     private static partial Regex Money();
 
     [GeneratedRegex(@"\b(?<d>\d{1,2})/(?<m>\d{1,2})/(?<y>\d{4}|\d{2})\b")]

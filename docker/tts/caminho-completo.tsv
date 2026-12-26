@@ -1,0 +1,21 @@
+# Caminho completo da leitura: documento -> AudioText (backend, voz do servidor) -> normalize() (serviço de voz).
+# Colunas separadas por TAB: texto do PDF | o que o backend envia | o que a voz lê. "\n" = quebra de linha.
+# O teste do backend (AudioTests) confere a 1ª -> 2ª coluna; docker/tts/teste_leitura.py confere a 2ª -> 3ª.
+A receita foi de R$ 4,7 milhões.	A receita foi de R$ 4,7 milhões.	A receita foi de quatro vírgula sete milhões de reais.
+O resultado ficou em R$ 1,2 mi no trimestre.	O resultado ficou em R$ 1,2 mi no trimestre.	O resultado ficou em um vírgula dois milhões de reais no trimestre.
+Investiu R$ 940 mil em treinamento.	Investiu R$ 940 mil em treinamento.	Investiu novecentos e quarenta mil reais em treinamento.
+O preço é de R$ 3.250,00 (três mil, duzentos e cinquenta reais) por mês.	O preço é de R$ 3.250,00 (três mil, duzentos e cinquenta reais) por mês.	O preço é de três mil duzentos e cinquenta reais por mês.
+Pagará R$ 2.137,60 no dia 5.	Pagará R$ 2.137,60 no dia 5.	Pagará dois mil cento e trinta e sete reais e sessenta centavos no dia cinco.
+Conforme a Lei nº 8.245/91, vale o combinado.	Conforme a Lei nº 8.245/91, vale o combinado.	Conforme a Lei número oito mil duzentos e quarenta e cinco, de mil novecentos e noventa e um, vale o combinado.
+XXXV - a lei não excluirá da apreciação do Poder Judiciário lesão ou ameaça a direito;	XXXV - a lei não excluirá da apreciação do Poder Judiciário lesão ou ameaça a direito;	inciso trinta e cinco – a lei não excluirá da apreciação do Poder Judiciário lesão ou ameaça a direito;
+nos termos seguintes:\nII – ninguém será obrigado;	nos termos seguintes:\n\nII – ninguém será obrigado;	nos termos seguintes: inciso dois – ninguém será obrigado;
+Nos termos do art. 5º,\n§ 2º, da Constituição.	Nos termos do art. 5º, § 2º, da Constituição.	Nos termos do artigo quinto, parágrafo segundo, da Constituição.
+O § único do art. 38 trata disso.	O parágrafo único do art. 38 trata disso.	O parágrafo único do artigo trinta e oito trata disso.
+Inscrito no CPF nº 123.456.789-09.	Inscrito no CPF nº 1 2 3, 4 5 6, 7 8 9, traço 0 9.	Inscrito no cê pê éfe número um dois três, quatro cinco seis, sete oito nove, traço zero nove.
+CNPJ 12.345.678/0001-95, em Betim.	CNPJ 1 2, 3 4 5, 6 7 8, barra 0 0 0 1, traço 9 5, em Betim.	cê êne pê jota um dois, três quatro cinco, seis sete oito, barra zero zero zero um, traço nove cinco, em Betim.
+CEP 01310-200, São Paulo.	CEP 0 1 3 1 0, traço 2 0 0, São Paulo.	cep zero um três um zero, traço dois zero zero, São Paulo.
+Assinado em 01/02/2027, às 14h30.	Assinado em 01/02/2027, às 14h30.	Assinado em primeiro de fevereiro de dois mil e vinte e sete, às quatorze horas e trinta minutos.
+Pagará 2/3 do valor em 30 (trinta) dias.	Pagará 2/3 do valor em 30 (trinta) dias.	Pagará dois terços do valor em trinta dias.
+Páginas 10-20 do processo.	Páginas 10 a 20 do processo.	Páginas dez a vinte do processo.
+Ligue para (31) 3222-4567.	Ligue para (31) 3222-4567.	Ligue para trinta e um, três dois dois dois, quatro cinco seis sete.
+O Sr. Silva mora na Av. Brasil, nº 10.	O senhor Silva mora na avenida Brasil, nº 10.	O senhor Silva mora na avenida Brasil, número dez.

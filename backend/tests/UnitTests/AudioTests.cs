@@ -36,6 +36,65 @@ public sealed class AudioTests
     public void Escreve_por_extenso_o_que_a_voz_le_mal(string input, string expected) =>
         AudioText.Speakable(input).Should().Be(expected);
 
+    /// <summary>
+    /// Voz do servidor: o backend só limpa, e o normalizador do serviço de voz escreve por extenso. O mesmo arquivo é
+    /// conferido até a leitura final em docker/tts/teste_leitura.py.
+    /// </summary>
+    [Fact]
+    public void Para_a_voz_do_servidor_o_texto_vai_limpo_e_com_os_numeros_do_documento()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "docker", "tts", "caminho-completo.tsv")))
+        {
+            folder = folder.Parent;
+        }
+
+        folder.Should().NotBeNull();
+        var rows = File.ReadAllLines(Path.Combine(folder!.FullName, "docker", "tts", "caminho-completo.tsv"))
+            .Where(l => l.Length > 0 && l[0] != '#')
+            .Select(l => l.Replace("\\n", "\n", StringComparison.Ordinal).Split('\t')).ToList();
+
+        rows.Should().HaveCountGreaterThan(10);
+        foreach (var row in rows)
+        {
+            AudioText.ForPage(row[0], voiceNormalizes: true).Should().Be(row[1]);
+        }
+    }
+
+    [Theory]
+    [InlineData("Receita de R$ 4,7 milhões.", "Receita de 4,7 milhões de reais.")]
+    [InlineData("Receita de R$ 1,2 mi e US$ 3 bilhões.", "Receita de 1,2 milhões de reais e 3 bilhões de dólares.")]
+    [InlineData("Investiu R$ 940 mil.", "Investiu 940 mil reais.")]
+    [InlineData("Custa R$ 4,5 hoje.", "Custa 4 reais e 50 centavos hoje.")]
+    [InlineData("Taxa de R$ 0,385 por kWh.", "Taxa de R$ 0,385 por kWh.")]
+    [InlineData("Código R$ 12345678901234567890123.", "Código R$ 12345678901234567890123.")]
+    public void Dinheiro_com_escala_ou_formato_estranho_nunca_muda_de_valor(string input, string expected) =>
+        AudioText.Speakable(input).Should().Be(expected);
+
+    [Theory]
+    [InlineData("R$ 4,7 milhões")]
+    [InlineData("art. 487, II")]
+    [InlineData("Lei nº 8.245/91")]
+    [InlineData("30 (trinta) dias")]
+    [InlineData("12 de março de 2026")]
+    public void Divisao_em_partes_nunca_separa_valor_artigo_ou_prazo(string together)
+    {
+        for (var before = 60; before < 130; before++)
+        {
+            var text = string.Concat(Enumerable.Repeat("ab ", 60))[..before].TrimEnd() + " " + together + " " + string.Concat(Enumerable.Repeat("cd ", 60)).TrimEnd() + ".";
+            var parts = AudioText.Split(text, 120).ToList();
+            parts.Should().OnlyContain(p => p.Length <= 120);
+            parts.Should().ContainSingle(p => p.Contains(together, StringComparison.Ordinal), "o trecho não pode ser cortado");
+        }
+    }
+
+    [Fact]
+    public void Ponto_de_abreviacao_nao_termina_a_parte()
+    {
+        var text = string.Concat(Enumerable.Repeat("palavra ", 11)) + "conforme o art. 5º, o Sr. Silva e a Dra. Ana assinaram.";
+        AudioText.Split(text, 110).Should().OnlyContain(p => !p.EndsWith("art.", StringComparison.Ordinal) && !p.EndsWith("Sr.", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Pagina_sem_numero_cabecalho_rodape_nem_nota_e_com_pausa_nos_titulos_e_itens()
     {

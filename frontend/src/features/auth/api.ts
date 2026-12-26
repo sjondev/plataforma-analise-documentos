@@ -45,3 +45,12 @@ export async function forgotPassword(email: string) {
 export async function resetPassword(input: { userId: string; token: string; newPassword: string }) {
   await api.POST('/api/v1/auth/reset-password', { body: input });
 }
+
+/** Exclui a conta e todos os dados (LGPD). Pede a senha de novo. */
+export async function deleteAccount(password: string) {
+  await api.DELETE('/api/v1/account', { body: { password } });
+  resetCsrfToken();
+}
+
+/** Endereço do ZIP com todos os dados da pessoa (LGPD, acesso e portabilidade). */
+export const exportDataUrl = '/api/v1/account/export';

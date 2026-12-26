@@ -1,0 +1,7 @@
+# Configuração da busca de segredos (gitleaks). Usa as regras padrão e libera só senhas fictícias de teste.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Senhas fictícias usadas nos testes automatizados (contas criadas e descartadas no ambiente de teste)"
+regexes = ['''senha-forte(-[a-z0-9]+)*-123''']

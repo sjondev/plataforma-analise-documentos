@@ -15,6 +15,7 @@ import { AccountPage } from './pages/AccountPage';
 import { StudyPage } from './pages/StudyPage';
 import { ComparePage } from './pages/ComparePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PrivacyPage, TermsPage } from './pages/LegalPage';
 import { OfflineBanner } from './components/OfflineBanner';
 
 // O leitor (com o pdf.js) é carregado só quando um documento é aberto.
@@ -45,6 +46,8 @@ export function App() {
         <Route path="/esqueci-a-senha" element={<ForgotPasswordPage />} />
         <Route path="/confirmar-email" element={<ConfirmEmailPage />} />
         <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
+        <Route path="/termos" element={<TermsPage />} />
+        <Route path="/privacidade" element={<PrivacyPage />} />
         <Route
           element={
             <RequireAuth>

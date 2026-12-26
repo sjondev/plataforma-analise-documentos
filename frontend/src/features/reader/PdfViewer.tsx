@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import type { Highlight, HighlightRect } from '../study/api';
 import { highlightFill } from '../study/colors';
@@ -53,11 +53,21 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     };
   }, [pdf]);
 
+  // Um pedido de "ir para a página" que chega antes das páginas existirem (o tamanho da página 1 ainda está
+  // carregando) fica guardado e é feito assim que elas aparecem. Sem isso, abrir ?pagina=N parava na página 1.
+  const pendingPage = useRef<number | null>(null);
   useImperativeHandle(ref, () => ({
     goToPage(page, behavior = 'auto') {
-      pageRefs.current.get(page)?.scrollIntoView({ behavior, block: 'start' });
+      const element = pageRefs.current.get(page);
+      if (element) element.scrollIntoView({ behavior, block: 'start' });
+      else pendingPage.current = page;
     },
   }));
+  useLayoutEffect(() => {
+    if (!baseSize || pendingPage.current === null) return;
+    pageRefs.current.get(pendingPage.current)?.scrollIntoView({ block: 'start' });
+    pendingPage.current = null;
+  }, [baseSize]);
 
   // Quais páginas estão perto da tela (desenhar) e qual ocupa mais a tela (página atual).
   useEffect(() => {

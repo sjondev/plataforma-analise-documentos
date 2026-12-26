@@ -23,4 +23,6 @@ public static class AuditEventTypes
     public const string EmailConfirmed = "auth.email_confirmed";
     public const string PasswordResetRequested = "auth.password_reset_requested";
     public const string PasswordReset = "auth.password_reset";
+    public const string DataExported = "privacy.data_exported";
+    public const string AccountDeleted = "privacy.account_deleted";
 }

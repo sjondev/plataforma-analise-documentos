@@ -25,6 +25,7 @@ public static class InsightMessages
 public sealed partial class IndexDocumentConsumer(
     IAppDbContext db,
     DocumentIndexer indexer,
+    IVectorIndex vectors,
     IOptions<Infrastructure.Ai.AiOptions> aiOptions,
     TimeProvider clock,
     ILogger<IndexDocumentConsumer> logger) : IConsumer<IndexDocument>
@@ -40,6 +41,26 @@ public sealed partial class IndexDocumentConsumer(
             return;
         }
 
+        try
+        {
+            await IndexAsync(context, document, ct);
+        }
+        catch (DbUpdateException)
+        {
+            if (await db.Documents.AnyAsync(d => d.Id == document.Id, CancellationToken.None))
+            {
+                throw;
+            }
+
+            // O documento (ou a conta) foi apagado durante a indexação. O DeleteDocumentIndex pode ter rodado antes
+            // de os vetores serem gravados: apaga de novo para não sobrar trecho de documento excluído na busca.
+            LogDeletedDuringIndexing(logger, document.Id);
+            await vectors.DeleteDocumentAsync(document.OwnerId, document.Id, CancellationToken.None);
+        }
+    }
+
+    private async Task IndexAsync(ConsumeContext<IndexDocument> context, Document document, CancellationToken ct)
+    {
         document.StartIndexing(clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await context.Publish(document.ToInsights(), ct);
@@ -83,6 +104,9 @@ public sealed partial class IndexDocumentConsumer(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Documento {DocumentId} indexado: {Chunks} trechos")]
     private static partial void LogIndexed(ILogger logger, Guid documentId, int chunks);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Documento {DocumentId} apagado durante a indexação; índice removido")]
+    private static partial void LogDeletedDuringIndexing(ILogger logger, Guid documentId);
 }
 
 public sealed class IndexDocumentFaultConsumer(IAppDbContext db, TimeProvider clock) : IConsumer<Fault<IndexDocument>>

@@ -1,0 +1,243 @@
+# Alertas da plataforma (Grafana). Aparecem em Alerting > Alert rules. Para receber aviso por e-mail ou chat,
+# configure um "contact point" no Grafana (por padrão ninguém é notificado).
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: plataforma
+    folder: Plataforma
+    interval: 1m
+    rules:
+      - uid: api-erros
+        title: "API com muitos erros (5xx)"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Mais de 5% das respostas da API são erro 5xx há 5 minutos."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '100 * sum(rate(http_server_request_duration_seconds_count{service_name="analise-documentos-api",http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="analise-documentos-api"}[5m])), 1e-9)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+      - uid: api-lenta
+        title: "API lenta"
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "95% das respostas passam de 2 s há 10 minutos."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="analise-documentos-api"}[5m])))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+      - uid: api-sem-dados
+        title: "API parou de reportar"
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "A API não envia métricas há 5 minutos: pode estar fora do ar."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(processo_memoria_bytes{service_name="analise-documentos-api"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+      - uid: fila-acumulando
+        title: "Fila de processamento acumulando"
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Mais de 50 documentos esperando processamento há 10 minutos."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(rabbitmq_detailed_queue_messages_ready{queue="process-document"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [50] }
+      - uid: mensagens-com-erro
+        title: "Mensagens na fila de erro"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Há mensagens que falharam depois das novas tentativas (fila *_error)."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(rabbitmq_detailed_queue_messages{queue=~".*_error"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: documentos-falhando
+        title: "Documentos falhando"
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Mais de 5 documentos falharam nos últimos 15 minutos."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(documentos_processados_total{resultado="falha"}[15m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+      - uid: memoria-alta
+        title: "Memória alta em um serviço"
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Um serviço usa mais de 1,5 GB de memória há 10 minutos."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max by (service_name) (processo_memoria_bytes)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [1500000000.0] }
+      - uid: cpu-alta
+        title: "CPU alta em um serviço"
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Um serviço usa mais de 90% da CPU disponível há 15 minutos."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum by (service_name) (rate(processo_cpu_tempo_seconds_total[5m])) / on (service_name) group_left max by (service_name) (processo_cpu_nucleos)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.9] }
+      - uid: ia-custo
+        title: "Custo de IA alto no dia"
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "O custo estimado de IA passou de US$ 20 nas últimas 24 h."
+        labels:
+          severidade: aviso
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(ia_custo_total[24h]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [20] }

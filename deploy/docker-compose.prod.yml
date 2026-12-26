@@ -1,0 +1,68 @@
+# Produção num servidor com Docker (VPS, ou a máquina criada em cloud/ na Azure ou na AWS).
+# Usado junto com o arquivo principal, sempre pelo scripts/deploy.sh:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml ...
+# Diferenças para o desenvolvimento: imagens prontas do registro (sem build no servidor), HTTPS automático com Caddy,
+# e-mail real por SMTP, sem Mailpit, ambiente Production e migrações rodadas pelo deploy (não ao subir a API).
+
+
+x-producao: &producao
+  ASPNETCORE_ENVIRONMENT: Production
+  DOTNET_ENVIRONMENT: Production
+  App__FrontendBaseUrl: "https://${DOMINIO:?defina DOMINIO no .env}"
+  Security__AllowedOrigins__0: "https://${DOMINIO}"
+  Email__Host: "${SMTP_HOST:?defina SMTP_HOST no .env}"
+  Email__Port: "${SMTP_PORT:-587}"
+  Email__UseTls: "${SMTP_TLS:-true}"
+  Email__UserName: "${SMTP_USUARIO:-}"
+  Email__Password: "${SMTP_SENHA:-}"
+  Email__FromAddress: "${EMAIL_REMETENTE:?defina EMAIL_REMETENTE no .env}"
+
+services:
+  api:
+    image: "${REGISTRO:-ghcr.io/sjondev/plataforma-analise-documentos}/api:${VERSAO:?defina VERSAO}"
+    environment:
+      <<: *producao
+      Database__ApplyMigrationsOnStartup: "false"
+    # Em produção a API não publica porta no servidor: só o Caddy (80/443) recebe acessos.
+    ports: !reset []
+
+  worker:
+    image: "${REGISTRO:-ghcr.io/sjondev/plataforma-analise-documentos}/worker:${VERSAO:?defina VERSAO}"
+    environment:
+      <<: *producao
+
+  worker-ai:
+    image: "${REGISTRO:-ghcr.io/sjondev/plataforma-analise-documentos}/worker:${VERSAO:?defina VERSAO}"
+    environment:
+      <<: *producao
+
+  web:
+    image: "${REGISTRO:-ghcr.io/sjondev/plataforma-analise-documentos}/web:${VERSAO:?defina VERSAO}"
+    ports: !reset []
+
+  # Só existe em desenvolvimento.
+  mailpit:
+    profiles: [desenvolvimento]
+
+  # HTTPS com certificado automático (Let's Encrypt) e renovação sozinha. Única entrada pela internet.
+  caddy:
+    image: caddy:2.8-alpine
+    environment:
+      DOMINIO: "${DOMINIO}"
+      ACME_EMAIL: "${ACME_EMAIL:?defina ACME_EMAIL no .env}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [publica]
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

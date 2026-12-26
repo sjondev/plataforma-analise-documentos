@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -25,6 +26,13 @@ public sealed class HttpSecurityOptions
     /// <summary>Perguntas ao chat e pedidos de análise por usuário por minuto.</summary>
     [Range(1, 1000)]
     public int AiRequestsPerMinute { get; set; } = 20;
+
+    /// <summary>
+    /// Redes (CIDR) dos proxies na frente da API, como o nginx do app web e o Caddy do servidor. Só deles o
+    /// X-Forwarded-For é aceito para saber o IP real de quem acessa (limites por IP e registro de atividades).
+    /// Vazio = usa o IP da conexão. Só configure redes que ninguém de fora alcança diretamente.
+    /// </summary>
+    public string[] TrustedProxies { get; set; } = [];
 }
 
 /// <summary>Limites de uso, CORS restrito e cabeçalhos de segurança.</summary>
@@ -41,6 +49,21 @@ public static class HttpSecuritySetup
         services.AddOptions<HttpSecurityOptions>().Bind(configuration.GetSection(HttpSecurityOptions.Section))
             .ValidateDataAnnotations().ValidateOnStart();
         var options = configuration.GetSection(HttpSecurityOptions.Section).Get<HttpSecurityOptions>() ?? new();
+
+        services.Configure<ForwardedHeadersOptions>(forwarded =>
+        {
+            forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            forwarded.KnownNetworks.Clear();
+            forwarded.KnownProxies.Clear();
+            // Sem limite de saltos: percorre o X-Forwarded-For da direita para a esquerda enquanto o IP for de um
+            // proxy confiável e para no primeiro que não é (o do cliente).
+            forwarded.ForwardLimit = null;
+            foreach (var cidr in options.TrustedProxies)
+            {
+                var network = System.Net.IPNetwork.Parse(cidr);
+                forwarded.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(network.BaseAddress, network.PrefixLength));
+            }
+        });
 
         services.AddCors(cors => cors.AddPolicy(CorsPolicy, policy => policy
             .WithOrigins(options.AllowedOrigins)
@@ -105,6 +128,13 @@ public static class HttpSecuritySetup
         });
 
         return services;
+    }
+
+    /// <summary>Primeiro middleware: troca o IP da conexão pelo do cliente quando vem de um proxy confiável.</summary>
+    public static IApplicationBuilder UseTrustedProxies(this WebApplication app)
+    {
+        var options = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<HttpSecurityOptions>>().Value;
+        return options.TrustedProxies.Length > 0 ? app.UseForwardedHeaders() : app;
     }
 
     public static IApplicationBuilder UseHttpSecurity(this WebApplication app)

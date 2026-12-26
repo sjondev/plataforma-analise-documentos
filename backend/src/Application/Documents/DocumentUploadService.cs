@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Application.Common.Observability;
 using System.Security.Cryptography;
 using AnaliseDocumentos.Application.Common.Errors;
 using AnaliseDocumentos.Application.Common.Messaging;
@@ -102,6 +103,7 @@ public sealed partial class DocumentUploadService(
             db.Documents.Add(document);
             await publisher.PublishAsync(new ProcessDocument(document.Id, ownerId), ct);
             await db.SaveChangesAsync(ct);
+            Telemetry.DocumentsUploaded.Add(1);
         }
         catch
         {

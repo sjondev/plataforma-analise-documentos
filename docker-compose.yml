@@ -20,6 +20,13 @@ x-dotnet-env: &dotnet-env
   MalwareScan__Port: "3310"
   App__FrontendBaseUrl: "${FRONTEND_URL:-http://localhost:3000}"
   Security__AllowedOrigins__0: "${FRONTEND_URL:-http://localhost:3000}"
+  # Tentativas de login/cadastro por minuto por IP. Só aumente em ambiente de teste (e2e).
+  Security__AuthAttemptsPerMinute: "${AUTH_ATTEMPTS_PER_MINUTE:-10}"
+  # O nginx do app web (e o Caddy em produção) ficam em redes privadas do Docker: a API confia no X-Forwarded-For
+  # deles para saber o IP real. A porta da API só escuta em 127.0.0.1, então ninguém de fora fala direto com ela.
+  Security__TrustedProxies__0: "172.16.0.0/12"
+  Security__TrustedProxies__1: "10.0.0.0/8"
+  Security__TrustedProxies__2: "192.168.0.0/16"
   Qdrant__Host: "qdrant"
   Qdrant__Port: "6334"
   Embeddings__Provider: "${EMBEDDINGS_PROVIDER:-Local}"
@@ -27,6 +34,8 @@ x-dotnet-env: &dotnet-env
   Ai__Provider: "${AI_PROVIDER:-Anthropic}"
   Ai__MonthlyBudgetUsdPerUser: "${AI_MONTHLY_BUDGET_USD:-5}"
   Ai__AutoAnalyzeVisuals: "${AI_AUTO_ANALYZE_VISUALS:-true}"
+  # OpenTelemetry (traces, métricas e logs). Vazio = desligado. Com o perfil "observabilidade": http://observabilidade:4317
+  Observability__OtlpEndpoint: "${OTLP_ENDPOINT:-}"
 
 # Chaves de IA: só a API (chat) e o worker de IA recebem. O worker de PDF não tem chave nem internet.
 x-ai-keys: &ai-keys
@@ -92,11 +101,12 @@ services:
       - storage-data:/data
     networks: [dados]
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8333/healthz"]
+      # 127.0.0.1 e não "localhost": em alguns hosts "localhost" resolve para IPv6 (::1) primeiro.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
       interval: 10s
       timeout: 3s
-      retries: 10
-      start_period: 15s
+      retries: 12
+      start_period: 60s
 
   # Antivírus. Todo PDF passa por aqui antes de ser aceito. Fica também na rede "publica" só para baixar
   # atualizações de assinaturas (freshclam); não publica porta e não recebe nada de fora.
@@ -171,6 +181,11 @@ services:
       clamav: { condition: service_healthy }
       qdrant: { condition: service_healthy }
       embeddings: { condition: service_started }
+    # Sem limite, o coletor de lixo do .NET usa a memória da máquina toda como referência e quase não coleta
+    # (medido: 1,4 GB parado). Com o limite, ele se ajusta ao contêiner.
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
     restart: unless-stopped
 
   # App web (React) servido pelo nginx, que encaminha /api para a API na mesma origem.
@@ -228,6 +243,21 @@ services:
         limits: { cpus: "1", memory: 1g }
     restart: unless-stopped
 
+  # Observabilidade (opcional): docker compose --profile observabilidade up -d e OTLP_ENDPOINT=http://observabilidade:4317 no .env.
+  # Grafana com Prometheus (métricas), Tempo (traces) e Loki (logs) num container só, para desenvolvimento e servidor pequeno.
+  observabilidade:
+    image: grafana/otel-lgtm:0.41.2
+    profiles: [observabilidade]
+    volumes:
+      - ./docker/observabilidade/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./docker/observabilidade/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/plataforma.yaml:ro
+      - ./docker/observabilidade/painel-plataforma.json:/otel-lgtm/plataforma/dashboards/painel-plataforma.json:ro
+      - ./docker/observabilidade/alertas.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/plataforma.yaml:ro
+      - observabilidade-data:/data
+    networks: [dados, publica]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+
 networks:
   dados:
     internal: true
@@ -240,3 +270,4 @@ volumes:
   storage-data:
   clamav-data:
   qdrant-data:
+  observabilidade-data:

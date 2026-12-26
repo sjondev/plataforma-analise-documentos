@@ -1,5 +1,6 @@
 using System.Globalization;
 using AnaliseDocumentos.Workers.Processing;
+using AnaliseDocumentos.Infrastructure.Observability;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -10,12 +11,15 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: CultureIn
 try
 {
     var builder = Host.CreateApplicationBuilder(args);
+    var role = builder.Configuration.GetSection(WorkerOptions.Section).GetValue(nameof(WorkerOptions.Role), WorkerRole.All);
+    var serviceName = $"analise-documentos-worker-{role.ToString().ToLowerInvariant()}";
     builder.Services.AddSerilog((services, logger) =>
     {
         logger.ReadFrom.Configuration(builder.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
-            .Enrich.WithProperty("Application", "AnaliseDocumentos.Workers");
+            .Enrich.WithProperty("Application", "AnaliseDocumentos.Workers")
+            .WriteToOtlpIfEnabled(builder.Configuration, serviceName);
         if (builder.Environment.IsDevelopment())
         {
             logger.WriteTo.Console(formatProvider: CultureInfo.InvariantCulture);
@@ -27,6 +31,7 @@ try
     });
 
     builder.Services.AddDocumentWorker(builder.Configuration);
+    builder.Services.AddPlatformObservability(builder.Configuration, serviceName);
 
     var host = builder.Build();
     await host.RunAsync();

@@ -23,6 +23,8 @@ export async function openPdf(url: string): Promise<PDFDocumentProxy> {
     url,
     withCredentials: true,
     isEvalSupported: false, // nada de eval com conteúdo vindo do arquivo
+    // Sem os dois, o pdf.js baixa o arquivo inteiro em paralelo (stream), mesmo pedindo partes.
+    disableStream: true,
     disableAutoFetch: true,
     rangeChunkSize: 256 * 1024,
   }).promise;

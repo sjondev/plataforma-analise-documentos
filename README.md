@@ -13,7 +13,7 @@ Plataforma para ler, ouvir, interpretar e estudar documentos PDF em português c
 | `scripts/` | Automação de desenvolvimento |
 | `security/` | Políticas e verificações de segurança |
 
-Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
+Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md), monitoramento em [ADR-0007](docs/adr/0007-observabilidade.md), LGPD em [ADR-0008](docs/adr/0008-privacidade-lgpd.md), publicação em [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md). Rotas da API: [`docs/api/rotas.md`](docs/api/rotas.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
 Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Contrato: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
 
 ## O que já funciona
@@ -72,9 +72,47 @@ Os serviços de dados e o worker de PDF ficam numa rede interna sem acesso à in
 
 Para apagar todos os dados locais: `docker compose down -v`.
 
+### Monitoramento (opcional)
+
+```bash
+echo "OTLP_ENDPOINT=http://observabilidade:4317" >> .env
+docker compose --profile observabilidade up -d
+```
+
+Abra o Grafana em http://127.0.0.1:3001 → Dashboards → Plataforma. Lá estão o painel (envios, processamento, fila,
+erros e tempo da API, CPU, memória, IA) e os alertas (Alerting → Alert rules). Traces em Explore → Tempo, logs em
+Explore → Loki. Detalhes e limitações no [ADR-0007](docs/adr/0007-observabilidade.md).
+
+### Backup e restauração
+
+```bash
+scripts/backup.sh                              # banco, arquivos e vetores em ./backups/<data>
+scripts/restaurar.sh backups/<data>            # substitui os dados atuais pelos do backup
+```
+
+Como agendar, o que entra e o teste de restauração feito: [`docs/operacao/backup.md`](docs/operacao/backup.md).
+
+### Produção
+
+Servidor com Docker (VPS) e HTTPS automático, deploy com backup, migrações e volta automática:
+[`docs/operacao/deploy.md`](docs/operacao/deploy.md). Máquina pronta na Azure (padrão) ou na AWS, trocando com
+`NUVEM=azure|aws`: [`cloud/README.md`](cloud/README.md). Decisão no [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md).
+
+### Quando algo dá errado
+
+[`docs/operacao/problemas.md`](docs/operacao/problemas.md): sintomas comuns, como confirmar a causa e o que fazer.
+
 ## Qualidade
 
 Cada push roda o CI (`.github/workflows/ci.yml`): build com avisos como erro, testes do backend com containers reais,
-lint, tipos e testes do frontend, auditoria de dependências, build das imagens Docker e busca de segredos.
+lint, tipos e testes do frontend, auditoria de dependências, build das imagens Docker, busca de segredos, e os testes
+de ponta a ponta no Chrome, no Safari e no iPhone com o ambiente completo, seguidos de uma varredura do OWASP ZAP.
+
+| Pasta | O que tem |
+| --- | --- |
+| [`e2e/`](e2e/README.md) | Testes de ponta a ponta (Playwright). |
+| [`carga/`](carga/README.md) | Testes de carga (k6) e os últimos resultados. |
+| [`security/`](security/README.md) | Controles de segurança e resultado da última varredura. |
+| [`eval/`](eval/README.md) | Conjunto de avaliação da IA (precisa de chave). |
 
 Documentação da API: `docs/api/openapi-v1.json` (também em `/swagger` no ambiente de desenvolvimento).

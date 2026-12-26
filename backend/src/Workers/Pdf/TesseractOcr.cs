@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Application.Documents;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
@@ -28,7 +29,7 @@ public sealed class OcrOptions
     public TimeSpan PageTimeout { get; set; } = TimeSpan.FromMinutes(2);
 }
 
-public sealed record OcrResult(string Text, double Confidence, IReadOnlyList<PageBlock> Blocks);
+public sealed record OcrResult(string Text, double Confidence, IReadOnlyList<PageBlock> Blocks, IReadOnlyList<OcrLine> Lines);
 
 /// <summary>Tesseract não está instalado ou não tem o idioma: a página fica com a limitação explicada.</summary>
 public sealed class OcrUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
@@ -119,11 +120,21 @@ public sealed class TesseractOcr(IOptions<OcrOptions> options)
         ArgumentNullException.ThrowIfNull(tsv);
         var paragraphs = new List<(string Key, List<List<string>> Lines)>();
         var confidences = new List<double>();
+        var boxes = new List<(string LineKey, string Word, double Left, double Top, double Width, double Height)>();
+        double pageWidth = 0, pageHeight = 0;
         string? lastLineKey = null;
 
         foreach (var raw in tsv.Split('\n'))
         {
             var cols = raw.TrimEnd('\r').Split('\t');
+            if (cols.Length >= 10 && cols[0] == "1")
+            {
+                // Nível 1 = a página inteira: dá o tamanho da imagem para as posições relativas.
+                pageWidth = Number(cols[8]);
+                pageHeight = Number(cols[9]);
+                continue;
+            }
+
             if (cols.Length < 12 || cols[0] != "5")
             {
                 continue;
@@ -156,6 +167,7 @@ public sealed class TesseractOcr(IOptions<OcrOptions> options)
             }
 
             lines[^1].Add(word);
+            boxes.Add((lineKey, word, Number(cols[6]), Number(cols[7]), Number(cols[8]), Number(cols[9])));
         }
 
         var blocks = paragraphs
@@ -164,8 +176,32 @@ public sealed class TesseractOcr(IOptions<OcrOptions> options)
             .Select(t => new PageBlock(BlockRole.Paragraph, t))
             .ToList();
         var text = string.Join("\n\n", blocks.Select(b => b.Text));
-        return new OcrResult(text, confidences.Count == 0 ? 0 : confidences.Average(), blocks);
+        return new OcrResult(text, confidences.Count == 0 ? 0 : confidences.Average(), blocks, Layout(boxes, pageWidth, pageHeight));
     }
+
+    /// <summary>Linhas com a posição de cada palavra, em frações da página (0 a 1).</summary>
+    private static List<OcrLine> Layout(List<(string LineKey, string Word, double Left, double Top, double Width, double Height)> boxes, double width, double height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return [];
+        }
+
+        return boxes.GroupBy(b => b.LineKey)
+            .Select(line =>
+            {
+                var top = line.Min(b => b.Top);
+                var bottom = line.Max(b => b.Top + b.Height);
+                return new OcrLine(
+                    top / height,
+                    (bottom - top) / height,
+                    line.OrderBy(b => b.Left).Select(b => new OcrWord(b.Word, b.Left / width, b.Width / width)).ToList());
+            })
+            .OrderBy(l => l.Y)
+            .ToList();
+    }
+
+    private static double Number(string value) => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     /// <summary>Junta as linhas desfazendo hifenização de fim de linha ("infor-\nmação" vira "informação").</summary>
     private static string JoinLines(List<List<string>> lines)

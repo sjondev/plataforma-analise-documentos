@@ -195,7 +195,7 @@ public sealed partial class ChatRetriever(IAppDbContext db, IEmbeddingService em
         return sb.ToString().Normalize(NormalizationForm.FormC);
     }
 
-    private static int Occurrences(string text, string term)
+    internal static int Occurrences(string text, string term)
     {
         var count = 0;
         for (var i = text.IndexOf(term, StringComparison.Ordinal); i >= 0; i = text.IndexOf(term, i + term.Length, StringComparison.Ordinal))
@@ -206,7 +206,7 @@ public sealed partial class ChatRetriever(IAppDbContext db, IEmbeddingService em
         return count;
     }
 
-    private static string EscapeLike(string value) => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
+    internal static string EscapeLike(string value) => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 
     private static System.Linq.Expressions.Expression<Func<DocumentChunk, bool>> Or(
         System.Linq.Expressions.Expression<Func<DocumentChunk, bool>> left,

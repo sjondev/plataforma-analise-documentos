@@ -16,6 +16,7 @@ export const studyKeys = {
   progress: (jobId: string) => ['study', 'progress', jobId] as const,
   dashboard: ['study', 'dashboard'] as const,
   history: ['study', 'history'] as const,
+  reviewStats: (days: number) => ['study', 'review-stats', days] as const,
 };
 
 export interface JobProgress {
@@ -90,6 +91,10 @@ export function useFlashcards(documentId: string) {
 
 export function useDue(documentId?: string) {
   return useQuery({ queryKey: studyKeys.due(documentId), queryFn: () => study.dueFlashcards(documentId) });
+}
+
+export function useReviewStats(days = 30) {
+  return useQuery({ queryKey: studyKeys.reviewStats(days), queryFn: () => study.reviewStats(days) });
 }
 
 export function useQuizzes(documentId: string) {

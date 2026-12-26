@@ -5,6 +5,105 @@
     "version": "1.0"
   },
   "paths": {
+    "/api/v1/account/terms/confidential-mode": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Termo do modo sigiloso (versão atual e texto) e o último aceite do usuário. Se `needsAcceptance` for\r\nverdadeiro, o app mostra o termo antes de abrir um documento sigiloso.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/terms/confidential-mode/acceptances": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Grava o aceite do termo do modo sigiloso, com a versão, a data e o navegador ou aparelho. Se a versão enviada\r\nnão for a atual (o termo mudou), responde 409 e o app precisa mostrar o texto novo.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfidentialTermResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/export": {
       "get": {
         "tags": [
@@ -3527,6 +3626,96 @@
         }
       }
     },
+    "/api/v1/documents/{id}/pages/{page}/ocr-layout": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Posição das palavras de uma página digitalizada (OCR), para a camada de texto invisível do leitor: assim dá para\r\nselecionar, copiar e destacar trechos. Vazia quando a página tem texto próprio ou foi processada antes da fase 7.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrLayoutResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrLayoutResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrLayoutResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{id}/file": {
       "get": {
         "tags": [
@@ -5802,7 +5991,7 @@
         "tags": [
           "Search"
         ],
-        "summary": "Páginas onde o termo aparece, com um trecho em volta (até 50; truncated = há mais). documentId restringe a um documento.\r\nBusca literal (não semântica): para perguntas em linguagem natural use o chat.",
+        "summary": "Páginas encontradas, da mais relevante para a menos (até 50; truncated = há mais), com um trecho em volta e o\r\nmotivo (match): frase exata, as palavras ou o mesmo sentido (sinônimos). documentId restringe a um documento.",
         "parameters": [
           {
             "name": "q",
@@ -6808,6 +6997,185 @@
         }
       }
     },
+    "/api/v1/flashcards/stats": {
+      "get": {
+        "tags": [
+          "Study"
+        ],
+        "summary": "Estatística das revisões nos últimos dias (1 a 365, padrão 30): total, quantas lembrou, por nota, por dia\r\n(horário de Brasília) e dias seguidos. Sem documentId, soma todos os documentos.",
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/flashcards/{id}/reviews": {
+      "get": {
+        "tags": [
+          "Study"
+        ],
+        "summary": "Todas as revisões de um flashcard, da mais recente para a mais antiga.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlashcardReviewResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlashcardReviewResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlashcardReviewResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{documentId}/quizzes": {
       "get": {
         "tags": [
@@ -7340,6 +7708,19 @@
   },
   "components": {
     "schemas": {
+      "AcceptTermRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ActivityItem": {
         "required": [
           "at",
@@ -7987,6 +8368,45 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConfidentialTermResponse": {
+        "required": [
+          "needsAcceptance",
+          "term",
+          "text",
+          "title",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "acceptedVersion": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needsAcceptance": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -8831,6 +9251,28 @@
         },
         "additionalProperties": false
       },
+      "FlashcardReviewResponse": {
+        "required": [
+          "grade",
+          "intervalDays",
+          "reviewedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "grade": {
+            "$ref": "#/components/schemas/ReviewGrade"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "FlashcardSource": {
         "enum": [
           "Ai",
@@ -9042,6 +9484,73 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OcrLayoutResponse": {
+        "required": [
+          "lines",
+          "page"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OcrLine"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OcrLine": {
+        "required": [
+          "h",
+          "words",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "h": {
+            "type": "number",
+            "format": "double"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OcrWord"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OcrWord": {
+        "required": [
+          "text",
+          "w",
+          "x"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "w": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -9598,6 +10107,29 @@
         },
         "additionalProperties": false
       },
+      "ReviewDayStats": {
+        "required": [
+          "day",
+          "remembered",
+          "reviews"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remembered": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ReviewGrade": {
         "enum": [
           "Again",
@@ -9619,9 +10151,78 @@
         },
         "additionalProperties": false
       },
+      "ReviewStatsResponse": {
+        "required": [
+          "byGrade",
+          "cardsReviewed",
+          "days",
+          "perDay",
+          "remembered",
+          "streakDays",
+          "totalReviews"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalReviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remembered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rememberedPercent": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cardsReviewed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streakDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "byGrade": {
+            "type": "object",
+            "properties": {
+              "Again": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "Hard": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "Good": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "Easy": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "additionalProperties": false
+          },
+          "perDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewDayStats"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "SearchHit": {
         "required": [
           "documentId",
+          "match",
           "page",
           "snippet",
           "title"
@@ -9641,13 +10242,25 @@
           },
           "snippet": {
             "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/SearchMatch"
           }
         },
         "additionalProperties": false
       },
+      "SearchMatch": {
+        "enum": [
+          "Exact",
+          "Words",
+          "Meaning"
+        ],
+        "type": "string"
+      },
       "SearchResponse": {
         "required": [
           "hits",
+          "meaningAvailable",
           "query",
           "truncated"
         ],
@@ -9663,6 +10276,9 @@
             }
           },
           "truncated": {
+            "type": "boolean"
+          },
+          "meaningAvailable": {
             "type": "boolean"
           }
         },

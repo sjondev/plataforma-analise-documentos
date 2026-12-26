@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddDocumentOptions(configuration);
         services.AddScoped<DocumentUploadService>();
         services.AddScoped<LibraryService>();
+        services.AddScoped<ContentSearch>();
         services.AddScoped<FolderService>();
         services.AddScoped<ReadingService>();
         services.AddScoped<ChatRetriever>();
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<CategoryService>();
         services.AddScoped<HighlightService>();
         services.AddScoped<StudyService>();
+        services.AddScoped<Privacy.ConfidentialModeService>();
         services.AddScoped<ComparisonService>();
         services.AddScoped<ExportService>();
         services.AddScoped<HistoryService>();

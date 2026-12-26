@@ -140,17 +140,19 @@ services:
 
   # Embeddings com modelo multilíngue (paraphrase-multilingual-MiniLM-L12-v2) já dentro da imagem:
   # roda sem internet, sem chave e sem custo; o texto dos documentos não sai do servidor.
+  # Imagem própria em ONNX só com CPU (1,5 GB em vez dos 21 GB da semitechnologies), com os mesmos vetores
+  # e a mesma API: ver docs/avaliacoes/embeddings-imagem-menor.md.
   embeddings:
-    image: semitechnologies/transformers-inference:sentence-transformers-paraphrase-multilingual-MiniLM-L12-v2
-    environment:
-      ENABLE_CUDA: "0"
+    build:
+      context: ./docker/embeddings
+    image: analise-documentos-embeddings:latest
     networks: [dados]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/.well-known/ready')"]
       interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 20s
     deploy:
       resources:
         limits: { cpus: "2", memory: 2g }

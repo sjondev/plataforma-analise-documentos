@@ -56,10 +56,17 @@ armazenamento seguro → chamadas com Bearer → app/refresh antes de vencer (ou
 
 | Rota | Para quê |
 | --- | --- |
-| `GET /account/export` | Baixa um ZIP com tudo da conta: perfil, documentos originais, texto das páginas, análises, conversas, estudo, destaques, uso de IA, sessões e registro de atividades. Fica registrado no histórico de atividades. |
+| `GET /account/export` | Baixa um ZIP com tudo da conta: perfil, documentos originais, texto das páginas, análises, conversas, estudo, destaques, uso de IA, termos aceitos, sessões e registro de atividades. Fica registrado no histórico de atividades. |
 | `DELETE /account` | Corpo `{ "password": "..." }`. Senha errada: 400 "Senha incorreta.". Certa: apaga a conta e tudo dela, encerra a sessão e responde 204. Os arquivos guardados e o índice de busca são apagados pelo worker, a partir de mensagens gravadas na mesma transação (outbox), então não se perdem se o worker estiver parado. |
 
+| `GET /account/terms/confidential-mode` | Termo do modo sigiloso: `{ term, version, title, text, acceptedVersion, acceptedAt, needsAcceptance }`. `needsAcceptance` é verdadeiro se a pessoa nunca aceitou ou aceitou uma versão anterior. O texto está em Markdown simples (um item de lista por linha). |
+| `POST /account/terms/confidential-mode/acceptances` | Corpo `{ "version": 1 }`. Grava o aceite com a versão, a data e o navegador ou aparelho (User-Agent), e registra `privacy.term_accepted` no histórico de atividades. Responde o mesmo corpo do `GET`. Versão diferente da atual: 409 "O termo do modo sigiloso mudou...". Cada aceite é um registro novo (o histórico fica guardado) e entra no `termos-aceitos.json` do `GET /account/export`. |
+
 **Fluxo:** tela Conta → "Baixar meus dados" → `GET /account/export`. "Excluir conta" → senha → `DELETE /account` → tela de entrar.
+
+**Modo sigiloso:** biblioteca → "Modo sigiloso" → `GET /account/terms/confidential-mode` → se `needsAcceptance`,
+popup com o termo → "Li e aceito" → `POST .../acceptances` → escolher o PDF. O PDF é aberto no aparelho e nunca é
+enviado: não há rota para ele. Sem internet, web e app usam o último termo guardado no aparelho (se já aceito).
 
 A retenção roda sozinha na API a cada 6 horas (sem rota): registro de atividades com mais de 180 dias, sessões
 encerradas há mais de 30 dias, uso de IA com mais de 400 dias e contas sem e-mail confirmado há mais de 7 dias são
@@ -79,7 +86,14 @@ apagados. Os prazos ficam na seção `Privacy` da configuração.
 | `GET/POST /folders`, `PUT/DELETE /folders/{id}` | Pastas (apagar não apaga documentos). |
 | `GET /tags` | Etiquetas com contagem. |
 | `GET/POST /categories`, `PUT/DELETE /categories/{id}` | Categorias com cor (`gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`) e contagem de documentos. Nome repetido (sem diferenciar maiúsculas) responde 409; máximo de 50. Apagar tira a categoria dos documentos, sem apagá-los. |
-| `GET /search?q=&documentId=` | Busca dentro do texto dos PDFs (inclusive OCR): até 50 páginas, com trecho em volta da palavra encontrada. Abre direto na página (`/documentos/{id}?pagina=N`). Busca literal (contém o texto), não semântica. |
+| `GET /search?q=&documentId=` | Busca dentro do texto dos PDFs (inclusive OCR), por relevância: até 50 páginas, com trecho em volta e o motivo (`match`): `Exact` (frase exata), `Words` (as palavras, sem acento e em qualquer ordem, pontuação BM25) ou `Meaning` (mesmo assunto por embeddings, acha sinônimos). As três listas são juntas pela mesma fusão do chat (RRF), com peso maior para a frase exata. `meaningAvailable` = `false` quando a busca por sentido está fora do ar (segue só com palavras). Abre direto na página (`/documentos/{id}?pagina=N`). |
+
+**Busca por sentido: limite medido.** Um trecho só entra pelo sentido com semelhança (cosseno) de pelo menos 0,35. Com o
+modelo local padrão (`paraphrase-multilingual-MiniLM-L12-v2`), num relatório de teste, buscas com o mesmo assunto em outras
+palavras ficaram entre 0,37 e 0,59 ("previsões a cada trimestre", "faturamento por área geográfica",
+"correção pela inflação") e buscas sem relação ficaram em 0,24 ou menos ("lucro", "contrato de aluguel", "futebol").
+A margem é pequena: sinônimos mais distantes podem não aparecer e, de vez em quando, um trecho pouco relacionado
+aparece marcado como "parecido pelo sentido". Embeddings por API (ADR-0005) tendem a separar melhor.
 
 ## 3. Processamento (assíncrono)
 
@@ -107,6 +121,7 @@ O envio só coloca o documento na fila. Os workers fazem o resto e avisam o nave
 | --- | --- |
 | `GET /documents/{id}/file` | PDF original, com `Range` (206) para o leitor baixar por partes. |
 | `GET /documents/{id}/pages?from=&to=` | Texto das páginas (até 50 por vez), inclusive o texto do OCR. Usado pelo "Ouvir" e pela busca no texto. |
+| `GET /documents/{id}/pages/{page}/ocr-layout` | Posição das palavras de uma página digitalizada (`lines`: `y`, `h` e `words` com `text`, `x`, `w`, tudo em frações da página, 0 a 1). O leitor monta com isso uma camada de texto invisível sobre a imagem, para selecionar, copiar e destacar trechos como numa página com texto. Vazia em páginas com texto próprio e em páginas digitalizadas processadas antes da fase 7. 404 se o documento não é seu ou a página não existe. |
 | `GET/PUT /documents/{id}/progress` | Onde parou (página e frase do "Ouvir"). |
 | `GET/POST /documents/{id}/bookmarks`, `DELETE .../{bookmarkId}` | Marcadores. |
 
@@ -149,11 +164,13 @@ Links diretos: `/documentos/{id}?pagina=N`.
 | `GET /documents/{id}/analyses` | Histórico. |
 | `GET /documents/{id}/analyses/{analysisId}` | Resultado em Markdown, com páginas no formato `[p. N]`, modelo e versão do prompt. |
 | `DELETE /documents/{id}/analyses/{analysisId}` | Apaga do histórico. |
-| `GET /documents/{id}/analyses/{analysisId}/export?format=Md\|Pdf` | Baixa a análise em Markdown ou PDF (com documento, modo, data, modelo e versão do prompt). |
+| `GET /documents/{id}/analyses/{analysisId}/export?format=Md\|Pdf` | Baixa a análise em Markdown ou PDF (com documento, modo, data, modelo e versão do prompt). No PDF, tabelas saem em grade (cabeçalho repetido em cada página) e símbolos usam uma fonte de apoio; emoji comuns viram o símbolo equivalente e os outros são omitidos (o Markdown mantém tudo). |
 
 O modo `Study` (modo estudo) gera um material de estudo: visão geral, explicações por assunto, exemplos práticos,
-glossário e revisão por assunto com perguntas de autoavaliação, sempre com `[p. N]`. Aceita `instruction` opcional como assunto
-(ex.: "só o capítulo 3").
+glossário, revisão por assunto com perguntas de autoavaliação numeradas (**P1.**, **P2.**…) e, por último, `## Gabarito`
+com a resposta de cada pergunta, o porquê e a página (prompt `analysis@3`), sempre com `[p. N]`. A web e o app escondem o
+gabarito até a pessoa tocar em "Mostrar gabarito". Materiais gerados antes (`analysis@2`) não têm gabarito. Aceita
+`instruction` opcional como assunto (ex.: "só o capítulo 3").
 
 **Fluxo:** a API valida (dono, documento pronto, IA configurada, cota) e põe na fila. O worker de IA lê o
 documento inteiro: se cabe numa chamada, analisa direto; se não, resume por partes (cada resumo parcial fica salvo
@@ -184,7 +201,9 @@ da lista abre a página. Link direto: `/documentos/{id}?painel=notas`.
 | `POST /documents/{id}/flashcards` | Cria um flashcard manual (frente, verso, página opcional). |
 | `PUT/DELETE /documents/{id}/flashcards/{cardId}` | Edita ou apaga. |
 | `GET /flashcards/due?documentId=&limit=` | Flashcards para revisar agora (todos os documentos ou um), os mais atrasados primeiro, com o total e a próxima revisão. |
-| `POST /flashcards/{cardId}/review` | Registra a resposta: `Again`, `Hard`, `Good` ou `Easy`. Devolve a próxima data. |
+| `POST /flashcards/{cardId}/review` | Registra a resposta: `Again`, `Hard`, `Good` ou `Easy`. Devolve a próxima data. Cada revisão fica registrada (`FlashcardReviews`). |
+| `GET /flashcards/{cardId}/reviews` | Todas as revisões do flashcard (nota, data e intervalo agendado), da mais recente para a mais antiga. |
+| `GET /flashcards/stats?days=&documentId=` | Desempenho nos últimos `days` dias (1 a 365, padrão 30): revisões, quantas lembrou (tudo menos `Again`) e a porcentagem, cartões diferentes, dias seguidos, contagem por nota e por dia (horário de Brasília). |
 | `GET /documents/{id}/quizzes` | Questionários do documento com a melhor nota. |
 | `GET /quizzes/{quizId}` | Perguntas e alternativas, **sem** o gabarito. |
 | `POST /quizzes/{quizId}/attempts` | Envia as respostas (`answers`: índice da alternativa por pergunta, `null` = em branco). A correção é feita no servidor e devolve, por pergunta, se acertou, a alternativa certa, a explicação e a página. |
@@ -223,8 +242,11 @@ naquela página.
 | `GET /dashboard` | Números reais da conta: documentos por situação, favoritos, armazenamento e páginas, progresso de leitura, flashcards para revisar e revisados em 7 dias, questionários respondidos em 30 dias e nota média, destaques, uso de IA no mês e a atividade mais recente ("continuar de onde parei"). |
 | `GET /history?limit=&before=` | Histórico, mais recente primeiro: leitura, análises, conversas, flashcards revisados, questionários, comparações e destaques. Para a próxima página, envie `before = nextBefore`. |
 
-O histórico é montado a partir das tabelas que já existem (não há tabela de eventos). Por isso revisões de
-flashcards e destaques aparecem agrupados por dia e documento, e só a revisão mais recente de cada flashcard conta.
+O histórico é montado a partir das tabelas que já existem (não há tabela de eventos paralela). Revisões de flashcards
+vêm do registro de cada revisão e aparecem agrupadas por dia e documento, com quantas a pessoa lembrou
+("3 flashcards revisados, lembrou de 2"). Destaques também aparecem agrupados por dia e documento. Revisões feitas
+antes desse registro existir (fase 7) não entram no histórico nem na estatística: só a data da última revisão de cada
+cartão tinha sido guardada, sem a nota.
 
 ## 11. Sistema
 

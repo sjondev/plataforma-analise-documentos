@@ -1,7 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type { OcrLine } from '../documents/api';
 import type { Highlight, HighlightRect } from '../study/api';
 import { highlightFill } from '../study/colors';
+import { renderOcrLayer } from './ocrLayer';
 import { loadPdfJs, MAX_CANVAS_PIXELS } from './pdf';
 import { selectionOnPage, type TextSelection } from './selection';
 import styles from './PdfViewer.module.css';
@@ -27,10 +29,12 @@ interface PdfViewerProps {
   highlights?: Highlight[];
   /** Trecho selecionado no texto do PDF (null quando a seleção some). */
   onSelection?: (selection: TextSelection | null) => void;
+  /** Palavras do OCR de uma página digitalizada (sem texto próprio), para montar a camada de texto. */
+  loadOcrLayout?: (page: number) => Promise<OcrLine[]>;
 }
 
 export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer(
-  { pdf, scale, onPageChange, highlights, onSelection },
+  { pdf, scale, onPageChange, highlights, onSelection, loadOcrLayout },
   ref,
 ) {
   const [baseSize, setBaseSize] = useState<Size | null>(null);
@@ -163,7 +167,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
                   onSize={(s) => setSizes((current) => (current[number] ? current : { ...current, [number]: s }))}
                 />
                 <HighlightLayer highlights={byPage.get(number)} />
-                <PageTextLayer pdf={pdf} number={number} scale={scale} />
+                <PageTextLayer pdf={pdf} number={number} scale={scale} loadOcrLayout={loadOcrLayout} />
               </>
             ) : (
               <span className={styles.placeholder}>{number}</span>
@@ -201,10 +205,23 @@ function HighlightLayer({ highlights }: { highlights?: Highlight[] }) {
 
 /**
  * Camada de texto do pdf.js (invisível, por cima do desenho): permite selecionar e copiar o texto
- * e é por ela que os destaques são criados.
+ * e é por ela que os destaques são criados. Página digitalizada (sem texto no PDF) usa as posições
+ * das palavras do OCR para montar uma camada igual.
  */
-function PageTextLayer({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: number; scale: number }) {
+function PageTextLayer({
+  pdf,
+  number,
+  scale,
+  loadOcrLayout,
+}: {
+  pdf: PDFDocumentProxy;
+  number: number;
+  scale: number;
+  loadOcrLayout?: (page: number) => Promise<OcrLine[]>;
+}) {
   const layer = useRef<HTMLDivElement>(null);
+  const loadRef = useRef(loadOcrLayout);
+  loadRef.current = loadOcrLayout;
   useEffect(() => {
     let alive = true;
     let task: { cancel: () => void } | null = null;
@@ -221,6 +238,9 @@ function PageTextLayer({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: 
         });
         task = textLayer;
         await textLayer.render();
+        if (!alive || (element.textContent ?? '').trim() !== '' || !loadRef.current) return;
+        const lines = await loadRef.current(number);
+        if (alive && lines.length > 0) renderOcrLayer(element, lines);
       } catch {
         // Sem camada de texto a página continua legível; só não dá para selecionar.
       }

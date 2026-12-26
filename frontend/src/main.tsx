@@ -14,6 +14,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: true,
+      // Tenta mesmo sem internet: a função cai na cópia guardada no aparelho (modo offline) ou mostra o erro,
+      // em vez de ficar carregando para sempre.
+      networkMode: 'offlineFirst',
       // Erros 4xx não melhoram tentando de novo.
       retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
     },

@@ -83,10 +83,19 @@ Estado com Riverpod. O cliente da API é gerado com `swagger_parser` (Dio, model
   compila para iOS (sem assinar); não foi aberto num iPhone.
 - **Não rodou num aparelho Android nem iPhone neste ambiente** (sem Android SDK aqui). Foi validado com
   testes contra a API local e abrindo as telas no navegador (build web só para teste). Falta rodar no emulador.
-- O "Ouvir" usa a voz do aparelho; a qualidade depende das vozes em português instaladas. Não há serviço de áudio
+- O "Ouvir" usa a voz do aparelho e escolhe a mais natural instalada (qualidade "very high"/"premium" antes da
+  padrão); dá para trocar a voz na barra do Ouvir. A qualidade depende das vozes em português instaladas: no Android,
+  Ajustes › Idioma › Saída de conversão de texto em voz › Google › Instalar dados de voz; no iPhone, Ajustes ›
+  Acessibilidade › Conteúdo Falado › Vozes (baixe uma voz "Aprimorada"). Não há serviço de áudio
   em segundo plano; ouvir com a tela bloqueada não foi testado.
 - Destaques e anotações, comparação de documentos, pastas, categorias, painel e histórico ainda só no app web.
 - Confirmar e-mail e criar nova senha abrem o link no navegador (o app não captura esses links).
+- "Guardar no aparelho" (tela do documento) baixa o PDF e o texto das páginas para ler e ouvir sem internet;
+  fica fora da limpeza automática do cache e é apagado ao sair da conta (ADR-0011). Os arquivos não têm
+  criptografia própria, só a do sistema. Ainda não testado no emulador.
+- Modo sigiloso (ícone de cadeado na biblioteca): PDF aberto só na memória, sem enviar ao servidor (ADR-0012).
+  No Android bloqueia captura de tela (`FLAG_SECURE`); no iPhone só detecta e avisa. Ainda não testado no
+  emulador nem num iPhone.
 - Revisão de flashcard feita sem internet: o servidor calcula a próxima data na hora em que recebe, não na hora
   da revisão.
 - A pasta `web/` existe só para os testes de tela no navegador; o app web oficial é o `frontend/`.

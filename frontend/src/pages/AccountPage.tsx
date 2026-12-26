@@ -7,6 +7,7 @@ import { Alert } from '../components/Alert';
 import { Icon, type IconName } from '../components/Icon';
 import { errorMessage } from '../services/api/errors';
 import { PrivacySection } from '../features/auth/PrivacySection';
+import { OfflineDocuments } from '../features/offline/OfflineDocuments';
 import styles from './AccountPage.module.css';
 
 const themes: { value: ThemePreference; label: string; icon: IconName }[] = [
@@ -80,6 +81,10 @@ export function AccountPage() {
           </ol>
         </Card>
       )}
+
+      <Card className={styles.block}>
+        <OfflineDocuments />
+      </Card>
 
       <PrivacySection />
 

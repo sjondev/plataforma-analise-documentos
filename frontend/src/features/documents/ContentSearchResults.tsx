@@ -7,7 +7,12 @@ import styles from './ContentSearchResults.module.css';
 
 const COLLAPSED = 4;
 
-/** Onde o termo aparece no texto dos PDFs (página e trecho). Abrir leva direto à página. */
+const MATCH_LABEL = { Exact: null, Words: 'tem as palavras', Meaning: 'parecido pelo sentido' } as const;
+
+/**
+ * Páginas encontradas no texto dos PDFs, da mais relevante para a menos (a API junta frase exata, palavras e sentido).
+ * Abrir leva direto à página.
+ */
 export function ContentSearchResults({ query }: { query: string }) {
   const search = useContentSearch(query);
   const [expanded, setExpanded] = useState(false);
@@ -20,7 +25,10 @@ export function ContentSearchResults({ query }: { query: string }) {
   }
   if (search.isError) return <p className={styles.box}>{errorMessage(search.error)}</p>;
   const hits = search.data.hits;
-  if (hits.length === 0) return null;
+  const meaningOff = !search.data.meaningAvailable && (
+    <p className={styles.note}>A busca pelo sentido está fora do ar agora; mostrando só o que tem as palavras.</p>
+  );
+  if (hits.length === 0) return meaningOff ? <div className={styles.box}>{meaningOff}</div> : null;
   const shown = expanded ? hits : hits.slice(0, COLLAPSED);
   return (
     <section className={styles.box} aria-label="Trechos encontrados no texto">
@@ -28,15 +36,17 @@ export function ContentSearchResults({ query }: { query: string }) {
         Encontrado no texto: {hits.length}
         {search.data.truncated ? '+' : ''} {hits.length === 1 ? 'página' : 'páginas'}
       </h2>
+      {meaningOff}
       <ul className={styles.list}>
         {shown.map((hit) => (
           <li key={`${hit.documentId}-${hit.page}`}>
             <Link to={`/documentos/${hit.documentId}?pagina=${hit.page}`} className={styles.hit}>
               <span className={styles.where}>
                 {hit.title} · p. {hit.page}
+                {MATCH_LABEL[hit.match] && <span className={styles.match}> · {MATCH_LABEL[hit.match]}</span>}
               </span>
               <span className={styles.snippet}>
-                <Highlighted text={hit.snippet} term={query} />
+                <Highlighted text={hit.snippet} term={hit.match === 'Exact' ? query : ''} />
               </span>
             </Link>
           </li>

@@ -9,9 +9,12 @@ import { errorMessage } from '../../services/api/errors';
 import type { DocumentItem } from './api';
 import { useDocumentActions, useFolders } from './hooks';
 import { AssignCategoryDialog } from './CategoryDialogs';
+import { useOfflineDocs, useRemoveOffline } from '../offline/hooks';
+import { offlineSupported } from '../offline/offlineStore';
+import { SaveOfflineDialog } from '../offline/SaveOfflineDialog';
 import formStyles from './forms.module.css';
 
-type Open = 'rename' | 'move' | 'category' | 'tags' | 'delete' | null;
+type Open = 'rename' | 'move' | 'category' | 'tags' | 'delete' | 'offline' | null;
 
 /** Menu "⋯" de um documento, com os diálogos de cada ação. */
 export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; afterDelete?: () => void }) {
@@ -19,6 +22,9 @@ export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; after
   const actions = useDocumentActions();
   const navigate = useNavigate();
   const close = () => setOpen(null);
+  const offline = useOfflineDocs();
+  const removeOffline = useRemoveOffline();
+  const saved = offline.data?.some((d) => d.id === doc.id) ?? false;
 
   return (
     <>
@@ -36,6 +42,12 @@ export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; after
           { label: 'Categoria', icon: 'grid', onSelect: () => setOpen('category') },
           { label: 'Etiquetas', icon: 'tag', onSelect: () => setOpen('tags') },
           {
+            label: saved ? 'Remover do aparelho' : 'Guardar no aparelho',
+            icon: 'download',
+            hidden: !offlineSupported() || doc.status !== 'Ready',
+            onSelect: () => (saved ? removeOffline.mutate(doc.id) : setOpen('offline')),
+          },
+          {
             label: 'Tentar processar de novo',
             icon: 'refresh',
             hidden: doc.status !== 'Failed',
@@ -49,6 +61,7 @@ export function DocumentActions({ doc, afterDelete }: { doc: DocumentItem; after
       {open === 'category' && <AssignCategoryDialog doc={doc} onClose={close} />}
       {open === 'tags' && <TagsDialog doc={doc} onClose={close} />}
       {open === 'delete' && <DeleteDialog doc={doc} onClose={close} afterDelete={afterDelete} />}
+      {open === 'offline' && <SaveOfflineDialog doc={doc} onClose={close} />}
     </>
   );
 }

@@ -13,19 +13,27 @@ interface Position {
   sentence: number;
 }
 
+export interface ListeningOptions {
+  /** Texto das páginas de outra fonte (modo sigiloso: lido do PDF no próprio aparelho, sem a API). */
+  loadPages?: (from: number, to: number) => Promise<{ number: number; text: string | null }[]>;
+  /** Só vozes do próprio aparelho: vozes "online" mandam o texto para fora (modo sigiloso). */
+  localVoicesOnly?: boolean;
+}
+
 /**
  * "Ouvir": lê o texto extraído em voz alta, frase a frase, com a voz do aparelho (Web Speech API).
  * Frase a frase porque o Safari e o Chrome cortam falas longas; também permite pular e retomar exatamente.
  * Páginas sem texto (imagem) são puladas com aviso.
  */
-export function useListening(documentId: string, pageCount: number, onPosition: (p: Position) => void) {
+export function useListening(documentId: string, pageCount: number, onPosition: (p: Position) => void, options: ListeningOptions = {}) {
   const supported = speechSupported();
+  const { loadPages, localVoicesOnly = false } = options;
   const [status, setStatus] = useState<ListeningStatus>('idle');
   const [position, setPosition] = useState<Position>({ page: 1, sentence: 0 });
   const [sentence, setSentence] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [rate, setRateState] = useState<number>(() => Number(localStorage.getItem(RATE_KEY)) || 1);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => portugueseVoices());
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => portugueseVoices(localVoicesOnly));
   const [voiceUri, setVoiceUri] = useState<string | null>(() => localStorage.getItem(VOICE_KEY));
 
   const texts = useRef(new Map<number, string[]>());
@@ -37,7 +45,7 @@ export function useListening(documentId: string, pageCount: number, onPosition: 
 
   useEffect(() => {
     if (!supported) return;
-    const update = () => setVoices(portugueseVoices());
+    const update = () => setVoices(portugueseVoices(localVoicesOnly));
     window.speechSynthesis.addEventListener?.('voiceschanged', update);
     return () => {
       window.speechSynthesis.removeEventListener?.('voiceschanged', update);
@@ -46,19 +54,22 @@ export function useListening(documentId: string, pageCount: number, onPosition: 
       token.current++;
       window.speechSynthesis.cancel();
     };
-  }, [supported]);
+  }, [supported, localVoicesOnly]);
 
   /** Busca o texto de um bloco de páginas (20 por vez) e guarda dividido em frases. */
   const sentencesOf = useCallback(
     async (page: number) => {
       if (!texts.current.has(page)) {
-        const pages = await getPages(documentId, page, Math.min(pageCount, page + 19));
-        for (const p of pages) texts.current.set(p.number, p.status === 'Done' && p.text ? splitSentences(p.text) : []);
+        const to = Math.min(pageCount, page + 19);
+        const pages = loadPages
+          ? await loadPages(page, to)
+          : (await getPages(documentId, page, to)).map((p) => ({ number: p.number, text: p.status === 'Done' ? p.text : null }));
+        for (const p of pages) texts.current.set(p.number, p.text ? splitSentences(p.text) : []);
         if (!texts.current.has(page)) texts.current.set(page, []);
       }
       return texts.current.get(page)!;
     },
-    [documentId, pageCount],
+    [documentId, pageCount, loadPages],
   );
 
   const speak = useCallback(
@@ -104,8 +115,15 @@ export function useListening(documentId: string, pageCount: number, onPosition: 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'pt-BR';
       utterance.rate = state.current.rate;
-      const voice = window.speechSynthesis.getVoices().find((v) => v.voiceURI === state.current.voiceUri) ?? portugueseVoices()[0];
+      const allowed = portugueseVoices(localVoicesOnly);
+      const voice = allowed.find((v) => v.voiceURI === state.current.voiceUri) ?? allowed[0];
       if (voice) utterance.voice = voice;
+      else if (localVoicesOnly) {
+        // Sem voz do aparelho, a voz padrão do navegador pode ser online: não lê.
+        setStatus('paused');
+        setNotice('Não há voz em português instalada neste aparelho. No modo sigiloso, vozes online não são usadas.');
+        return;
+      }
       utterance.onend = () => {
         if (myToken === token.current) void speak({ page, sentence: index + 1 });
       };
@@ -123,7 +141,7 @@ export function useListening(documentId: string, pageCount: number, onPosition: 
       setStatus('playing');
       window.speechSynthesis.speak(utterance);
     },
-    [pageCount, sentencesOf],
+    [pageCount, sentencesOf, localVoicesOnly],
   );
 
   /** Precisa ser chamado direto de um toque do usuário (exigência do iPhone para liberar o áudio). */

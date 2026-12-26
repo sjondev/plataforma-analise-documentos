@@ -20,6 +20,7 @@ import { OfflineBanner } from './components/OfflineBanner';
 
 // O leitor (com o pdf.js) é carregado só quando um documento é aberto.
 const ReaderPage = lazy(() => import('./pages/ReaderPage').then((m) => ({ default: m.ReaderPage })));
+const ConfidentialPage = lazy(() => import('./pages/ConfidentialPage').then((m) => ({ default: m.ConfidentialPage })));
 
 // Os endereços estão em português porque são os que aparecem nos links enviados por e-mail.
 export function App() {
@@ -63,6 +64,14 @@ export function App() {
             <Route path="conta" element={<AccountPage />} />
           </Route>
           {/* O leitor ocupa a tela toda, sem a navegação do app. */}
+          <Route
+            path="sigiloso"
+            element={
+              <Suspense fallback={<FullPageLoader />}>
+                <ConfidentialPage />
+              </Suspense>
+            }
+          />
           <Route
             path="documentos/:id"
             element={

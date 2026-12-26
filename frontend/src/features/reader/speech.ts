@@ -127,10 +127,15 @@ export function splitSentences(text: string, maxLength = 220): string[] {
 
 export const speechSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
-/** Vozes em português, com as do Brasil primeiro. No iPhone, vozes "Aprimoradas" soam melhor (Ajustes › Acessibilidade › Conteúdo Falado). */
-export function portugueseVoices(): SpeechSynthesisVoice[] {
+/**
+ * Vozes em português, com as do Brasil primeiro. Com `localOnly`, só as vozes do próprio aparelho (as "online",
+ * como as do Google no Chrome, mandam o texto para um servidor).
+ * No iPhone, vozes "Aprimoradas" soam melhor (Ajustes › Acessibilidade › Conteúdo Falado). */
+export function portugueseVoices(localOnly = false): SpeechSynthesisVoice[] {
   if (!speechSupported()) return [];
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith('pt'));
+  const voices = window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith('pt') && (!localOnly || v.localService));
   const score = (v: SpeechSynthesisVoice) =>
     (v.lang.toLowerCase().replace('_', '-') === 'pt-br' ? 4 : 0) +
     (/enhanced|premium|aprimorad|natural/i.test(v.name) ? 2 : 0) +

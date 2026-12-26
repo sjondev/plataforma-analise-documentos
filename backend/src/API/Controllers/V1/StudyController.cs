@@ -78,6 +78,21 @@ public sealed class StudyController(StudyService study) : ControllerBase
     public async Task<ActionResult<FlashcardResponse>> Review(Guid id, ReviewRequest request, CancellationToken ct) =>
         Ok(await study.ReviewAsync(id, request, ct));
 
+    /// <summary>
+    /// Estatística das revisões nos últimos dias (1 a 365, padrão 30): total, quantas lembrou, por nota, por dia
+    /// (horário de Brasília) e dias seguidos. Sem documentId, soma todos os documentos.
+    /// </summary>
+    [HttpGet("flashcards/stats")]
+    [ProducesResponseType<ReviewStatsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ReviewStatsResponse>> ReviewStats([FromQuery] Guid? documentId, [FromQuery] int days = 30, CancellationToken ct = default) =>
+        Ok(await study.ReviewStatsAsync(documentId, days, ct));
+
+    /// <summary>Todas as revisões de um flashcard, da mais recente para a mais antiga.</summary>
+    [HttpGet("flashcards/{id:guid}/reviews")]
+    [ProducesResponseType<IReadOnlyList<FlashcardReviewResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<FlashcardReviewResponse>>> CardReviews(Guid id, CancellationToken ct) =>
+        Ok(await study.CardReviewsAsync(id, ct));
+
     /// <summary>Questionários do documento, com tentativas e melhor resultado.</summary>
     [HttpGet("documents/{documentId:guid}/quizzes")]
     [ProducesResponseType<IReadOnlyList<QuizSummaryResponse>>(StatusCodes.Status200OK)]

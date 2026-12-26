@@ -130,28 +130,6 @@ public sealed class LibraryService(
         return await GetAsync(id, ct);
     }
 
-    /// <summary>
-    /// Busca o termo no texto das páginas (incluindo texto de OCR) e devolve onde ele aparece, com um trecho em volta.
-    /// Busca literal, sem diferenciar maiúsculas e acentos conforme a collation do banco.
-    /// </summary>
-    public async Task<SearchResponse> SearchContentAsync(string query, Guid? documentId, CancellationToken ct)
-    {
-        const int MaxHits = 50;
-        var ownerId = currentUser.RequiredId;
-        var term = (query ?? string.Empty).Trim();
-        if (term.Length < 2 || term.Length > 100)
-        {
-            throw new ValidationFailedException(new Dictionary<string, string[]> { ["q"] = ["Digite de 2 a 100 caracteres."] });
-        }
-
-        var pages = db.DocumentPages.AsNoTracking()
-            .Where(p => p.Text != null && p.Text.Contains(term))
-            .Join(db.Documents.Where(d => d.OwnerId == ownerId && (documentId == null || d.Id == documentId)), p => p.DocumentId, d => d.Id, (p, d) => new { d.Id, d.Title, d.UpdatedAt, p.Number, p.Text });
-        var rows = await pages.OrderByDescending(r => r.UpdatedAt).ThenBy(r => r.Id).ThenBy(r => r.Number).Take(MaxHits + 1).ToListAsync(ct);
-        var hits = rows.Take(MaxHits).Select(r => new SearchHit(r.Id, r.Title, r.Number, Snippet(r.Text!, term))).ToList();
-        return new SearchResponse(term, hits, rows.Count > MaxHits);
-    }
-
     /// <summary>Trecho de ~240 caracteres em volta da primeira ocorrência (sem diferenciar maiúsculas nem acentos).</summary>
     internal static string Snippet(string text, string term)
     {
@@ -253,6 +231,20 @@ public sealed class LibraryService(
             .OrderBy(p => p.Number)
             .Select(p => new PageResponse(p.Number, p.Status.ToString(), p.Text, p.WordCount, p.Limitation, p.TextSource.ToString(), p.OcrConfidence))
             .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Posição das palavras de uma página digitalizada (OCR). Página com texto próprio ou processada antes da fase 7
+    /// devolve a lista vazia: o leitor usa a camada de texto do PDF ou só permite anotar a página inteira.
+    /// </summary>
+    public async Task<OcrLayoutResponse> GetOcrLayoutAsync(Guid id, int page, CancellationToken ct)
+    {
+        await EnsureOwnedAsync(id, ct);
+        var row = await db.DocumentPages.AsNoTracking()
+            .Where(p => p.DocumentId == id && p.Number == page)
+            .Select(p => new { p.TextSource, p.OcrLayoutJson })
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Página não encontrada.");
+        return new OcrLayoutResponse(page, row.TextSource == TextSource.Ocr ? OcrLayout.Parse(row.OcrLayoutJson) : []);
     }
 
     /// <summary>

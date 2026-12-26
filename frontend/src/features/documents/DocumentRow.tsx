@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon';
 import { ProgressBar } from '../../components/ProgressBar';
 import type { DocumentItem } from './api';
 import { DocumentActions } from './DocumentActions';
+import { canQuickListen, useQuickListen } from '../reader/quickListenContext';
 import { CategoryDot } from './CategoryDialogs';
 import { useCategories } from './hooks';
 import { formatBytes, formatWhen, isWorking, pagesLabel, statusInfo } from './format';
@@ -14,6 +15,8 @@ export function DocumentRow({ doc }: { doc: DocumentItem }) {
   const categories = useCategories();
   const category = doc.categoryId ? categories.data?.find((c) => c.id === doc.categoryId) : undefined;
   const working = isWorking(doc);
+  const quick = useQuickListen();
+  const listening = quick?.current?.id === doc.id;
   const meta = [pagesLabel(doc.pageCount), formatBytes(doc.sizeBytes), formatWhen(doc.lastOpenedAt ?? doc.createdAt)].filter(Boolean);
 
   return (
@@ -64,6 +67,17 @@ export function DocumentRow({ doc }: { doc: DocumentItem }) {
           {doc.status === 'Failed' && doc.failureReason && <span className={styles.failure}>{doc.failureReason}</span>}
         </span>
       </Link>
+      {quick && canQuickListen(doc) && (
+        <button
+          type="button"
+          className={`${styles.play} ${listening ? styles.playing : ''}`}
+          onClick={() => quick.start(doc)}
+          aria-label={listening ? `Ouvindo ${doc.title}. Recomeçar de onde parou` : `Ouvir ${doc.title}`}
+          title={listening ? 'Ouvindo agora' : 'Ouvir sem abrir'}
+        >
+          <Icon name={listening ? 'headphones' : 'play'} size={20} filled={!listening} />
+        </button>
+      )}
       <DocumentActions doc={doc} />
     </article>
   );

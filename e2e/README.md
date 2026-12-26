@@ -7,7 +7,7 @@ Playwright contra o ambiente completo do Docker Compose, em três navegadores: C
 | --- | --- |
 | `conta.spec.ts` | Cadastro, bloqueio sem confirmar o e-mail, confirmação pelo link do e-mail (Mailpit), entrar e sair. |
 | `biblioteca.spec.ts` | Envio de PDF pela interface até ficar pronto (tempo real), busca no conteúdo e categorias com filtro. |
-| `leitor.spec.ts` | Destaque de trecho, anotação de página e marcadores, conferindo que continuam depois de recarregar. |
+| `leitor.spec.ts` | Destaque de trecho (inclusive em página digitalizada, pela camada de texto do OCR), anotação de página e marcadores, conferindo que continuam depois de recarregar. |
 | `estudo.spec.ts` | Flashcard manual, revisão, "continuar de onde parei" e histórico; aviso honesto quando falta a chave de IA. |
 | `isolamento.spec.ts` | Outra pessoa não abre o documento nem pela URL nem pela API (404). |
 | `pwa.spec.ts` | Manifest, ícones, ícone do iPhone, `viewport-fit=cover` e cabeçalhos de segurança. |

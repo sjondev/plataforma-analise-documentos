@@ -25,4 +25,5 @@ public static class AuditEventTypes
     public const string PasswordReset = "auth.password_reset";
     public const string DataExported = "privacy.data_exported";
     public const string AccountDeleted = "privacy.account_deleted";
+    public const string TermAccepted = "privacy.term_accepted";
 }

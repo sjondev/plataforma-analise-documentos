@@ -7,6 +7,7 @@ class SearchResponse {
     required this.query,
     required this.hits,
     required this.truncated,
+    required this.meaningAvailable,
   });
 
   factory SearchResponse.fromJson(Map<String, Object?> json) {
@@ -19,6 +20,7 @@ class SearchResponse {
           .map((item) => SearchHit.fromJson(item as Map<String, Object?>))
           .toList(),
       truncated: json["truncated"] as bool,
+      meaningAvailable: json["meaningAvailable"] as bool,
     );
   }
 
@@ -28,11 +30,19 @@ class SearchResponse {
 
   final bool truncated;
 
-  static const _knownKeys = <String>{"query", "hits", "truncated"};
+  final bool meaningAvailable;
+
+  static const _knownKeys = <String>{
+    "query",
+    "hits",
+    "truncated",
+    "meaningAvailable",
+  };
 
   Map<String, Object?> toJson() => {
     "query": this.query,
     "hits": this.hits.map((item) => item.toJson()).toList(),
     "truncated": this.truncated,
+    "meaningAvailable": this.meaningAvailable,
   };
 }

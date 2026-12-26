@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AnaliseDocumentos.Api.Security;
 using AnaliseDocumentos.Application.Common.Errors;
+using AnaliseDocumentos.Application.Privacy;
 using AnaliseDocumentos.Infrastructure.Privacy;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
@@ -11,13 +12,31 @@ using AnaliseDocumentos.Infrastructure.Identity;
 
 namespace AnaliseDocumentos.Api.Controllers.V1;
 
-/// <summary>Direitos do titular dos dados (LGPD): baixar todos os dados e excluir a conta.</summary>
+/// <summary>Direitos do titular dos dados (LGPD): baixar todos os dados e excluir a conta. Termos aceitos.</summary>
 [ApiController]
 [ApiVersion(1.0)]
 [Authorize]
 [Route("api/v{version:apiVersion}/account")]
-public sealed class AccountController(AccountDataService data, SignInManager<ApplicationUser> signIn) : ControllerBase
+public sealed class AccountController(AccountDataService data, ConfidentialModeService confidential, SignInManager<ApplicationUser> signIn) : ControllerBase
 {
+    /// <summary>
+    /// Termo do modo sigiloso (versão atual e texto) e o último aceite do usuário. Se <c>needsAcceptance</c> for
+    /// verdadeiro, o app mostra o termo antes de abrir um documento sigiloso.
+    /// </summary>
+    [HttpGet("terms/confidential-mode")]
+    [ProducesResponseType<ConfidentialTermResponse>(StatusCodes.Status200OK)]
+    public Task<ConfidentialTermResponse> ConfidentialTerm(CancellationToken ct) => confidential.GetAsync(ct);
+
+    /// <summary>
+    /// Grava o aceite do termo do modo sigiloso, com a versão, a data e o navegador ou aparelho. Se a versão enviada
+    /// não for a atual (o termo mudou), responde 409 e o app precisa mostrar o texto novo.
+    /// </summary>
+    [HttpPost("terms/confidential-mode/acceptances")]
+    [ProducesResponseType<ConfidentialTermResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<ConfidentialTermResponse> AcceptConfidentialTerm(AcceptTermRequest request, CancellationToken ct)
+        => confidential.AcceptAsync(request, Request.Headers.UserAgent.ToString(), ct);
+
     /// <summary>
     /// Baixa um ZIP com todos os seus dados: conta, documentos (PDF original, texto de cada página), análises,
     /// conversas, estudo, anotações, uso de IA, sessões e registro de atividades.

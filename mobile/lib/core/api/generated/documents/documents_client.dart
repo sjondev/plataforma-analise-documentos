@@ -16,6 +16,7 @@ import 'models/document_sort.dart' as models show DocumentSort;
 import 'models/document_status.dart' as models show DocumentStatus;
 import 'models/favorite_request.dart' as models show FavoriteRequest;
 import 'models/move_request.dart' as models show MoveRequest;
+import 'models/ocr_layout_response.dart' as models show OcrLayoutResponse;
 import 'models/page_response.dart' as models show PageResponse;
 import 'models/rename_request.dart' as models show RenameRequest;
 import 'models/tags_request.dart' as models show TagsRequest;
@@ -437,6 +438,42 @@ class DocumentsClient {
           (item) => models.PageResponse.fromJson(item as Map<String, Object?>),
         )
         .toList();
+  }
+
+  /// Posição das palavras de uma página digitalizada (OCR), para a camada de texto invisível do leitor: assim dá para
+  /// selecionar, copiar e destacar trechos. Vazia quando a página tem texto próprio ou foi processada antes da fase 7.
+  Future<models.OcrLayoutResponse> getApiV1DocumentsByIdPagesByPageOcrLayout({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String id,
+    required int page,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(page.toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/documents/" +
+          Uri.encodeComponent(id) +
+          "/pages/" +
+          Uri.encodeComponent(page.toString()) +
+          "/ocr-layout",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.OcrLayoutResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
   }
 
   /// O PDF original. Aceita Range (206) para o leitor baixar só as partes que precisa.

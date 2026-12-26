@@ -1,0 +1,44 @@
+.dock {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(var(--tabbar-height) + var(--safe-bottom) + var(--space-2));
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.dock > section {
+  border-top: 0;
+  box-shadow: none;
+  padding-bottom: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.open {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .dock {
+    bottom: var(--space-4);
+  }
+}

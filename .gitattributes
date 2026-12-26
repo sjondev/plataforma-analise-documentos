@@ -1,0 +1,3 @@
+# Scripts de shell rodam dentro de containers Linux: sempre com quebra de linha LF,
+# mesmo em clones no Windows com core.autocrlf=true (senão: "set: illegal option -").
+*.sh text eol=lf

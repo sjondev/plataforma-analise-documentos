@@ -188,7 +188,7 @@ public sealed partial class ProcessDocumentConsumer(
         {
             var png = await PageRenderer.RenderPngAsync(path, page.Number, size.W, size.H, ocrOptions.Value.Dpi, ct);
             var result = await ocr.RecognizeAsync(png, ct);
-            page.SetOcrText(result.Text, result.Confidence, result.Blocks.Count > 0 ? PageBlocks.Serialize(result.Blocks) : null);
+            page.SetOcrText(result.Text, result.Confidence, result.Blocks.Count > 0 ? PageBlocks.Serialize(result.Blocks) : null, result.Lines.Count > 0 ? OcrLayout.Serialize(result.Lines) : null);
         }
         catch (OcrUnavailableException e)
         {

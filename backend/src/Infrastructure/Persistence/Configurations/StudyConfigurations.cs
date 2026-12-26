@@ -55,6 +55,24 @@ internal sealed class FlashcardConfiguration : IEntityTypeConfiguration<Flashcar
     }
 }
 
+internal sealed class FlashcardReviewConfiguration : IEntityTypeConfiguration<FlashcardReview>
+{
+    public void Configure(EntityTypeBuilder<FlashcardReview> builder)
+    {
+        builder.ToTable("FlashcardReviews");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Grade).HasConversion<string>().HasMaxLength(10);
+        builder.Ignore(r => r.Remembered);
+
+        // Só o cartão apaga em cascata (documento → cartão → revisão); uma segunda cascata pelo documento seria recusada
+        // pelo SQL Server (múltiplos caminhos).
+        builder.HasOne<Flashcard>().WithMany().HasForeignKey(r => r.FlashcardId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(r => new { r.OwnerId, r.ReviewedAt });
+        builder.HasIndex(r => new { r.FlashcardId, r.ReviewedAt });
+    }
+}
+
 internal sealed class StudyGenerationConfiguration : IEntityTypeConfiguration<StudyGeneration>
 {
     public void Configure(EntityTypeBuilder<StudyGeneration> builder)

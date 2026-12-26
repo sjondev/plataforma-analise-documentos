@@ -37,16 +37,18 @@ public sealed class StudyTests(PlatformFactory factory)
         var analysis = await WaitAsync(client, $"/api/v1/documents/{id}/analyses/{analysisId}", a => a.GetProperty("status").GetString() is "Done" or "Failed");
         analysis.GetProperty("status").GetString().Should().Be("Done", analysis.ToString());
         analysis.GetProperty("instruction").GetString().Should().Be("receita");
-        analysis.GetProperty("promptVersion").GetString().Should().Be("analysis@2");
+        analysis.GetProperty("promptVersion").GetString().Should().Be("analysis@3");
         analysis.GetProperty("result").GetString().Should().Contain("Glossário");
         factory.Ai.Requests.Should().Contain(r => r.System.Contains("MATERIAL DE ESTUDO", StringComparison.Ordinal) && r.User.Contains("<assunto>\nreceita", StringComparison.Ordinal));
+        factory.Ai.Requests.Should().Contain(r => r.System.Contains("\"## Gabarito\"", StringComparison.Ordinal), "o modo estudo pede o gabarito das perguntas de autoavaliação");
+        analysis.GetProperty("result").GetString().Should().Contain("## Gabarito");
 
         var md = await client.Http.GetAsync($"/api/v1/documents/{id}/analyses/{analysisId}/export?format=Md");
         md.StatusCode.Should().Be(HttpStatusCode.OK);
         md.Content.Headers.ContentType!.MediaType.Should().Be("text/markdown");
         md.Content.Headers.ContentDisposition!.FileNameStar.Should().EndWith(".md");
         var markdown = await md.Content.ReadAsStringAsync();
-        markdown.Should().Contain("# Material de estudo: relatorio").And.Contain("- Assunto: receita").And.Contain("analysis@2").And.Contain("## Glossário");
+        markdown.Should().Contain("# Material de estudo: relatorio").And.Contain("- Assunto: receita").And.Contain("analysis@3").And.Contain("## Glossário");
 
         var pdf = await client.Http.GetAsync($"/api/v1/documents/{id}/analyses/{analysisId}/export?format=Pdf");
         pdf.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -94,6 +96,22 @@ public sealed class StudyTests(PlatformFactory factory)
         (await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/flashcards/due?documentId={id}")).GetProperty("dueCount").GetInt32().Should().Be(0);
 
         (await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/flashcards/{first}/review", new { grade = "Bad" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Cada revisão fica registrada: histórico do cartão, estatística e linha do histórico de estudos com acertos.
+        (await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/flashcards/{second}/review", new { grade = "Easy" })).EnsureSuccessStatusCode();
+        var secondReviews = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/flashcards/{second}/reviews");
+        secondReviews.EnumerateArray().Select(r => r.GetProperty("grade").GetString()).Should().Equal("Easy", "Again");
+        var stats = await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/flashcards/stats?documentId={id}&days=7");
+        stats.GetProperty("totalReviews").GetInt32().Should().Be(3);
+        stats.GetProperty("remembered").GetInt32().Should().Be(2);
+        stats.GetProperty("rememberedPercent").GetInt32().Should().Be(67);
+        stats.GetProperty("cardsReviewed").GetInt32().Should().Be(2);
+        stats.GetProperty("streakDays").GetInt32().Should().Be(1);
+        stats.GetProperty("byGrade").GetProperty("Again").GetInt32().Should().Be(1);
+        stats.GetProperty("perDay").GetArrayLength().Should().Be(1);
+        stats.GetProperty("perDay")[0].GetProperty("reviews").GetInt32().Should().Be(3);
+        (await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/history")).GetProperty("items").EnumerateArray()
+            .Should().Contain(i => i.GetProperty("kind").GetString() == "FlashcardsReviewed" && i.GetProperty("description").GetString() == "3 flashcards revisados, lembrou de 2");
 
         // Manual: criar, editar e apagar.
         var created = await client.SendJsonAsync(HttpMethod.Post, $"/api/v1/documents/{id}/flashcards", new { front = "O que é receita?", back = "Total vendido.", page = 1, topic = "Conceitos" });
@@ -246,11 +264,29 @@ public sealed class StudyTests(PlatformFactory factory)
         (await client.SendJsonAsync(HttpMethod.Put, $"/api/v1/documents/{second}/category", new { categoryId = foreignCategory })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // Busca por conteúdo: página e trecho, só nos documentos do usuário.
+        await client.WaitIndexedAsync(first);
+        await client.WaitIndexedAsync(second);
         var search = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=reajuste");
-        var hit = search.GetProperty("hits").EnumerateArray().Should().ContainSingle().Subject;
+        search.GetProperty("meaningAvailable").GetBoolean().Should().BeTrue();
+        var hit = search.GetProperty("hits")[0];
         hit.GetProperty("documentId").GetGuid().Should().Be(first);
         hit.GetProperty("page").GetInt32().Should().Be(1);
+        hit.GetProperty("match").GetString().Should().Be("Exact");
         hit.GetProperty("snippet").GetString().Should().Contain("reajuste anual");
+        search.GetProperty("hits").EnumerateArray().Where(h => h.GetProperty("match").GetString() != "Meaning").Should().ContainSingle("só uma página tem a palavra");
+
+        // Sem acento e fora de ordem: acha as palavras; a frase exata vem antes.
+        var words = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=IPCA%20reajuste");
+        words.GetProperty("hits")[0].GetProperty("match").GetString().Should().Be("Words");
+        words.GetProperty("hits")[0].GetProperty("documentId").GetGuid().Should().Be(first);
+
+        // Pelo sentido: nenhuma dessas palavras está no texto, mas o assunto está.
+        var meaning = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=previs%C3%B5es%20a%20cada%20trimestre");
+        meaning.GetProperty("hits").EnumerateArray().Should().NotBeEmpty()
+            .And.OnlyContain(h => h.GetProperty("match").GetString() == "Meaning" && h.GetProperty("page").GetInt32() == 1);
+
+        // Assunto que não está em nenhum documento: nada, em vez do "menos distante".
+        (await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=futebol")).GetProperty("hits").GetArrayLength().Should().Be(0);
         (await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=projecoes")).GetProperty("hits").GetArrayLength().Should().Be(2);
         (await client.Http.GetFromJsonAsync<JsonElement>($"/api/v1/search?q=projecoes&documentId={second}")).GetProperty("hits").GetArrayLength().Should().Be(1);
         (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/search?q=reajuste")).GetProperty("hits").GetArrayLength().Should().Be(0);
@@ -307,6 +343,9 @@ public sealed class StudyTests(PlatformFactory factory)
         (await stranger.SendJsonAsync(HttpMethod.Post, $"/api/v1/documents/{id}/study/generations", new { kind = "Quiz", count = 5 })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await stranger.Http.GetAsync($"/api/v1/documents/{id}/quizzes")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/flashcards/due")).GetProperty("totalCount").GetInt32().Should().Be(0);
+        (await stranger.Http.GetAsync($"/api/v1/flashcards/{card}/reviews")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await stranger.Http.GetAsync($"/api/v1/flashcards/stats?documentId={id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/flashcards/stats")).GetProperty("totalReviews").GetInt32().Should().Be(0);
         (await stranger.Http.GetFromJsonAsync<JsonElement>("/api/v1/history")).GetProperty("items").GetArrayLength().Should().Be(0);
     }
 

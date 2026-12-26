@@ -108,6 +108,42 @@ public sealed class PrivacyTests(PlatformFactory factory)
     }
 
     [Fact]
+    public async Task Termo_do_modo_sigiloso_grava_aceite_com_versao_e_data_e_recusa_versao_antiga()
+    {
+        var client = await DocumentClient.NewUserAsync(factory);
+        var term = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/account/terms/confidential-mode");
+        term.GetProperty("needsAcceptance").GetBoolean().Should().BeTrue();
+        term.GetProperty("acceptedVersion").ValueKind.Should().Be(JsonValueKind.Null);
+        term.GetProperty("text").GetString().Should().Contain("não é enviado ao servidor");
+        var version = term.GetProperty("version").GetInt32();
+
+        var stale = await client.SendJsonAsync(HttpMethod.Post, "/api/v1/account/terms/confidential-mode/acceptances", new { version = version + 1 });
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var accepted = await client.SendJsonAsync(HttpMethod.Post, "/api/v1/account/terms/confidential-mode/acceptances", new { version });
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK);
+        var after = await client.Http.GetFromJsonAsync<JsonElement>("/api/v1/account/terms/confidential-mode");
+        after.GetProperty("needsAcceptance").GetBoolean().Should().BeFalse();
+        after.GetProperty("acceptedVersion").GetInt32().Should().Be(version);
+        after.GetProperty("acceptedAt").GetDateTimeOffset().Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+
+        // Outra conta continua precisando aceitar.
+        var other = await DocumentClient.NewUserAsync(factory);
+        (await other.Http.GetFromJsonAsync<JsonElement>("/api/v1/account/terms/confidential-mode")).GetProperty("needsAcceptance").GetBoolean().Should().BeTrue();
+
+        // O aceite entra no arquivo de "baixar meus dados" e no registro de atividades.
+        await using var body = await client.Http.GetStreamAsync("/api/v1/account/export");
+        using var zip = new ZipArchive(body, ZipArchiveMode.Read);
+        using var reader = new StreamReader(zip.GetEntry("termos-aceitos.json")!.Open());
+        var terms = await reader.ReadToEndAsync();
+        terms.Should().Contain("modo-sigiloso");
+        using var audit = new StreamReader(zip.GetEntry("registro-de-atividades.json")!.Open());
+        (await audit.ReadToEndAsync()).Should().Contain("privacy.term_accepted");
+
+        (await factory.CreateClient().GetAsync("/api/v1/account/terms/confidential-mode")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Retencao_apaga_contas_nao_confirmadas_antigas_e_auditoria_vencida()
     {
         var pending = new AuthClient(factory.CreateClient(), factory.Emails);

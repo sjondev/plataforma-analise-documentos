@@ -141,6 +141,16 @@ public sealed class DocumentsController(LibraryService library) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<PageResponse>>> Pages(Guid id, [FromQuery] int from = 1, [FromQuery] int to = 50, CancellationToken ct = default) =>
         Ok(await library.GetPagesAsync(id, from, to, ct));
 
+    /// <summary>
+    /// Posição das palavras de uma página digitalizada (OCR), para a camada de texto invisível do leitor: assim dá para
+    /// selecionar, copiar e destacar trechos. Vazia quando a página tem texto próprio ou foi processada antes da fase 7.
+    /// </summary>
+    [HttpGet("{id:guid}/pages/{page:int}/ocr-layout")]
+    [ProducesResponseType<OcrLayoutResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<OcrLayoutResponse>> OcrLayout(Guid id, int page, CancellationToken ct) =>
+        Ok(await library.GetOcrLayoutAsync(id, page, ct));
+
     /// <summary>O PDF original. Aceita Range (206) para o leitor baixar só as partes que precisa.</summary>
     [HttpGet("{id:guid}/file")]
     [Produces("application/pdf")]

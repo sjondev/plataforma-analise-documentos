@@ -34,6 +34,9 @@ public sealed class DocumentPage
     /// <summary>Estrutura da página em JSON: blocos com papel (título, subtítulo, parágrafo, nota de rodapé, referência, lista).</summary>
     public string? BlocksJson { get; private set; }
 
+    /// <summary>Posição das palavras reconhecidas pelo OCR (camada de texto para selecionar e destacar).</summary>
+    public string? OcrLayoutJson { get; private set; }
+
     /// <summary>Imagens embutidas na página.</summary>
     public int ImageCount { get; private set; }
 
@@ -57,6 +60,7 @@ public sealed class DocumentPage
         WordCount = CountWords(clean);
         TextSource = WordCount == 0 ? TextSource.None : TextSource.TextLayer;
         OcrConfidence = null;
+        OcrLayoutJson = null;
         if (WordCount == 0)
         {
             Status = PageStatus.NoText;
@@ -70,7 +74,7 @@ public sealed class DocumentPage
     }
 
     /// <summary>Resultado do OCR para uma página sem texto selecionável.</summary>
-    public void SetOcrText(string text, double confidence, string? blocksJson = null)
+    public void SetOcrText(string text, double confidence, string? blocksJson = null, string? layoutJson = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var clean = text.Trim();
@@ -90,6 +94,7 @@ public sealed class DocumentPage
         TextSource = TextSource.Ocr;
         Text = clean;
         BlocksJson = blocksJson;
+        OcrLayoutJson = layoutJson;
         WordCount = words;
         OcrConfidence = Math.Round(Math.Clamp(confidence, 0, 100), 1);
         Limitation = confidence < 70

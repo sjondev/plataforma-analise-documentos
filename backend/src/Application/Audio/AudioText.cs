@@ -464,7 +464,7 @@ public static partial class AudioText
     [GeneratedRegex(@"\d+")]
     private static partial Regex Digits();
 
-    [GeneratedRegex(@"^(?:[IVXLC]{1,8}\s?[-–—]\s|§|Art\.\s?\d|Parágrafo único)")]
+    [GeneratedRegex(@"^(?:(?:[IVXLC]{1,8}|[A-Z])\s?[-–—]\s|[A-Za-z]\)\s|§|Art\.\s?\d|Parágrafo único)")]
     private static partial Regex LegalItemStart();
 
     [GeneratedRegex(@"§\s?único", RegexOptions.IgnoreCase)]

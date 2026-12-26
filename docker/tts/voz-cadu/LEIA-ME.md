@@ -1,6 +1,6 @@
 # Voz Cadu: pacote para o leitor de PDFs
 
-Copiado do Neural Voice Studio, commit 715b45c. Não edite aqui: as mudanças são feitas lá.
+Copiado do Neural Voice Studio, commit 93dce12. Não edite aqui: as mudanças são feitas lá.
 
 - `voz.json`: modelo (endereço fixo e SHA-256), parâmetros e regras de som.
 - `src/nvs/text/` e `dictionaries/termos.tsv`: leitura de contratos, leis e editais. Uso: `from nvs.text import normalize`.

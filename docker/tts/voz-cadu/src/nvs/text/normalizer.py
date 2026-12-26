@@ -93,6 +93,8 @@ def _money(m: re.Match) -> str:
         return f"{value} {scale_word} {unit[1]}" if scale_word == "mil" else f"{value} {scale_word} de {unit[1]}"
     if _is_code(int_s):
         return f"{_number(int_s, frac_s)} {unit[1]}"
+    if frac_s and len(frac_s) > 2:  # tarifa: "R$ 0,385 por kWh"
+        return f"{_number(int_s, frac_s)} {unit[1]}"
     n = _to_int(int_s)
     cents = int((frac_s or "0").ljust(2, "0")[:2])
     words = f"{cardinal(n)} {unit[0] if n == 1 else unit[1]}" if n else ""
@@ -416,6 +418,8 @@ CAPS_WORDS = ("LEI|LEIS|DE|DO|DA|DOS|DAS|EM|NO|NA|NOS|NAS|AO|AOS|OU|COM|POR|PELO
 
 
 def _roman_inciso(m: re.Match) -> str:
+    if m.group("r") in ("C", "L"):  # sozinha é letra de alternativa ("C - gama"), não inciso cem
+        return f"{m.group('pre')}{LETTERS[m.group('r')]} – "
     n = _roman_to_int(m.group("r"))
     return m.group(0) if n is None else f"{m.group('pre')}inciso {cardinal(n)} – "
 
@@ -475,6 +479,11 @@ DOC_RULES: list[tuple[re.Pattern, object]] = [
      else m["n"] + ordinal(_roman_valid(m["r"]), feminine=m["n"].startswith("Isabel"))),
     # palavra em maiúsculas com acento não é sigla: "JOSÉ"
     (re.compile(rf"(?<![\w.])(?=[A-Z]*[ÁÉÍÓÚÂÊÔÃÕÇÀ])[{UPPER}]{{2,}}(?![\w])"), lambda m: m.group(0).lower()),
+    # alternativa de prova: "B - beta", "D) delta"
+    (re.compile(r"(?m)^(?P<e>\s*)(?P<l>[B-DF-HJ-NP-TWYZ])(?P<s>\s?[-–—)]\s)"), lambda m: m["e"] + LETTERS[m["l"]] + m["s"]),
+    # preço por unidade: "por kWh", "R$ 15,00/m²", "R$ 900,00/mês"
+    (re.compile(r"(?:\bpor\s|(?<=\d)/)(?P<u>kWh|km²|m²|m³|km|kg|ha|h|g|L|mês|dia|ano|hora|unidade|pessoa)(?![\w²³/])"),
+     lambda m: ("" if m[0].startswith("por") else " ") + "por " + (UNITS[m["u"]][0] if m["u"] in UNITS else m["u"])),
     # "XV de Novembro"
     (re.compile(rf"\b(?P<r>[IVXL]{{1,6}})(?= de (?:{MONTH_RE})\b)", re.IGNORECASE),
      lambda m: m.group(0) if _roman_to_int(m.group("r").upper()) is None

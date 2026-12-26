@@ -1,0 +1,3 @@
+tags:
+  # Testes contra a API real (docker compose no ar). A CI não roda: precisam de API_URL.
+  integracao:

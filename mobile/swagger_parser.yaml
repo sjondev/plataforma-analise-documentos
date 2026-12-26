@@ -1,0 +1,11 @@
+# Gera o cliente da API (Dio, modelos simples) a partir do contrato da API em docs/api/openapi-v1.json.
+# Regenerar depois de mudar a API: dart run swagger_parser
+swagger_parser:
+  schema_path: ../docs/api/openapi-v1.json
+  output_directory: lib/core/api/generated
+  generation:
+    root_api_class_name: ApiClient
+    http_client: dio
+    serializer: plain
+    unknown_enum_values: preserve
+    generate_docs: true

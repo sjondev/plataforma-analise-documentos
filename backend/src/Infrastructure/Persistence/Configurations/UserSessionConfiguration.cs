@@ -14,6 +14,8 @@ internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSe
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.UserAgent).HasMaxLength(512);
         builder.Property(s => s.Version).IsRowVersion();
+        builder.Property(s => s.RefreshTokenHash).HasMaxLength(64).IsUnicode(false);
+        builder.Property(s => s.PreviousRefreshTokenHash).HasMaxLength(64).IsUnicode(false);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => new { s.UserId, s.ExpiresAt });
     }

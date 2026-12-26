@@ -5,13 +5,14 @@ Todas as rotas ficam em `/api/v1`. O contrato completo (campos, tipos e resposta
 
 Regras que valem para todas:
 
-- **Sessão por cookie** (`HttpOnly`, `Secure`, `SameSite=Strict`). Sem sessão, a API responde 401.
+- **Sessão por cookie** (`HttpOnly`, `Secure`, `SameSite=Strict`) no app web, ou **token** (`Authorization: Bearer`) no aplicativo do celular (ver "Aplicativo do celular"). Sem sessão, a API responde 401.
 - **CSRF**: toda chamada que altera algo (POST, PUT, DELETE) envia o cabeçalho `X-XSRF-TOKEN` com o token de
   `GET /auth/csrf`. Peça um token novo depois de login e logout.
 - **Dono**: cada documento, pasta, conversa e análise pertence a um usuário. Recurso de outra pessoa responde
   **404** (nunca 403), para não revelar que existe.
 - **Erros** no formato Problem Details (RFC 9457), com `code` quando a interface precisa tratar o caso
-  (ex.: `ai_quota_exceeded`, `ai_not_configured`, `duplicate`).
+  (ex.: `ai_quota_exceeded`, `ai_not_configured`, `duplicate`). Vale também quando o cliente pede outro formato
+  (o chat pede `Accept: text/event-stream`): o erro vem em JSON com o status certo.
 - **Limites de taxa**: login e cadastro mais restritos; chat e análises com limite próprio (`Security:AiRequestsPerMinute`).
 
 ## 1. Conta
@@ -29,6 +30,27 @@ Regras que valem para todas:
 | `POST /auth/reset-password` | Troca a senha e encerra todas as sessões. |
 
 **Fluxo:** csrf → register → (e-mail) → confirm-email → login → csrf de novo → app.
+
+### Aplicativo do celular (tokens)
+
+O aplicativo (Flutter, pasta `mobile/`) não usa cookie. Ele manda `Authorization: Bearer <access token>` e o
+cabeçalho `X-App-Client`. Sem cookie de sessão, CSRF não se aplica: requisições com esses cabeçalhos dispensam o
+`X-XSRF-TOKEN` (um site de terceiros não consegue mandá-los pelo navegador, porque a API não libera CORS para eles).
+Se houver cookie de sessão, o token antiforgery continua obrigatório.
+
+| Rota | Para quê |
+| --- | --- |
+| `POST /auth/app/login` | `{ email, password }`. Mesmas regras do login web (bloqueio, e-mail não confirmado = 403). Devolve `accessToken` (15 minutos), `accessTokenExpiresAt`, `refreshToken` e `user`. |
+| `POST /auth/app/refresh` | `{ refreshToken }`. Devolve um par novo; o refresh token anterior deixa de valer. Reusar um refresh token já trocado encerra a sessão inteira (sinal de que foi copiado) e responde 401. |
+| `POST /auth/app/logout` | `{ refreshToken }`. Encerra a sessão. Sempre 204. |
+
+A sessão do app é a mesma tabela de sessões do web: sair, trocar a senha ou excluir a conta faz o access token
+parar de valer na hora (a API confere a sessão a cada requisição), sem esperar os 15 minutos. A sessão dura 30 dias
+desde a última renovação. As demais rotas (`register`, `forgot-password`, `me` etc.) funcionam igual com o token.
+O SignalR recebe o token na query (`/api/hubs/documents?access_token=...`), porque o WebSocket não leva cabeçalho.
+
+**Fluxo do app:** register → (e-mail) → confirm-email (pelo link, no navegador) → app/login → guarda os tokens no
+armazenamento seguro → chamadas com Bearer → app/refresh antes de vencer (ou ao receber 401) → app/logout.
 
 ### Seus dados (LGPD)
 

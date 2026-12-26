@@ -13,7 +13,7 @@ Plataforma para ler, ouvir, interpretar e estudar documentos PDF em português c
 | `scripts/` | Automação de desenvolvimento |
 | `security/` | Políticas e verificações de segurança |
 
-Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md), monitoramento em [ADR-0007](docs/adr/0007-observabilidade.md), LGPD em [ADR-0008](docs/adr/0008-privacidade-lgpd.md), publicação em [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md). Rotas da API: [`docs/api/rotas.md`](docs/api/rotas.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
+Arquitetura: [ADR-0001](docs/adr/0001-arquitetura-geral.md), IA em [ADR-0004](docs/adr/0004-inteligencia-artificial.md), busca em [ADR-0005](docs/adr/0005-busca-semantica-qdrant.md), estudo em [ADR-0006](docs/adr/0006-estudo-e-repeticao-espacada.md), monitoramento em [ADR-0007](docs/adr/0007-observabilidade.md), LGPD em [ADR-0008](docs/adr/0008-privacidade-lgpd.md), publicação em [ADR-0009](docs/adr/0009-publicacao-e-nuvem.md), aplicativo em [ADR-0010](docs/adr/0010-aplicativo-flutter.md). Rotas da API: [`docs/api/rotas.md`](docs/api/rotas.md). O que falta: [`docs/pendencias.md`](docs/pendencias.md).
 Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Contrato: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json).
 
 ## O que já funciona
@@ -33,6 +33,8 @@ Rotas da API explicadas por fluxo: [`docs/api/rotas.md`](docs/api/rotas.md). Con
   - exportação de análises e comparações em PDF e Markdown.
 - Destaques e anotações presos ao trecho do PDF, categorias com cor e busca dentro do conteúdo dos PDFs.
 - Início com números reais, "continuar de onde parei" e histórico; telas Estudar e Comparar.
+- Aplicativo Android e iPhone em Flutter (`mobile/`): biblioteca, envio, leitor com Ouvir, chat, análises,
+  flashcards e questionários, com uso sem internet. Ainda não publicado em loja. Veja [`mobile/README.md`](mobile/README.md).
 
 ## Inteligência artificial
 

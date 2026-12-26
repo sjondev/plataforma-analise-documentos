@@ -44,6 +44,13 @@ jobs:
       - name: Imagem do serviço de voz (usada nos testes de áudio)
         working-directory: .
         run: docker build -t analise-documentos-tts:teste docker/tts
+      - name: Serviço de voz aguenta textos difíceis (números longos, frações, sinais)
+        working-directory: .
+        run: |
+          docker run -d --name tts-teste -p 127.0.0.1:8080:8080 analise-documentos-tts:teste
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
+          docker/tts/teste_textos_dificeis.sh http://127.0.0.1:8080/synthesize || { docker logs tts-teste; exit 1; }
+          docker rm -f tts-teste
       - name: Testes (unitários e integração com containers reais)
         env:
           TTS_TEST_IMAGE: analise-documentos-tts:teste

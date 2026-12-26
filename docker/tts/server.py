@@ -47,7 +47,7 @@ PARAGRAPH_SILENCE = float(os.environ.get("PARAGRAPH_SILENCE", "0.85"))
 # mesmo texto, então o áudio gerado de novo sai idêntico.
 PAUSE_JITTER = float(os.environ.get("PAUSE_JITTER", "0.12"))
 # Ritmo: valores > 1 deixam a voz um pouco mais calma (vozes sintéticas soam melhor um pouco mais lentas).
-BASE_LENGTH_SCALE = float(os.environ.get("BASE_LENGTH_SCALE", "1.06"))
+BASE_LENGTH_SCALE = float(os.environ.get("BASE_LENGTH_SCALE", "1.15"))
 # Variação de entonação (NOISE_SCALE) e de duração dos sons (NOISE_W). Vazio = valor medido para a voz em
 # VOICE_TUNING, ou o da própria voz. Variação menor deixa as palavras difíceis mais claras.
 NOISE_SCALE = os.environ.get("NOISE_SCALE", "")
@@ -60,6 +60,15 @@ TARGET_DBFS = float(os.environ.get("TARGET_DBFS", "-19"))
 # O "r" vibrante e o "m"/"n" alongados (r_vibrante, nasais_longas) eram para a voz antiga: o Cadu novo quase não
 # viu o "r" vibrante no treino e a voz piora com ele. Ficam disponíveis só para comparação.
 # Texto preparado para a voz antes de virar fala: números, valores, datas, siglas, artigos e incisos por extenso.
+def _normalize_safe(paragraph: str) -> str:
+    """Normaliza um parágrafo; se o normalizador falhar, lê o texto original em vez de perder o áudio inteiro."""
+    try:
+        return normalize(paragraph)
+    except Exception:  # noqa: BLE001 - um trecho estranho não pode derrubar o documento
+        log.warning("normalizador falhou em um parágrafo de %d caracteres; usando o texto original", len(paragraph))
+        return paragraph
+
+
 NORMALIZE_TEXT = os.environ.get("NORMALIZE_TEXT", "1").strip().lower() not in ("0", "false", "nao", "não")
 PHONEME_RULES = [r.strip() for r in os.environ.get("PHONEME_RULES", "").split(",") if r.strip()]
 _VOWELS = set("aeiouɐɛɔɪʊəãõẽĩũy")
@@ -258,7 +267,7 @@ def render(text: str, voice: PiperVoice, speed: float) -> np.ndarray:
     pieces: list[np.ndarray] = []
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
     if NORMALIZE_TEXT:
-        paragraphs = [n for n in (normalize(p) for p in paragraphs) if n]
+        paragraphs = [n for n in (_normalize_safe(p) for p in paragraphs) if n]
     for index, paragraph in enumerate(paragraphs):
         sentences = list(_sentences(voice, paragraph, config))
         for position, (audio, phonemes) in enumerate(sentences):

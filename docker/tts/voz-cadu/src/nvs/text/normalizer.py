@@ -108,7 +108,9 @@ def _percent(m: re.Match) -> str:
     return f"{_number(m.group('int'), m.group('frac'))} por cento"
 
 
-DATE_BEFORE = re.compile(r"(?:\b(?:em|dia|dias|até|desde|de|no|a partir de|entre|vencimento|data)|[:(]|\be)\s*$", re.IGNORECASE)
+DATE_BEFORE = re.compile(r"(?:\b(?:em|dia|dias|até|desde|no|a partir de|entre|vencimento|data)|[:(]|\be)\s*$", re.IGNORECASE)
+RANGE_AFTER = re.compile(r"\s(?:a|à|até)\s\d{1,2}/\d{1,2}\b")  # "de 1/3 a 15/3"
+DATE_RANGE_BEFORE = re.compile(r"\bde \d{1,2}/\d{1,2} (?:a|à|até)\s*$")
 FRACTION_OF = re.compile(r"\s(?:d[oae]s?|avos)\b(?!\s\d{4}\b)", re.IGNORECASE)
 
 
@@ -119,7 +121,13 @@ def _is_fraction(m: re.Match) -> bool:
         return False
     if FRACTION_OF.match(m.string, m.end()):
         return True
-    return not DATE_BEFORE.search(m.string[max(0, m.start() - 20):m.start()])
+    before = m.string[max(0, m.start() - 24):m.start()]
+    if re.search(r"\b(?:vencimento|reunião|sessão|audiência|assembleia|ata|e-mail|decisão|sentença|despacho) de\s*$",
+                 before, re.IGNORECASE):
+        return False
+    if re.search(r"\bde\s*$", before) and RANGE_AFTER.match(m.string, m.end()):
+        return False
+    return not (DATE_BEFORE.search(before) or DATE_RANGE_BEFORE.search(before))
 
 
 def _fraction(m: re.Match) -> str:
@@ -388,6 +396,16 @@ def _dedupe_extenso(text: str) -> str:
         clean = [w for w in a if w != "e"], [w for w in b if w != "e"]
         return m.group("num") if clean[0] == clean[1] else m.group(0)
 
+    # fração com o extenso ao lado: vale o que está escrito, "1/3 (um terço)" -> "um terço"
+    text = re.sub(r"(?<![\d/])\d{1,3}/\d{1,3}\s?\((?P<ext>[^()\d]*\b(?:mei[oa]s?|metade|terços?|quart[oa]s?|quintos?|sextos?|"
+                  r"sétimos?|oitavos?|nonos?|décimos?|avos|centésimos?)\b[^()\d]*)\)", lambda m: m.group("ext").strip(), text)
+    # "2 (duas) testemunhas": o gênero certo é o do extenso
+    def fem(m: re.Match) -> str:
+        n = _to_int(m.group("num"))
+        ext = " ".join(m.group("ext").lower().split())
+        return ext if ext != cardinal(n) and ext == cardinal(n, feminine=True) else m.group(0)
+
+    text = re.sub(rf"(?<![\w.,/$])(?P<num>{NUM})\s?\((?P<ext>[^()\d]{{2,120}})\)", fem, text)
     return re.sub(r"(?P<num>(?:R\$\s?)?\d[\d.,]*(?:\s?%)?)\s?\((?P<ext>[^()\d]{2,120})\)", repl, text)
 
 

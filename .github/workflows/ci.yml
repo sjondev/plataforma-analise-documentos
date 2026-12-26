@@ -44,6 +44,9 @@ jobs:
       - name: Imagem do serviço de voz (usada nos testes de áudio)
         working-directory: .
         run: docker build -t analise-documentos-tts:teste docker/tts
+      - name: Serviço de voz lê certo contratos e leis (texto normalizado)
+        working-directory: .
+        run: python3 docker/tts/teste_leitura.py -v
       - name: Serviço de voz aguenta textos difíceis (números longos, frações, sinais)
         working-directory: .
         run: |

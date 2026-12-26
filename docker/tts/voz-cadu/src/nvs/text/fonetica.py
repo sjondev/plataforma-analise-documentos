@@ -74,11 +74,36 @@ def tonica_longa(ph: list[str]) -> list[str]:
     return out
 
 
+SEMIVOGAL = {"w": "ʊ", "j": "ɪ"}
+
+
+def vogal_inteira(ph: list[str]) -> list[str]:
+    """Desfaz a semivogal que o espeak-ng põe no fim da palavra antes de outra vogal.
+
+    "parágrafo único" sai do espeak como 'ɡɾɐfw ˈunikʊ' e o Cadu engole a sílaba; aqui volta a 'ɡɾɐfʊ ˈunikʊ'.
+    Ditongos ('mau', 'lei', 'não') ficam como estão.
+    """
+    return [SEMIVOGAL[p] if p in SEMIVOGAL and 0 < i < len(ph) - 1 and ph[i + 1] == " "
+            and ph[i - 1][:1] not in VOWELS | {NASAL_MARK} else p for i, p in enumerate(ph)]
+
+
+def corte_hiato(ph: list[str]) -> list[str]:
+    """Separa com um corte breve (ʔ) a vogal final de uma palavra da vogal que começa a seguinte: 'eleito o foro'."""
+    out: list[str] = []
+    for i, p in enumerate(ph):
+        out.append(p)
+        if p == " " and i and ph[i - 1][:1] in VOWELS | {NASAL_MARK} and _next_sound(ph, i, False)[:1] in VOWELS:
+            out.append("ʔ")
+    return out
+
+
 RULES: dict[str, Callable[[list[str]], list[str]]] = {
     "r_coda_forte": r_coda_forte,
     "nasal_sem_n": nasal_sem_n,
     "lh_lj": lh_lj,
     "tonica_longa": tonica_longa,
+    "vogal_inteira": vogal_inteira,
+    "corte_hiato": corte_hiato,
 }
 
 

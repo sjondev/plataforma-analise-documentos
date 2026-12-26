@@ -1,0 +1,12 @@
+{
+  "voz": "pt_BR-cadu-medium",
+  "origem": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/pt/pt_BR/cadu/medium/",
+  "arquivos": {
+    "pt_BR-cadu-medium.onnx": "d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de",
+    "pt_BR-cadu-medium.onnx.json": "28c27ae86debf5e304176c5be533bbb3a483e456f42272eeb7dbfede48dae741"
+  },
+  "parametros": {"noise_scale": 0.3, "noise_w": 0.2, "length_scale": 1.15},
+  "regras": [],
+  "regras_em_teste": ["r_coda_forte", "tonica_longa"],
+  "nota": "Variação aprovada de ouvido no app em 26/12; ritmo 1.15 pedido pelo dono no app. As regras em teste ajudam palavras isoladas, mas não mudaram a clareza em documentos; ligar só depois de o Jonatas ouvir."
+}

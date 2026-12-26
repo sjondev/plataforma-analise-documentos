@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Application.Audio;
 using AnaliseDocumentos.Application.Ai;
 using AnaliseDocumentos.Application.Analysis;
 using AnaliseDocumentos.Infrastructure.Persistence;
@@ -15,7 +16,8 @@ internal sealed class AiBudget(IServiceScopeFactory scopes, IOptions<AiOptions> 
         var monthStart = MonthStart();
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var totals = await db.AiUsages.Where(u => u.UserId == userId && u.CreatedAt >= monthStart)
+        // A voz paga do áudio também fica nesse registro (caracteres, sem custo em dólar); tem cota própria.
+        var totals = await db.AiUsages.Where(u => u.UserId == userId && u.CreatedAt >= monthStart && u.Operation != AudioService.PaidUsageOperation)
             .GroupBy(_ => 1)
             .Select(g => new { Cost = g.Sum(u => u.CostUsd), Tokens = g.Sum(u => u.InputTokens + u.OutputTokens), Count = g.Count() })
             .SingleOrDefaultAsync(ct);

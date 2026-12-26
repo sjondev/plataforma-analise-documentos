@@ -1,7 +1,7 @@
 # Publicação: gera as imagens de uma versão e (opcionalmente) coloca no ar no servidor.
 #
 # - Ao criar uma tag v* (ex.: git tag v0.5.0 && git push origin v0.5.0) ou pelo botão "Run workflow":
-#   1. "Imagens": constrói api, worker e web e publica no GitHub Container Registry (ghcr.io), com a tag da versão.
+#   1. "Imagens": constrói api, worker, web e tts (voz local) e publica no GitHub Container Registry (ghcr.io), com a tag da versão.
 #   2. "Produção": só roda se a variável do repositório DEPLOY_HABILITADO for "true". Usa o ambiente "producao"
 #      do GitHub (configure revisores obrigatórios nele para exigir aprovação manual) e entra por SSH no servidor
 #      para rodar scripts/deploy.sh, que faz backup, migrações e volta automática se falhar.
@@ -81,6 +81,14 @@ jobs:
           tags: ${{ steps.versao.outputs.registro }}/web:${{ steps.versao.outputs.versao }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+      - name: Voz (tts)
+        uses: docker/build-push-action@v6
+        with:
+          context: docker/tts
+          push: true
+          tags: ${{ steps.versao.outputs.registro }}/tts:${{ steps.versao.outputs.versao }}
+          cache-from: type=gha,scope=tts
+          cache-to: type=gha,mode=max,scope=tts
 
   producao:
     name: Produção

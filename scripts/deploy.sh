@@ -74,7 +74,7 @@ log "Deploy de ${NOVA} (no ar: ${ANTERIOR:-nenhuma})"
 
 if [ "${SEM_PULL:-0}" != "1" ]; then
   log "Baixando imagens"
-  compose pull --quiet api worker worker-ai web
+  compose pull --quiet api worker worker-ai web tts
 fi
 
 log "Subindo serviços de dados"

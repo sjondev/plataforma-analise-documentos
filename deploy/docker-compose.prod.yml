@@ -36,6 +36,10 @@ services:
     environment:
       <<: *producao
 
+  # Voz local (Piper) do áudio baixável: imagem publicada pelo workflow "Publicar", com a voz já dentro.
+  tts:
+    image: "${REGISTRO:-ghcr.io/sjondev/plataforma-analise-documentos}/tts:${VERSAO:?defina VERSAO}"
+
   web:
     image: "${REGISTRO:-ghcr.io/sjondev/plataforma-analise-documentos}/web:${VERSAO:?defina VERSAO}"
     ports: !reset []

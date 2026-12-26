@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon';
 import { ProgressBar } from '../../components/ProgressBar';
 import type { DocumentItem } from './api';
 import { DocumentActions } from './DocumentActions';
+import { LibraryAudioButton } from '../audio/LibraryAudioButton';
 import { canQuickListen, useQuickListen } from '../reader/quickListenContext';
 import { CategoryDot } from './CategoryDialogs';
 import { useCategories } from './hooks';
@@ -78,6 +79,7 @@ export function DocumentRow({ doc }: { doc: DocumentItem }) {
           <Icon name={listening ? 'headphones' : 'play'} size={20} filled={!listening} />
         </button>
       )}
+      {doc.status === 'Ready' && <LibraryAudioButton documentId={doc.id} title={doc.title} />}
       <DocumentActions doc={doc} />
     </article>
   );

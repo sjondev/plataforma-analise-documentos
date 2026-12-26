@@ -41,7 +41,22 @@ jobs:
         run: |
           dotnet tool restore
           dotnet ef migrations has-pending-model-changes -p src/Infrastructure -s src/API
+      - name: Imagem do serviço de voz (usada nos testes de áudio)
+        working-directory: .
+        run: docker build -t analise-documentos-tts:teste docker/tts
+      - name: Serviço de voz lê certo contratos e leis (texto normalizado)
+        working-directory: .
+        run: python3 docker/tts/teste_leitura.py -v
+      - name: Serviço de voz aguenta textos difíceis (números longos, frações, sinais)
+        working-directory: .
+        run: |
+          docker run -d --name tts-teste -p 127.0.0.1:8080:8080 analise-documentos-tts:teste
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
+          docker/tts/teste_textos_dificeis.sh http://127.0.0.1:8080/synthesize || { docker logs tts-teste; exit 1; }
+          docker rm -f tts-teste
       - name: Testes (unitários e integração com containers reais)
+        env:
+          TTS_TEST_IMAGE: analise-documentos-tts:teste
         run: dotnet test --no-build -c Release --logger "trx" --results-directory TestResults
       - uses: actions/upload-artifact@v4
         if: always()
@@ -85,7 +100,7 @@ jobs:
       - name: Validar Compose
         run: cp .env.example .env && docker compose config -q
       - name: Construir imagens
-        run: docker compose build api worker web
+        run: docker compose build api worker web tts
 
   e2e:
     name: Ponta a ponta (Chrome, Safari e iPhone)

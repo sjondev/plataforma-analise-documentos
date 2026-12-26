@@ -1,4 +1,5 @@
 using AnaliseDocumentos.Application.Analysis;
+using AnaliseDocumentos.Application.Audio;
 using AnaliseDocumentos.Application.Chat;
 using AnaliseDocumentos.Application.Dashboard;
 using AnaliseDocumentos.Application.Export;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<ExportService>();
         services.AddScoped<HistoryService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<AudioService>();
         return services;
     }
 
@@ -43,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<AnalysisRunner>();
         services.AddScoped<StudyGenerator>();
         services.AddScoped<ComparisonRunner>();
+        services.AddScoped<AudioGenerator>();
         return services;
     }
 
@@ -50,6 +53,8 @@ public static class DependencyInjection
     public static IServiceCollection AddDocumentOptions(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<DocumentOptions>().Bind(configuration.GetSection(DocumentOptions.Section))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<AudioOptions>().Bind(configuration.GetSection(AudioOptions.Section))
             .ValidateDataAnnotations().ValidateOnStart();
         return services;
     }

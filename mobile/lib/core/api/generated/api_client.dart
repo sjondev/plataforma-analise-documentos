@@ -7,6 +7,8 @@ import 'exports.dart'
     show
         AccountClient,
         AiClient,
+        AudioClient,
+        AudioStatusClient,
         AuthClient,
         CategoriesClient,
         ComparisonsClient,
@@ -39,6 +41,10 @@ final class ApiClient {
 
   late final clients.AccountClient account = clients.AccountClient(_client);
   late final clients.AiClient ai = clients.AiClient(_client);
+  late final clients.AudioClient audio = clients.AudioClient(_client);
+  late final clients.AudioStatusClient audioStatus = clients.AudioStatusClient(
+    _client,
+  );
   late final clients.AuthClient auth = clients.AuthClient(_client);
   late final clients.CategoriesClient categories = clients.CategoriesClient(
     _client,

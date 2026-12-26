@@ -1,3 +1,4 @@
+using AnaliseDocumentos.Infrastructure.Audio;
 using Amazon.Runtime;
 using Amazon.S3;
 using AnaliseDocumentos.Application.Common.Auditing;
@@ -73,6 +74,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IObjectStorage, S3ObjectStorage>();
         services.AddSingleton<StorageBucketInitializer>();
+        services.AddTextToSpeech(configuration);
 
         return services;
     }

@@ -5,8 +5,8 @@ import styles from './ListenBar.module.css';
 
 type Listening = ReturnType<typeof useListening>;
 
-/** Barra do "Ouvir": frase atual, tocar/pausar, frase anterior/próxima, velocidade e voz. */
-export function ListenBar({ listening, onClose }: { listening: Listening; onClose: () => void }) {
+/** Barra do "Ouvir": frase atual, tocar/pausar, frase anterior/próxima, velocidade, voz e baixar o áudio. */
+export function ListenBar({ listening, onClose, onDownload }: { listening: Listening; onClose: () => void; onDownload?: () => void }) {
   const { status, sentence, notice, position, rate, setRate, voices, voiceUri, setVoice, play, pause, skip } = listening;
   const playing = status === 'playing' || status === 'loading';
 
@@ -72,6 +72,17 @@ export function ListenBar({ listening, onClose }: { listening: Listening; onClos
               ))}
             </select>
           </label>
+        )}
+        {onDownload && (
+          <button
+            type="button"
+            className={styles.round}
+            onClick={onDownload}
+            aria-label="Baixar áudio para ouvir offline"
+            title="Baixar áudio"
+          >
+            <Icon name="download" size={20} />
+          </button>
         )}
         <button type="button" className={styles.round} onClick={onClose} aria-label="Fechar o ouvir">
           <Icon name="x" size={20} />

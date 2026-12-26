@@ -8,10 +8,10 @@ Regras que valem para todas:
 - **Sessão por cookie** (`HttpOnly`, `Secure`, `SameSite=Strict`) no app web, ou **token** (`Authorization: Bearer`) no aplicativo do celular (ver "Aplicativo do celular"). Sem sessão, a API responde 401.
 - **CSRF**: toda chamada que altera algo (POST, PUT, DELETE) envia o cabeçalho `X-XSRF-TOKEN` com o token de
   `GET /auth/csrf`. Peça um token novo depois de login e logout.
-- **Dono**: cada documento, pasta, conversa e análise pertence a um usuário. Recurso de outra pessoa responde
+- **Dono**: cada documento, pasta, conversa, análise e áudio pertence a um usuário. Recurso de outra pessoa responde
   **404** (nunca 403), para não revelar que existe.
 - **Erros** no formato Problem Details (RFC 9457), com `code` quando a interface precisa tratar o caso
-  (ex.: `ai_quota_exceeded`, `ai_not_configured`, `duplicate`). Vale também quando o cliente pede outro formato
+  (ex.: `ai_quota_exceeded`, `ai_not_configured`, `tts_unavailable`, `duplicate`). Vale também quando o cliente pede outro formato
   (o chat pede `Accept: text/event-stream`): o erro vem em JSON com o status certo.
 - **Limites de taxa**: login e cadastro mais restritos; chat e análises com limite próprio (`Security:AiRequestsPerMinute`).
 
@@ -125,6 +125,53 @@ O envio só coloca o documento na fila. Os workers fazem o resto e avisam o nave
 | `GET/PUT /documents/{id}/progress` | Onde parou (página e frase do "Ouvir"). |
 | `GET/POST /documents/{id}/bookmarks`, `DELETE .../{bookmarkId}` | Marcadores. |
 
+## 4.1 Áudio baixável do "Ouvir" (melhoria da Fase 8)
+
+O servidor transforma o texto do documento (inteiro, um capítulo ou um intervalo de páginas) em **MP3**, que fica
+guardado para baixar e ouvir offline quantas vezes a pessoa quiser. A voz padrão é gratuita e roda no próprio servidor
+(Piper, português do Brasil, container `tts`, vozes Faber, Cadu e Jeff); pode ser trocada por um serviço de voz externo
+só pelo `.env` (`TTS_PROVIDER=Http`). Com `AZURE_SPEECH_KEY` e `AZURE_SPEECH_REGION`, aparecem também **vozes neurais
+pagas** da Azure (`isPaid = true`, ids com o prefixo `azure:`), com cota mensal de caracteres por pessoa. Detalhes e contrato do serviço de voz: [ADR-0013](../adr/0013-audio-baixavel.md).
+
+| Rota | Para quê |
+| --- | --- |
+| `GET /audio/status` | Se o serviço de voz está no ar (`available`, e `reason` se não estiver), o provedor da voz do servidor (`Local` ou `Http`), as vozes (`id`, `name`, `language`, `isDefault`, `isPaid`) e, se houver voz paga, `paidQuota` (`usedCharacters`, `limitCharacters` do mês da pessoa). A voz padrão é sempre grátis. |
+| `GET /audio/library` | Para o botão "Baixar áudio" da biblioteca: o áudio do documento inteiro de cada documento da pessoa numa chamada só (`documentId`, `audioId`, `status`, `progressPercent`, `durationSeconds`, `sizeBytes`, `failureReason`). Vale o pronto mais novo; senão o que está sendo gerado; senão a última falha. Documentos sem esse áudio não aparecem. |
+| `GET /documents/{id}/audios` | Áudios do documento, do mais novo para o mais antigo, com `status`, `progressPercent`, `durationSeconds`, `sizeBytes`, `skippedPages`, `provider` e `isPaid`. |
+| `POST /documents/{id}/audios` | Pede um áudio. Corpo (tudo opcional): `pageStart`, `pageEnd` (sem páginas = documento inteiro), `title` (nome do capítulo), `voice` (sem = padrão), `speed` (0,5 a 2). **202** com o áudio em `Queued`; **200** com o existente se já houver um igual (mesmas páginas, voz e velocidade) pronto ou em andamento. |
+| `GET /documents/{id}/audios/{audioId}` | Um áudio e a situação dele. |
+| `GET /documents/{id}/audios/{audioId}/file` | O MP3 (`audio/mpeg`), com `Range` (206). Por padrão vem como anexo (`attachment`, nome "Documento - Capítulo.mp3"); `?download=false` para tocar no navegador. 409 se ainda não está pronto. |
+| `POST /documents/{id}/audios/{audioId}/retry` | Tenta de novo um áudio com falha. 202. |
+| `DELETE /documents/{id}/audios/{audioId}` | Apaga o áudio e o arquivo. Se ainda estiver sendo gerado, a geração para. |
+
+**Fluxo:**
+
+1. A tela chama `GET /audio/status`. Se `available = false`, mostra o `reason` e não oferece o botão de gerar.
+2. `POST /documents/{id}/audios`. A API valida antes de enfileirar e responde com o status HTTP normal se algo impedir:
+   404 (documento de outra pessoa), 409 (documento ainda processando, 3 áudios já sendo gerados pela pessoa ou limite
+   de áudios do documento), 400 (páginas fora do documento, velocidade fora da faixa, voz que não existe),
+   503 `tts_unavailable` (serviço de voz fora do ar), 429 `tts_quota_exceeded` (voz paga: o trecho passaria da cota do
+   mês; a estimativa é o texto das páginas pedidas).
+3. Voz do servidor (`Local`): o **worker de PDF** (sem internet) gera. Voz online (paga ou `Http`): o **worker de IA**
+   (com internet) gera. Os dois leem o texto das páginas (inclusive o do OCR), dividem em partes no fim das frases e
+   pedem o MP3 de cada parte ao provedor da voz, juntando tudo num arquivo só. O andamento chega pelo SignalR no evento
+   **`audioProgress`** (`audioId`, `documentId`, `status`: `Queued` → `Generating` → `Ready` ou `Failed`,
+   `progressPercent`, `failureReason`). Páginas sem texto são puladas e contadas em `skippedPages`.
+4. Pronto: `GET .../file` baixa o MP3. O arquivo de um áudio pronto não muda, então o navegador pode guardá-lo.
+5. Falhou (serviço de voz fora do ar depois de 3 tentativas, só páginas sem texto, texto acima de
+   `Audio:MaxCharactersPerAudio`): `failureReason` explica; `retry` tenta de novo (voz paga: confere a cota de novo; o
+   áudio falho não conta na cota).
+
+**Na biblioteca (sem abrir o documento):** ao lado do play de cada documento pronto há o botão "Baixar áudio". Um
+toque pede o áudio do documento inteiro com a voz padrão (`POST /documents/{id}/audios` sem corpo; se o último falhou,
+`retry`), mostra o andamento e, quando fica pronto, baixa sozinho na web; no app, avisa e abre o "Compartilhar" para
+salvar o MP3. Se já estiver pronto, o botão baixa direto.
+
+**Voz paga e privacidade:** com voz paga, o texto do trecho vai para a Microsoft (Azure) gerar o áudio; a tela avisa
+antes de gerar. O modo sigiloso não tem MP3 (o documento nem chega ao servidor), então nunca usa voz online.
+
+Apagar o documento apaga também todos os áudios dele.
+
 ## 5. Chat com referências
 
 | Rota | Para quê |
@@ -218,7 +265,7 @@ O progresso chega pelo evento SignalR `studyProgress`.
 
 **Repetição espaçada (SM-2):** `Again` volta em 10 minutos e conta um lapso; nas demais, 1ª revisão em 1 dia
 (4 se `Easy`), 2ª em 6 dias (3 se `Hard`) e depois intervalo × facilidade (facilidade mínima 1,3; `Hard` reduz,
-`Easy` aumenta). Detalhes em [ADR-0006](../adr/0006-estudo-e-repeticao-espacada.md).
+`Easy` aumenta). Detalhes em [ADR-0013](../adr/0006-estudo-e-repeticao-espacada.md).
 
 ## 9. Comparação de documentos
 

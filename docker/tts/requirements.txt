@@ -1,0 +1,5 @@
+# Versões fixas do serviço de voz. piper-tts é GPL-3.0: roda isolado neste container e é usado só por HTTP.
+piper-tts==1.8.0
+onnxruntime==1.32.0
+numpy==2.5.5
+lameenc==1.9.0

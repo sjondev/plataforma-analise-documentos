@@ -1,0 +1,104 @@
+# Dicionário de termos do normalizador PT-BR (Fase 2.2). Editável: uma linha por termo, separada por TAB.
+# tipo	original	leitura
+#   abrev    abreviação com ponto; casa com a palavra exata (maiúsculas/minúsculas como escritas aqui
+#            e também com a primeira letra maiúscula). "#num" no fim do original: só antes de número.
+#   simbolo  símbolo solto; troca em qualquer lugar.
+#   termo    palavra estrangeira ou técnica; troca pela grafia que o fonetizador pronuncia bem.
+# Regra: a leitura nunca muda o sentido. Em dúvida, não inclua.
+abrev	Sr.	senhor
+abrev	Srs.	senhores
+abrev	Sra.	senhora
+abrev	Sras.	senhoras
+abrev	Srta.	senhorita
+abrev	Dr.	doutor
+abrev	Drs.	doutores
+abrev	Dra.	doutora
+abrev	Dras.	doutoras
+abrev	Prof.	professor
+abrev	Profa.	professora
+abrev	Profª.	professora
+abrev	Exmo.	excelentíssimo
+abrev	Exma.	excelentíssima
+abrev	Ilmo.	ilustríssimo
+abrev	Ilma.	ilustríssima
+abrev	V. Exa.	vossa excelência
+abrev	V. Exª.	vossa excelência
+abrev	V. Sa.	vossa senhoria
+abrev	Jr.	júnior
+abrev	Ltda.	limitada
+abrev	Cia.	companhia
+abrev	etc.	etcétera
+abrev	av.	avenida
+abrev	tel.	telefone
+abrev	obs.	observação
+abrev	ex.:	por exemplo:
+abrev	aprox.	aproximadamente
+abrev	máx.	máximo
+abrev	mín.	mínimo
+abrev	séc.	século
+abrev	nº#num	número
+abrev	n.º#num	número
+abrev	n°#num	número
+abrev	nºs#num	números
+abrev	p.#num	página
+abrev	pág.#num	página
+abrev	págs.#num	páginas
+abrev	pp.#num	páginas
+abrev	fl.#num	folha
+abrev	fls.#num	folhas
+abrev	vol.#num	volume
+abrev	cap.#num	capítulo
+abrev	inc.#num	inciso
+simbolo	≥	maior ou igual a
+simbolo	≤	menor ou igual a
+simbolo	≠	diferente de
+simbolo	±	mais ou menos
+simbolo	≈	aproximadamente
+simbolo	∞	infinito
+simbolo	√	raiz quadrada de
+simbolo	π	pi
+simbolo	∑	somatório de
+simbolo	Δ	delta
+simbolo	→	resulta em
+termo	e-mail	imeiu
+termo	e-mails	imeius
+termo	email	imeiu
+termo	online	onlaine
+termo	offline	óflaine
+termo	site	saite
+termo	sites	saites
+termo	software	sóftuer
+termo	softwares	sóftuers
+termo	hardware	rárduer
+termo	download	daunlôude
+termo	downloads	daunlôudes
+termo	upload	aplôude
+termo	link	linque
+termo	links	linques
+termo	login	lóguin
+termo	logout	logáute
+termo	Wi-Fi	uaifai
+termo	wi-fi	uaifai
+termo	WhatsApp	uótsap
+termo	feedback	fídibéque
+termo	backup	becápe
+termo	deadline	dédlaine
+termo	home office	rôme ófice
+termo	startup	startápe
+termo	smartphone	esmartifône
+termo	notebook	noutbúque
+termo	mouse	mause
+termo	app	ápe
+termo	apps	ápes
+abrev	apto.	apartamento
+abrev	Ltda.	limitada
+abrev	LTDA.	limitada
+termo	LTDA	limitada
+termo	Ltda	limitada
+termo	EIRELI	eiréli
+abrev	DR.	doutor
+abrev	DRA.	doutora
+abrev	SR.	senhor
+abrev	SRA.	senhora
+abrev	MM.	meritíssimo
+abrev	FLS.#num	folhas
